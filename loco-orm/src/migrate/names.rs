@@ -174,10 +174,12 @@ impl TableNames {
                 table,
                 column,
                 using,
+                had_list,
             } => DdlOp::ChangeColumn {
                 table: t(table),
                 column,
                 using,
+                had_list,
             },
             DdlOp::ChangeNull {
                 table,

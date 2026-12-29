@@ -413,6 +413,8 @@ pub enum DdlOp {
         column: ColumnDef,
         /// PostgreSQL `USING <expr>`; `None` casts the column to its new type.
         using: Option<String>,
+        /// The column had a list of allowed values, whose check goes.
+        had_list: bool,
     },
     /// PostgreSQL only; SQLite rebuilds.
     ChangeNull {

@@ -109,6 +109,53 @@ async fn master(db: &Db) -> Vec<String> {
     rows.into_iter().map(|(sql,)| sql).collect()
 }
 
+#[tokio::test]
+async fn foreign_keys_stay_in_the_order_they_were_written() {
+    let db = common::sqlite().await;
+    let base = || {
+        Migrations::new().add(
+            1,
+            "tables",
+            F(|s: &mut Schema| {
+                for table in ["authors", "shops", "covers"] {
+                    s.create_table(table, |t| {
+                        t.id();
+                    });
+                }
+                s.create_table("books", |t| {
+                    t.id();
+                    t.string("title").default("none");
+                    t.references("author_id", "authors").foreign_key(true);
+                    t.references("shop_id", "shops").foreign_key(true);
+                    t.references("cover_id", "covers").foreign_key(true);
+                });
+            }),
+        )
+        // After a statement of its own the tables are read back from the database.
+        .add(
+            2,
+            "view",
+            F(|s: &mut Schema| {
+                s.execute_with_down("CREATE VIEW titles AS SELECT title FROM books", "DROP VIEW titles");
+            }),
+        )
+    };
+    Migrator::new(&db, base()).up().await.unwrap();
+    let before = master(&db).await;
+    let m = Migrator::new(&db, base().add(3, "narrow", UpDown(narrow, widen)));
+    m.up().await.unwrap();
+    let keys = |sql: &str| {
+        let at = |table: &str| sql.find(&format!("REFERENCES \"{table}\"")).unwrap();
+        (at("authors"), at("shops"), at("covers"))
+    };
+    let narrowed = master(&db).await;
+    let books = narrowed.iter().find(|s| s.starts_with("CREATE TABLE \"books\"")).unwrap();
+    let (first, second, third) = keys(books);
+    assert!(first < second && second < third, "{books}");
+    m.down(1).await.unwrap();
+    assert_eq!(master(&db).await, before);
+}
+
 /// Tables, triggers and views no migration operation describes.
 const RAW: &[&str] = &[
     "CREATE TABLE logs (id integer PRIMARY KEY NOT NULL, book_id integer, \

@@ -9,7 +9,7 @@
 
 use crate::scratch;
 use loco_orm::migrate::prelude::*;
-use loco_orm::migrate::{set_datetime_type, DatetimeType, Migrations, Migrator};
+use loco_orm::migrate::{set_datetime_type, ColumnBuilder, DatetimeType, Migrations, Migrator};
 use loco_orm::{raw, Db};
 
 use crate::common;
@@ -502,4 +502,61 @@ async fn adapters__postgresql__timestamp__test_adds_column_as_custom_type() {
         (ty.as_str(), udt.as_str()),
         ("USER-DEFINED", "custom_time_format")
     );
+}
+
+/// The values a column takes, as the database checks them.
+async fn list(db: &Db) -> Vec<(String, String)> {
+    raw::query::<(String, String)>(
+        "SELECT conname::text, pg_get_constraintdef(oid) FROM pg_constraint \
+         WHERE conrelid = 'strings'::regclass AND contype = 'c' ORDER BY 1",
+    )
+    .all()
+    .on(db)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_new_list_of_values_replaces_the_old_one() {
+    fn values(s: &mut Schema, values: &[&'static str], before: &[&'static str]) {
+        let of = |values: &[&'static str]| {
+            let values = values.to_vec();
+            move |c: &mut ColumnBuilder| {
+                if values.is_empty() {
+                    c.string();
+                } else {
+                    c.enum_text(values.clone());
+                }
+            }
+        };
+        s.change_column("strings", "somedate", of(values)).from(of(before));
+    }
+    let Some(db) = common::pg("qr_cc_list").await else {
+        return;
+    };
+    let migrator = Migrator::new(
+        &db,
+        Migrations::new()
+            .add(1, "strings", F(strings))
+            .add(2, "listed", F(|s: &mut Schema| values(s, &["a", "b"], &[])))
+            .add(3, "longer", F(|s: &mut Schema| values(s, &["a", "b", "c"], &["a", "b"])))
+            .add(4, "free", F(|s: &mut Schema| values(s, &[], &["a", "b", "c"]))),
+    );
+    migrator.up().await.unwrap();
+    assert_eq!(list(&db).await, []);
+    let expected = |values: &[&str]| {
+        let all: Vec<_> = values.iter().map(|v| format!("'{v}'::character varying")).collect();
+        let all = all.join(", ");
+        let check = format!("CHECK (((somedate)::text = ANY ((ARRAY[{all}])::text[])))");
+        vec![("strings_somedate_check".to_owned(), check)]
+    };
+    migrator.down(1).await.unwrap();
+    assert_eq!(list(&db).await, expected(&["a", "b", "c"]));
+    raw::execute("INSERT INTO strings (somedate) VALUES ('c')").run().on(&db).await.unwrap();
+    raw::execute("INSERT INTO strings (somedate) VALUES ('d')").run().on(&db).await.unwrap_err();
+    raw::execute("DELETE FROM strings").run().on(&db).await.unwrap();
+    migrator.down(1).await.unwrap();
+    assert_eq!(list(&db).await, expected(&["a", "b"]));
+    migrator.down(1).await.unwrap();
+    assert_eq!(list(&db).await, []);
 }

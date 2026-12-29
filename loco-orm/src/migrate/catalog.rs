@@ -660,6 +660,7 @@ impl Catalog {
                 table,
                 column,
                 using,
+                had_list,
             } if dialect == Dialect::Sqlite && (column.keep_null || column.keep_default) => {
                 let mut column = column.clone();
                 if column.keep_null {
@@ -674,6 +675,7 @@ impl Catalog {
                     table: table.clone(),
                     column,
                     using: using.clone(),
+                    had_list: *had_list,
                 }
             }
             // SQLite has no unvalidated key to tell from the others.

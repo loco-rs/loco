@@ -121,7 +121,7 @@ All are methods on `s: &mut Schema`, called from `change` (or `up`/`down`).
 | `remove_columns_with(table, ["a", "b"], \|c\| ..)` | removes several columns of one definition, reversibly |
 | `remove_columns(table, ["a", "b"])` | removes several columns; irreversible |
 | `rename_column(table, from, to)` | renames a column, keeping its type and data |
-| `change_column(table, name, \|c\| ..)` | changes type and options; reversible only with `.from(\|c\| ..)`. On SQLite, as in Rails, the column keeps only what you write: repeat `c.not_null()` and `c.default(..)`. A unique constraint or a check stays |
+| `change_column(table, name, \|c\| ..)` | changes type and options; reversible only with `.from(\|c\| ..)`. On SQLite, as in Rails, the column keeps only what you write: repeat `c.not_null()` and `c.default(..)`. A unique constraint or a check stays, except the list of `c.enum_text(..)` and `c.enum_int(..)`: the new list replaces the old one. On PostgreSQL that list is the constraint `<table>_<column>_check`, which stays when the new type has no list and `.from(..)` does not name the old one |
 | `change_column_null(table, name, nullable)` | `.backfill(v)` replaces `NULL`s first |
 | `change_column_default(table, name, from, to)` | always reversible; `change_column_default_to(table, name, v)` is not |
 | `add_reference(table, column, ref_table)` / `remove_reference(..)` | a foreign key column on an existing table |

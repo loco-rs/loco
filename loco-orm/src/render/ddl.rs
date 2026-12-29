@@ -1236,10 +1236,28 @@ fn pg_only(op: &'static str, dialect: Dialect) -> Result<()> {
     }
 }
 
+/// The name PostgreSQL gives the check written with a column (`makeObjectName`): the longer of
+/// the two names is cut until the whole fits in 63 bytes.
+fn column_check_name(table: &str, column: &str) -> String {
+    const END: &str = "_check";
+    let (_, table) = split_table_name(table);
+    let (mut table, mut column) = (table.as_str(), column);
+    let cut = |name: &str| name.floor_char_boundary(name.len() - 1);
+    while table.len() + 1 + column.len() + END.len() > 63 {
+        if table.len() > column.len() {
+            table = &table[..cut(table)];
+        } else {
+            column = &column[..cut(column)];
+        }
+    }
+    format!("{table}_{column}{END}")
+}
+
 fn change_column(
     table: &str,
     column: &ColumnDef,
     using: Option<&str>,
+    had_list: bool,
     dialect: Dialect,
 ) -> Result<Vec<String>> {
     pg_only("change_column without a rebuild", dialect)?;
@@ -1265,10 +1283,21 @@ fn change_column(
     // The old default goes first: PostgreSQL casts it with the column, and refuses when it
     // has no automatic cast (`'3'::varchar` to `integer`). The new one is set below.
     let mut out = Vec::new();
+    // The check goes before the type: PostgreSQL would compare the new type with the old values.
+    let lists = derived_checks(column, dialect);
+    let list_name = quote(&column_check_name(table, &column.name));
+    if had_list || !lists.is_empty() {
+        out.push(format!(
+            "ALTER TABLE {t} DROP CONSTRAINT IF EXISTS {list_name}"
+        ));
+    }
     if !column.keep_default {
         out.push(format!("ALTER TABLE {t} ALTER COLUMN {c} DROP DEFAULT"));
     }
     out.push(ty_clause);
+    for list in &lists {
+        out.push(format!("ALTER TABLE {t} ADD CONSTRAINT {list_name} {list}"));
+    }
     // Rails changes the nullability only when `null:` is given (`change_column_null_for_alter`).
     if !column.keep_null {
         out.push(format!(
@@ -1443,7 +1472,8 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             table,
             column,
             using,
-        } => change_column(table, column, using.as_deref(), dialect)?,
+            had_list,
+        } => change_column(table, column, using.as_deref(), *had_list, dialect)?,
         DdlOp::ChangeNull {
             table,
             column,
@@ -2892,6 +2922,7 @@ mod golden {
                     table: s("s.t"),
                     column,
                     using,
+                    had_list: false,
                 },
             );
         }

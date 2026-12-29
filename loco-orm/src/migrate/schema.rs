@@ -3615,6 +3615,8 @@ impl ChangeColumnBuilder {
             .map(|from| from.finish(&self.table, errors).0);
         let to_spec = ColumnSpec::of(&to);
         let from_spec = from.as_ref().map(ColumnSpec::of);
+        let has_list = |c: &ColumnDef| matches!(c.ty, ColType::EnumText(_) | ColType::EnumInt(_));
+        let had_list = from.as_ref().is_some_and(has_list);
         let inverse = from.map(|from| {
             // The old definition is whole: putting it back restores its nullability and default.
             (
@@ -3627,6 +3629,7 @@ impl ChangeColumnBuilder {
                     table: self.table.clone(),
                     column: from,
                     using: self.using_back.clone(),
+                    had_list: has_list(&to),
                 }],
             )
         });
@@ -3650,6 +3653,7 @@ impl ChangeColumnBuilder {
                 table: table.clone(),
                 column: first,
                 using: self.using.clone(),
+                had_list,
             });
             steps.push(DdlOp::Backfill {
                 table: table.clone(),
@@ -3666,6 +3670,7 @@ impl ChangeColumnBuilder {
                 table: self.table.clone(),
                 column: to,
                 using: self.using.clone(),
+                had_list,
             });
         }
         Op::new(

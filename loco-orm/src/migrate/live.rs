@@ -349,7 +349,8 @@ fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex]) -> TableDef {
         } else {
             Vec::new()
         },
-        foreign_keys: foreign_keys(&db.name, db),
+        // `foreign_key_list` numbers them from the last one written.
+        foreign_keys: foreign_keys(&db.name, db).into_iter().rev().collect(),
         checks: checks(db),
         temporary: false,
         unlogged: false,
