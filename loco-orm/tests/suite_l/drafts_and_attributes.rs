@@ -238,7 +238,7 @@ async fn an_unlocked_query_sends_no_lock() {
 fn numericality_checks_a_text_before_its_cast() {
     // Rails: the rule reads `price_before_type_cast`; the cast of "abcd" is 0.
     let order = || Order::new().set(Order::seats, 4).set(Order::weight, 2);
-    let valid = |order: Build<Order>| {
+    let valid = |order: loco_orm::Build<Order>| {
         let errors = order.validate().err();
         errors.map_or_else(Vec::new, |errors| match errors {
             Error::Validation(errors) => errors.full_messages(),
