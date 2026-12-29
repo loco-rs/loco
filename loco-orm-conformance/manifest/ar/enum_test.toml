@@ -573,8 +573,8 @@ area = "attributes"
 ruby = "test_overriding_enum_method_should_not_raise"
 class = "EnumTest"
 kind = "test"
-status = "compile-fail"
-decision = "D3113"
+status = "na(R17)"
+decision = "D6465"
 
 [[test]]
 id = "enum__test_validate_uniqueness"

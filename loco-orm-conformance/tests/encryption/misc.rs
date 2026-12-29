@@ -120,7 +120,7 @@ struct Outcomes {
 
 /// One thread of the Rails test: check and decrypt each of its posts.
 async fn thread_encrypting_and_decrypting(
-    tx: &Transaction<'_>,
+    db: Db,
     label: usize,
     posts: Vec<EncPost>,
 ) -> Vec<Outcomes> {
@@ -128,9 +128,9 @@ async fn thread_encrypting_and_decrypting(
     for (index, article) in posts.into_iter().enumerate() {
         let expected = format!("Article {index} (thread {label})");
         let mut encrypted = Vec::new();
-        let reloaded = article.reload().on(tx).await.unwrap();
+        let reloaded = article.reload().on(&db).await.unwrap();
         for post in [&article, &reloaded] {
-            let (value, stored) = (&post.title.0, raw_title(tx, post).await);
+            let (value, stored) = (&post.title.0, raw_title(&db, post).await);
             let differs = *value != stored;
             encrypted.extend([
                 differs,
@@ -139,8 +139,8 @@ async fn thread_encrypting_and_decrypting(
                 *value == expected,
             ]);
         }
-        let article = article.decrypt().on(tx).await.unwrap();
-        let stored = raw_title(tx, &article).await;
+        let article = article.decrypt().on(&db).await.unwrap();
+        let stored = raw_title(&db, &article).await;
         seen.push(Outcomes {
             encrypted: encrypted.try_into().unwrap(),
             decrypted: [article.title.0 == expected, stored == expected],
@@ -149,25 +149,21 @@ async fn thread_encrypting_and_decrypting(
     seen
 }
 
-async fn raw_title(tx: &Transaction<'_>, post: &EncPost) -> String {
+async fn raw_title(db: &Db, post: &EncPost) -> String {
     PostDisk::find(Id::new(*post.id.get()))
-        .on(tx)
+        .on(db)
         .await
         .unwrap()
         .title
 }
 
-#[tokio::test]
-#[allow(
-    clippy::tuple_array_conversions,
-    reason = "`a` and `b` are the two thread results, named separately above"
-)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 3)]
 async fn encryption__concurrency__test_models_can_be_encrypted_and_decrypted_in_different_threads_concurrently(
 ) {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    let tx = &tx;
-    // Each thread's rows go in first (`insert_all`), then the three threads read and decrypt them together.
+    // The threads work on connections of their own, so the rows are committed.
+    let cx = Cx::isolated_file(&[]).await;
+    let db = cx.db();
+    let mut threads = Vec::new();
     for label in 0..3 {
         let rows: Vec<_> = (0..10)
             .map(|index| {
@@ -182,29 +178,21 @@ async fn encryption__concurrency__test_models_can_be_encrypted_and_decrypted_in_
                     )
             })
             .collect();
-        EncPost::insert_all(rows).run().on(tx).await.unwrap();
+        EncPost::insert_all(rows).run().on(db).await.unwrap();
+        let posts = EncPost::query().last_n(10).on(db).await.unwrap();
+        // The thread runs from here on, while the next one's posts are stored.
+        threads.push(tokio::spawn(thread_encrypting_and_decrypting(
+            db.clone(),
+            label,
+            posts,
+        )));
     }
-    // The ten newest posts belong to the last thread; each thread reads its own ten by its position.
-    let all = EncPost::query().last_n(30).on(tx).await.unwrap();
-    let mut by_thread: Vec<Vec<EncPost>> = (0..3).map(|_| Vec::new()).collect();
-    for (at, post) in all.into_iter().enumerate() {
-        by_thread[at / 10].push(post);
+    let mut posts = Vec::new();
+    for thread in threads {
+        posts.extend(thread.await.unwrap());
     }
-    let mut by_thread = by_thread.into_iter();
-    let (a, b, c) = (
-        by_thread.next().unwrap(),
-        by_thread.next().unwrap(),
-        by_thread.next().unwrap(),
-    );
-    // The three threads run together over the one connection.
-    let (one, two, three) = tokio::join!(
-        thread_encrypting_and_decrypting(tx, 0, a),
-        thread_encrypting_and_decrypting(tx, 1, b),
-        thread_encrypting_and_decrypting(tx, 2, c),
-    );
     // Which thread made the n-th recorded assertion is up to the scheduler, so each outcome is the port's own comparison.
-    let posts = [one, two, three].into_iter().flatten();
-    for (at, post) in posts.enumerate() {
+    for (at, post) in posts.into_iter().enumerate() {
         for (offset, held) in post.encrypted.into_iter().enumerate() {
             let kind = if offset % 4 < 2 {
                 "refute_equal"

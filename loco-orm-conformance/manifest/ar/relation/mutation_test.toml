@@ -154,9 +154,9 @@ area = "querying"
 ruby = "test_merge!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "compile-fail"
-decision = "D3507"
-tags = ["spec-gap:11:merge", "d3507:was:na(R03)"]
+status = "port"
+decision = "D6464"
+tags = ["spec-gap:11:merge", "d3507:was:na(R03)", "d6464:was:compile-fail"]
 
 [[test]]
 id = "relation__mutation__test_merge_with_a_proc"

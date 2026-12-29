@@ -6,7 +6,7 @@ use crate::support::{details, error, options, sym};
 use loco_orm::error::{ErrorFilter, ErrorKind, ValidationError, ValidationErrors};
 use loco_orm::locale::{with_locale_sync, Locales};
 use loco_orm::messages::Messages;
-use loco_orm_conformance::oracle::{check_pair_equal, unchecked};
+use loco_orm_conformance::oracle::{check_pair_equal, unchecked, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 #[model(primary_key = none)]
@@ -50,6 +50,9 @@ fn mineral() -> ErrorFilter {
 #[tokio::test]
 async fn am__error__test_initialize() {
     let _cx = Cx::active_model().await;
+    if known_gap(OracleDialect::current(), "error-holds-no-record") {
+        return;
+    }
     let error =
         ValidationError::new(Person::name, ErrorKind::Named("too_long")).with_option("foo", "bar");
     unchecked("L42", &["assert_equal"], "an error holds no record");

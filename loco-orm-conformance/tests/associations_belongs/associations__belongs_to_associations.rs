@@ -1986,15 +1986,15 @@ async fn associations__belongs_to_associations__test_clearing_an_association_cle
     );
 }
 
-/// `stale_target?` is the state of the association object: a read after the key moved answers the
-/// new owner.
+/// `stale_target?`: whether the loaded owner is no longer the one the key names. The key is assigned on the record in
+/// hand and nothing is saved, as in Rails.
 #[tokio::test]
 async fn associations__belongs_to_associations__test_reassigning_the_parent_id_updates_the_object()
 {
     use loco_orm_conformance::ar::eg::{EgClient, EgFirm};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let client = EgClient::find(Id::new(3)).on(&tx).await.unwrap();
+    let mut client = EgClient::find(Id::new(3)).on(&tx).await.unwrap();
     let firm = client
         .related(EgClient::firm)
         .first()
@@ -2007,35 +2007,29 @@ async fn associations__belongs_to_associations__test_reassigning_the_parent_id_u
         .on(&tx)
         .await
         .unwrap();
-    unchecked(
+    let owner_of = |firm: &Option<EgFirm>| firm.as_ref().map(|f| f.id);
+    check_held(
         "L1294",
         &["refute_predicate"],
-        "an association holds no loaded target that could be stale: a read asks the database",
+        owner_of(&firm) == client.client_of,
     );
-    unchecked(
+    check_held(
         "L1295",
         &["refute_predicate"],
-        "an association holds no loaded target that could be stale: a read asks the database",
+        owner_of(&with_condition) == client.client_of,
     );
     check("L1296", &firm);
     check("L1297", &with_condition);
-    let another = Id::<EgFirm>::new(4);
-    let client = client
-        .change()
-        .set(EgClient::client_of, another)
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    unchecked(
+    client.client_of = Some(Id::<EgFirm>::new(4));
+    check_held(
         "L1301",
         &["assert_predicate"],
-        "an association holds no loaded target that could be stale: a read asks the database",
+        owner_of(&firm) != client.client_of,
     );
-    unchecked(
+    check_held(
         "L1302",
         &["assert_predicate"],
-        "an association holds no loaded target that could be stale: a read asks the database",
+        owner_of(&with_condition) != client.client_of,
     );
     let firm = client
         .related(EgClient::firm)
@@ -2051,6 +2045,17 @@ async fn associations__belongs_to_associations__test_reassigning_the_parent_id_u
         .unwrap();
     check("L1303", &firm);
     check("L1304", &with_condition);
+}
+
+/// The reference that names a loaded sponsorable.
+fn reference_to(
+    loaded: Option<&loco_orm_conformance::ar::assoc::ag::AgSponsorMfTargetRecord>,
+) -> Option<loco_orm_conformance::ar::assoc::ag::AgSponsorMfTarget> {
+    use loco_orm_conformance::ar::assoc::ag::{AgSponsorMfTarget, AgSponsorMfTargetRecord};
+    loaded.map(|record| match record {
+        AgSponsorMfTargetRecord::AhMember(member) => AgSponsorMfTarget::AhMember(member.id),
+        AgSponsorMfTargetRecord::EgFirm(firm) => AgSponsorMfTarget::EgFirm(firm.id),
+    })
 }
 
 #[tokio::test]
@@ -2069,11 +2074,8 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
             .on(&tx)
     };
     let sponsor = load().await.unwrap().unwrap();
-    unchecked(
-        "L1351",
-        &["refute_predicate"],
-        "an association holds no loaded target that could be stale: a read asks the database",
-    );
+    let loaded = reference_to(sponsor.sponsorable());
+    check_held("L1351", &["refute_predicate"], loaded == sponsor.sponsorable);
     check("L1352", &sponsor.sponsorable());
     // The record in hand takes the other reference; nothing is saved.
     let sponsor = sponsor
@@ -2085,11 +2087,7 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
         )
         .unsaved()
         .unwrap();
-    unchecked(
-        "L1356",
-        &["assert_predicate"],
-        "an association holds no loaded target that could be stale: a read asks the database",
-    );
+    check_held("L1356", &["assert_predicate"], loaded != sponsor.sponsorable);
     let read = Preloader::on(vec![sponsor])
         .includes(AgSponsorMf::sponsorable)
         .run()
@@ -2115,11 +2113,8 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
             .on(&tx)
     };
     let sponsor = load().await.unwrap().unwrap();
-    unchecked(
-        "L1366",
-        &["refute_predicate"],
-        "an association holds no loaded target that could be stale: a read asks the database",
-    );
+    let loaded = reference_to(sponsor.sponsorable());
+    check_held("L1366", &["refute_predicate"], loaded == sponsor.sponsorable);
     check("L1367", &sponsor.sponsorable());
     // The record in hand takes the other reference; nothing is saved.
     let sponsor = sponsor
@@ -2131,11 +2126,7 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
         )
         .unsaved()
         .unwrap();
-    unchecked(
-        "L1371",
-        &["assert_predicate"],
-        "an association holds no loaded target that could be stale: a read asks the database",
-    );
+    check_held("L1371", &["assert_predicate"], loaded != sponsor.sponsorable);
     let read = Preloader::on(vec![sponsor])
         .includes(AgSponsorMf::sponsorable)
         .run()

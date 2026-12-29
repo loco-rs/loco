@@ -4295,16 +4295,42 @@ async fn associations__eager__test_has_many_association_ignores_the_scoping() {
     }
 }
 
+std::thread_local! {
+    /// The posts `CountedPost` made an instance of.
+    static POSTS_FOUND: std::cell::RefCell<Vec<i64>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// `Post` that notes each instance made from a row.
+#[model(table_name = "posts", callbacks)]
+pub struct CountedPost {
+    pub id: Id<CountedPost>,
+    pub title: String,
+}
+
+impl Callbacks for CountedPost {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_find(|post| POSTS_FOUND.with_borrow_mut(|found| found.push(*post.id.get())));
+    }
+}
+
+/// `Category` with `has_and_belongs_to_many :posts`.
+#[model(table_name = "categories")]
+#[has_and_belongs_to_many(posts: CountedPost, join_table = "categories_posts",
+    foreign_key = "category_id", association_foreign_key = "post_id")]
+pub struct CategoryOfCounted {
+    pub id: Id<CategoryOfCounted>,
+}
+
 #[tokio::test]
 async fn associations__eager__test_has_and_belongs_to_many_should_not_instantiate_same_records_multiple_times(
 ) {
-    use loco_orm_conformance::ar::assoc::n1::Category;
+    use loco_orm_conformance::ar::assoc::n1::Post;
     let cx = Cx::new(&[FIXTURES, &["categories_posts"]].concat()).await;
     let tx = cx.tx().await;
     // `Category.includes(:posts)`: general (1) and technology (2) both hold the welcome post.
-    let categories = Category::query()
-        .includes(Category::posts)
-        .order(Category::id)
+    let categories = CategoryOfCounted::query()
+        .includes(CategoryOfCounted::posts)
+        .order(CategoryOfCounted::id)
         .all()
         .on(&tx)
         .await
@@ -4314,13 +4340,15 @@ async fn associations__eager__test_has_and_belongs_to_many_should_not_instantiat
             .iter()
             .find(|c| *c.id.get() == id)
             .and_then(|c| c.posts().iter().find(|p| *p.id.get() == 1))
-            .cloned()
     };
-    let post1 = welcome_of(1).unwrap();
-    let post2 = welcome_of(2).unwrap();
-    // Rails `assert_same` is one object. A row here is a value held by each category: both hold the
-    // same record.
-    check("L775", &(post1.ser() == post2.ser()).then_some(post1));
+    let both_hold_it = welcome_of(1).is_some() && welcome_of(1) == welcome_of(2);
+    // Rails `assert_same`: one instance was made of the post both categories hold.
+    let instances = POSTS_FOUND.take().iter().filter(|id| **id == 1).count();
+    let post = Post::find(Id::new(1)).on(&tx).await.unwrap();
+    check(
+        "L775",
+        &(both_hold_it && instances == 1).then_some(post),
+    );
 }
 
 #[tokio::test]

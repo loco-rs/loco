@@ -23,6 +23,7 @@ Reading:
 - A scope of a model takes and answers a plain `Query<Model>`. One that adds an `includes` or a join changes the type of the query, so it comes last in a chain.
 - A model has no default scope from another model. Where a Rails subclass inherits one, name it on both models.
 - `first_or_create` with values the validations refuse is `Err(Error::Validation(..))`. Rails answers the record, unsaved.
+- A validation error holds the attribute, the kind and the options, not the record. Rails has `error.base`.
 - The event of a background query is delivered on the thread that ran it. Rails keeps it for the thread that reads the relation.
 - `reload` of a strict record forgets what was preloaded. Rails preloads it again; read the record with `find` and the same `includes(..)`.
 - An `includes(..)` in the scope of an association reads the rows, and the records have an accessor for them only when the query names the include too.
@@ -39,6 +40,9 @@ Declaring a model:
 - A model has the columns, `#[transient]` attributes, aliases and enum bindings it declares itself. In Rails a subclass, also one of a
   single-table family, has those of its parent. Validations and callbacks are taken over with one line
   ([section 542](callbacks-and-validations.md#542-saved-changes-inherited-and-skipped-callbacks-destroy-order)).
+- A method that `#[db_enum(.., on(..))]` generates cannot be defined again on the model: the compiler refuses the second one. Rails lets
+  `def published!` call the generated one with `super`. Give yours a name of its own and call `set_published` in it, or write
+  `instance_methods = false` and define them all yourself.
 
 Writing a row:
 
@@ -46,6 +50,8 @@ Writing a row:
   `create_saved()` answers one, with `persisted()`, `new_record()` and `current_key()`.
 - An update of a row that is gone is `Error::NotFound`, and so is `update_columns`. Rails' `update` answers `true`, and `update_columns` `false`.
 - `upsert_all(..).returning()` through a subtype fails with `Error::Decode` when it meets a row of another type, and writes nothing. Rails updates the row.
+- A blank value `set` on a new record for a `secure_token(initialize)` column stays: `new()` has made the token by then, and `set` comes after it. In Rails
+  this is `user.token = ""` after `new`; a blank token given to `User.new(token: "")` itself is replaced there.
 - `upsert_all` with `update_all_columns` answers a target given twice once.
 
 - `#[belongs_to(author: Author)]` does not check that the author exists. Rails does, and says "Author must exist". Add `required` for the
@@ -91,6 +97,7 @@ These parts of the Rails guides on Active Record have no counterpart:
 
 | Rails | Instead |
 |---|---|
+| dynamic finders: `find_by_name("x")`, `find_by_name!` | `Post::find_by(Post::name.eq("x"))`, and `.await.required()?` for the second; see section 16 of [Querying](querying.md#16-dynamic-finders) |
 | `extract_associated` | load the records and take the relation from each one |
 | `after_commit` and the other callbacks on a model without a primary key | give the table a key, or register `tx.after_commit(..)` where you write |
 | rules, callbacks and scopes of an abstract parent class | write them on each model; share the code as a function or a macro |

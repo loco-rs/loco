@@ -10,7 +10,7 @@ use loco_orm_conformance::ar::assoc::f1::Edge;
 use loco_orm_conformance::ar::assoc::t3::{Reply, Topic as T3Topic};
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::models::{Post, Topic};
-use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::oracle::{check_held, unchecked};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -203,6 +203,20 @@ async fn relation__select__test_non_select_columns_wont_be_loaded() {
 }
 
 // ---- relation/mutation_test.rb, relation/predicate_builder_test.rb (D3507) ----
+
+/// `relation.merge!(select: :foo)`: a Hash that names query methods is a closure that calls them.
+#[tokio::test]
+async fn relation__mutation__test_merge() {
+    let _cx = Cx::new(&[]).await;
+    let merged = Post::query().merge_with(|q| q.select(raw_expr::<i64>("foo")));
+    unchecked(
+        "L114",
+        &["assert"],
+        "a query method takes the query by value and gives it back: no second object is left to compare",
+    );
+    let values: Vec<Sym> = merged.select_values().iter().map(|v| Sym::new(v)).collect();
+    check("L115", &values);
+}
 
 #[tokio::test]
 async fn relation__mutation__test_merge_with_a_proc() {
