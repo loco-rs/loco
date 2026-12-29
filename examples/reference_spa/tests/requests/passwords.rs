@@ -59,6 +59,25 @@ async fn the_link_sets_a_new_password_once() -> Result<()> {
 }
 
 #[tokio::test]
+async fn an_expired_link_sets_no_password() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let ann = app.fixture::<User>("ann").await?;
+    let token = ann.password_reset_token().expect("a token");
+    app.ctx.clock.travel(chrono::Duration::minutes(16));
+
+    let body = json!({ "password": "new password", "password_confirmation": "new password" });
+    let res = app
+        .request
+        .patch(&format!("/api/passwords/{token}"))
+        .json(&body)
+        .await;
+    res.assert_status_not_found();
+    let ann = app.fixture::<User>("ann").await?;
+    assert!(ann.authenticate("password"));
+    Ok(())
+}
+
+#[tokio::test]
 async fn two_requests_with_one_link_set_one_password() -> Result<()> {
     let app = boot_test::<App>().await?;
     // Both requests have found the user before either sets the password.
