@@ -2954,6 +2954,14 @@ impl From<Error> for CliError {
                 Self::new("database_unreachable", err.to_string()).hint(connect_hint(reason))
             }
             #[cfg(loco_db)]
+            Error::Orm(err) if db::is_denied(&err) => {
+                Self::new("permission_denied", err.to_string()).hint(
+                    "the user in `database.uri` lacks that right: as the owner of the database or \
+                     a superuser, grant it, for a schema with `GRANT USAGE, CREATE ON SCHEMA \
+                     public TO <user>`",
+                )
+            }
+            #[cfg(loco_db)]
             Error::Orm(err) if matches!(*err, loco_orm::Error::NoDatabase { .. }) => {
                 use loco_orm::error::ConnectReason::UnknownDatabase;
                 Self::new("database_unreachable", err.to_string())

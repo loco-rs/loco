@@ -99,7 +99,7 @@ impl MigrationFailed {
 }
 
 /// PostgreSQL's `insufficient_privilege`.
-fn is_denied(err: &loco_orm::Error) -> bool {
+pub fn is_denied(err: &loco_orm::Error) -> bool {
     matches!(err, loco_orm::Error::Database(error) if error.code.as_deref() == Some("42501"))
 }
 
