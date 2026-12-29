@@ -15,7 +15,7 @@ tables that are derived from Ruby on Rails (<https://github.com/rails/rails>):
 | `loco-orm/tests/` | tests ported from Active Record | no |
 | `loco-orm-corpus/` | applications whose recorded results come from Rails | no |
 | `loco-inflector/src/inflector_cases.rs` | Active Support's inflector test table | no |
-| `scripts/orm/`, `research/orm-eval/` | lists and excerpts of Active Record tests and API | no |
+| `scripts/orm/`, `research/orm-eval/`, `loco-orm/docs/features.toml` | lists and excerpts of Active Record tests and API | no |
 | `loco-inflector/src/lib.rs` | Active Support's inflection rules | `loco-inflector` |
 | `loco-orm/src/`, `loco-orm-macros/src/` | parts ported from Active Record, Arel and Active Support | `loco-orm`, `loco-orm-macros` |
 | `src/controller/views/helpers.rs` | wording and boundaries of Action View's date and number helpers | `loco-core` |
@@ -32,7 +32,7 @@ tables that are derived from Ruby on Rails (<https://github.com/rails/rails>):
 | `loco-gen/tests/templates/snapshots/*@authentication.snap` | output of those templates | no |
 | `tests/orm_seam/schema_dump/schema.rs` | the comment at the top of a schema dump | no |
 | `loco-new/base_template/frontend/src/auth/` | wording of the sign-in and password reset pages | `loco` |
-| `examples/reference_spa/frontend/src/auth/`, `examples/reference_spa/src/controllers/sessions.rs` | the same text in an example app | no |
+| `examples/reference_spa/frontend/src/auth/`, `examples/reference_spa/src/controllers/sessions.rs`, `examples/golden_blog/src/controllers/api/sessions.rs` | the same text in the example apps | no |
 | `src/validation.rs` | the messages of Active Model's validations | `loco-core` |
 | `loco-new/base_template/assets/views/errors/` | wording of the error pages | `loco` |
 | `tests/golden/*/src/controllers/{sessions,passwords}.rs`, `tests/golden/*/assets/views/` | the same text in generated apps | no |
