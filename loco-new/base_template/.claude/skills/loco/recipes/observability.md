@@ -9,7 +9,10 @@ filtered params, each statement with the line that ran it, jobs enqueued,
 status, timings. `format: json` (production) is one object per line. At level
 `info` in production it has the count and time of the statements (`queries`,
 `db_ms`), not their text or bound values; `RUST_LOG=info,loco_rs::sql=debug`
-adds them.
+adds them. `db_ms` includes the wait for a free
+pool connection: when even one-query requests have a high `db_ms`, look for a
+transaction held open during slow work (`idle in transaction` in
+`pg_stat_activity`), not for slow SQL.
 
 In development, `cargo loco start` also writes `log/development.jsonl`:
 
