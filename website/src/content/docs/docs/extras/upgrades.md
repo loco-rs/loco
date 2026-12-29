@@ -1455,7 +1455,7 @@ This is the state of crates.io in December 2026:
 | `loco-extras` | loco-rs 0.4 | none needed |
 | `loco-keycloak-auth` | loco-rs 0.15 | the `oauth` feature |
 | `loco-inertia` | loco-rs 1.2 | `Inertia` in the prelude |
-| `activeadmin`, `loco-admin`, `muy-loco-admin`, `vein-admin` | loco-rs 0.16 to 1.4, SeaORM | none built in |
+| `activeadmin`, `activeadmin-loco`, `loco-admin`, `muy-loco-admin`, `vein-admin` | loco-rs 0.16 to 1.4, SeaORM | none built in |
 | `loco_shrine` | loco-rs 1.4 | [Attach files](/docs/how-to/attach-files) |
 | `rhai-loco` | loco-rs 1.1 | none built in for Tera scripts |
 | `dynamic-config-loco`, `memdet-loco` | loco-rs 1.x | none built in |
