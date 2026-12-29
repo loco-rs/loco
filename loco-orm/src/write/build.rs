@@ -14,7 +14,7 @@ use crate::types::{
     AttributeInput, Bind, Decimal, EnumLabels, LogicalType, NotNull, Nullable, SqlType,
 };
 use crate::validate::{
-    ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT, FLOATED, UNKNOWN,
+    ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT, FLOATED, TEXTUAL, UNKNOWN,
 };
 use crate::write::assoc::{linked_sets, one_hop, Assoc, BelongsToOf};
 use crate::write::dirty::{
@@ -138,7 +138,9 @@ impl<C: Column<Type = Decimal>> SetKey<C::Model, DecimalInput, DecimalInput> for
         if value.floats(&cast) {
             values.push((FLOATED, cast.clone()));
         }
+        let text = value.textual(C::NAME, &cast);
         values.push((C::NAME, cast));
+        values.extend(text.map(|text| (TEXTUAL, text)));
     }
 }
 
@@ -269,9 +271,14 @@ impl<M: Model> Build<M> {
         value: Cast<C>,
     ) -> Self {
         let bind = value.bind();
+        let text = match &given {
+            Some(AttributeInput::Text(text)) => crate::validate::textual(column, text, &bind),
+            _ => None,
+        };
         self.inputs.note(column, given, bind.clone(), value);
         let values = self.values_mut();
         values.push((column, bind));
+        values.extend(text.map(|text| (TEXTUAL, text)));
         crate::password::cleared::<M, _>(values, column);
         self
     }

@@ -310,7 +310,11 @@ pub(super) fn config(err: Error, environment: &Environment) -> CliError {
     if err.code != UNNAMED {
         return err;
     }
-    CliError::new("invalid_config", err.message).hint(format!(
-        "correct config/{environment}.yaml, or the variables it reads"
-    ))
+    // Only the credentials are read with a key, and their errors say where it came from.
+    let hint = if err.message.contains("(key from ") {
+        "check the key: `LOCO_MASTER_KEY`, or the `.key` file beside the credentials".to_string()
+    } else {
+        format!("correct config/{environment}.yaml, or the variables it reads")
+    };
+    CliError::new("invalid_config", err.message).hint(hint)
 }

@@ -4192,8 +4192,16 @@ impl<M: Model, T> Changes<M, T> {
         value: input::Cast<C>,
     ) -> Self {
         let bind = value.bind();
+        let text = match &given {
+            Some(AttributeInput::Text(text)) => crate::validate::textual(column, text, &bind),
+            _ => None,
+        };
         self.inputs.note(column, given, bind.clone(), value);
-        self.put_node(column, Node::Bind(bind))
+        let mut changes = self.put_node(column, Node::Bind(bind));
+        if let Some(text) = text {
+            (changes.sets_mut()).push((crate::validate::TEXTUAL, Node::Bind(text)));
+        }
+        changes
     }
 
     /// The value `column` holds once written, `None` for an expression.
@@ -4337,7 +4345,12 @@ impl<C: Column<Type = crate::types::Decimal> + crate::col::Settable, T>
     fn __change(self, value: DecimalInput, to: Changes<C::Model, T>) -> Changes<C::Model, T> {
         let cast = C::Model::__cast_decimal(C::NAME, value.clone());
         let floats = value.floats(&cast);
+        let text = value.textual(C::NAME, &cast);
         let mut to = to.put_node(C::NAME, Node::Bind(cast.clone()));
+        if let Some(text) = text {
+            to.sets_mut()
+                .push((crate::validate::TEXTUAL, Node::Bind(text)));
+        }
         if floats {
             to.sets_mut()
                 .push((crate::validate::FLOATED, Node::Bind(cast)));

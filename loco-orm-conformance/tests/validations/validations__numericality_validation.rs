@@ -90,13 +90,6 @@ pub struct AliasedBalance {
 
 #[tokio::test]
 async fn validations__numericality_validation__test_aliased_attribute() {
-    use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
-    // A decimal column takes a text through `DecimalInput`, which casts "abcd" to 0 before the rule looks at it.
-    if known_gap(OracleDialect::Sqlite, "decimal-text-not-a-number")
-        || known_gap(OracleDialect::Postgres, "decimal-text-not-a-number")
-    {
-        return;
-    }
     let _cx = Cx::new(FIXTURES).await;
     let subject = AliasedBalance::new().set(
         AliasedBalance::new_bank_balance,

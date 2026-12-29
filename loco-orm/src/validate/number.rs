@@ -317,6 +317,8 @@ pub struct NumberRules<'a> {
     pub within: Option<NumberRange>,
     /// The value was given as a float: it is read at 15 significant digits, as a float bound is.
     pub floated: bool,
+    /// The text the value was cast from. It is what has to be a number, or an integer.
+    pub given: Option<&'a str>,
 }
 
 /// `numericality`: the value is a number. NULL is not one.
@@ -339,16 +341,24 @@ pub fn numeric_errors<T: Numeric>(
     value: Option<&T>,
     rules: &NumberRules<'_>,
 ) -> Vec<(ErrorKind, Option<serde_json::Value>)> {
-    let refused = value.filter(|v| rules.only_numeric && v.text().is_some());
+    let given = value.and(rules.given);
+    let texts = given.is_some() || value.is_some_and(|v| v.text().is_some());
     let number = value
-        .filter(|_| refused.is_none())
-        .and_then(Numeric::number);
+        .filter(|_| !(rules.only_numeric && texts))
+        .and_then(|v| match (given.map(parse), v.number()) {
+            (Some(None), _) => None,
+            // An integer column cut the fraction off.
+            (Some(written), Some(Number::Integer(_))) => written,
+            (_, cast) => cast,
+        });
+    let as_given = || given.map(serde_json::Value::from);
     let (Some(value), Some(n)) = (value, number) else {
-        let value = value.and_then(|v| v.text()).map(ToOwned::to_owned);
-        return vec![(ErrorKind::NotANumber { value }, None)];
+        let text = given.or_else(|| value.and_then(Numeric::text));
+        let value = text.map(ToOwned::to_owned);
+        return vec![(ErrorKind::NotANumber { value }, as_given())];
     };
-    if rules.only_integer && !value.is_integer() {
-        return vec![(ErrorKind::NotAnInteger, None)];
+    if rules.only_integer && !given.map_or_else(|| value.is_integer(), integer_text) {
+        return vec![(ErrorKind::NotAnInteger, as_given())];
     }
     let n = match n {
         Number::Decimal(d) if rules.floated => d.to_string().parse::<f64>().map_or(n, Number::from),

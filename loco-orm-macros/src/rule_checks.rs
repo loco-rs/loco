@@ -346,6 +346,7 @@ pub fn numericality(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
                 #(#rules,)*
                 bounds: &[#(#bounds),*],
                 floated: __d.__core.floated(#column),
+                given: __d.__core.given_text(#column),
                 ..::core::default::Default::default()
             },
         ) {

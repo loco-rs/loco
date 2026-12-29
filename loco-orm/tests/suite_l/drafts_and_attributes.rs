@@ -45,6 +45,17 @@ pub struct Price {
     pub amount: Decimal,
 }
 
+#[model(table_name = "da_orders")]
+pub struct Order {
+    pub id: Id<Order>,
+    #[validate(numericality)]
+    pub price: Option<Decimal>,
+    #[validate(numericality(only_integer, less_than = 100))]
+    pub seats: i64,
+    #[validate(numericality(greater_than = 1))]
+    pub weight: Option<i32>,
+}
+
 #[model(table_name = "da_pets")]
 pub struct Form {
     pub id: Id<Form>,
@@ -64,6 +75,10 @@ async fn dbs(name: &str) -> Vec<Db> {
             ("da_pets", "name TEXT"),
             ("da_posts", "title TEXT, body TEXT, created_at TIMESTAMP"),
             ("da_prices", "amount NUMERIC NOT NULL"),
+            (
+                "da_orders",
+                "price NUMERIC, seats BIGINT NOT NULL, weight INTEGER",
+            ),
         ] {
             raw::execute(&format!("CREATE TABLE {table} (id {id}, {columns})"))
                 .run()
@@ -217,4 +232,67 @@ async fn an_unlocked_query_sends_no_lock() {
     assert!(locked.locked());
     let sql = locked.unlocked().to_sql(Dialect::Postgres).unwrap();
     assert_eq!(sql, Pet::query().to_sql(Dialect::Postgres).unwrap());
+}
+
+#[test]
+fn numericality_checks_a_text_before_its_cast() {
+    // Rails: the rule reads `price_before_type_cast`; the cast of "abcd" is 0.
+    let order = || Order::new().set(Order::seats, 4).set(Order::weight, 2);
+    let valid = |order: Build<Order>| {
+        let errors = order.validate().err();
+        errors.map_or_else(Vec::new, |errors| match errors {
+            Error::Validation(errors) => errors.full_messages(),
+            other => panic!("{other}"),
+        })
+    };
+    let priced = |text: &str| valid(order().set(Order::price, DecimalInput::from(text)));
+    for number in ["12", " 12.50 ", "1e3", "1_000"] {
+        assert!(priced(number).is_empty(), "{number}");
+    }
+    for text in ["abcd", "12abc", "0x1f", "", "  "] {
+        assert_eq!(priced(text), ["Price is not a number"], "{text:?}");
+    }
+
+    let order = || order().set(Order::price, Decimal::ONE);
+    let seated = |text: &str| valid(order().assign(Order::seats, text).unwrap());
+    assert!(seated("5").is_empty());
+    assert_eq!(seated("5 seats"), ["Seats is not a number"]);
+    assert_eq!(seated("5.0"), ["Seats must be an integer"]);
+    assert_eq!(seated("500"), ["Seats must be less than 100"]);
+    // The fraction the column cuts off still counts.
+    let weighed = |text: &str| valid(order().assign(Order::weight, text).unwrap());
+    assert!(weighed("1.5").is_empty());
+    assert_eq!(weighed("0.5"), ["Weight must be greater than 1"]);
+
+    // A later value takes the place of the text, and a text that of a value.
+    let refused = order().set(Order::price, DecimalInput::from("abcd"));
+    assert_eq!(valid(refused.clone()), ["Price is not a number"]);
+    assert!(valid(refused.clone().set(Order::price, Decimal::TWO)).is_empty());
+    assert!(valid(refused.set(Order::price, DecimalInput::from("3"))).is_empty());
+}
+
+#[tokio::test]
+async fn an_update_checks_a_text_before_its_cast() {
+    for db in dbs("da_text").await {
+        let made = Order::new()
+            .assign(Order::price, "12.50")
+            .and_then(|order| order.assign(Order::seats, "4"))
+            .and_then(|order| order.assign(Order::weight, "2"))
+            .unwrap();
+        let made = made.create().on(&db).await.unwrap();
+        assert_eq!(made.price, Some(Decimal::new(1250, 2)));
+
+        let changed = made.change().set(Order::price, DecimalInput::from("abcd"));
+        assert!(changed.validate().is_err());
+        assert!(changed.clone().update().on(&db).await.is_err());
+        let changed = changed.set(Order::price, DecimalInput::from("7"));
+        let saved = changed.update().on(&db).await.unwrap();
+        assert_eq!(saved.price, Some(Decimal::from(7)));
+
+        let changed = saved.change().assign(Order::seats, "many").unwrap();
+        assert!(changed.update().on(&db).await.is_err());
+        let changed = saved.change().assign(Order::seats, "9").unwrap();
+        assert_eq!(changed.update().on(&db).await.unwrap().seats, 9);
+        assert_eq!(Order::all().on(&db).await.unwrap().len(), 1);
+    }
 }

@@ -240,6 +240,18 @@ impl From<i32> for DecimalInput {
     }
 }
 impl DecimalInput {
+    /// The [`TEXTUAL`] marker for this value of `column`, if it is a text.
+    pub(crate) fn textual(
+        &self,
+        column: &str,
+        cast: &crate::types::Bind,
+    ) -> Option<crate::types::Bind> {
+        match self {
+            Self::Text(text) => textual(column, text, cast),
+            _ => None,
+        }
+    }
+
     /// Whether `numericality` reads this value as a float, at 15 significant digits: a float or a text with a
     /// fraction, as in Rails, which checks the value before its cast. Only a value with more digits needs to
     /// know.
@@ -837,6 +849,31 @@ pub(crate) const FLOATED: &str = "~\0float";
 /// The marker of an enum column that was assigned a value which names no variant. It holds the column's name, and
 /// a later value for the column revokes it. The write drops it as it drops [`FLOATED`].
 pub(crate) const UNKNOWN: &str = "~\0unknown";
+
+/// The marker of a number column that was given a text: the column's name, a NUL and the text, which `numericality`
+/// checks as Rails does, before the cast. A later value for the column revokes it. The write drops it as it drops
+/// [`FLOATED`].
+pub(crate) const TEXTUAL: &str = "~\0text";
+
+/// The [`TEXTUAL`] marker of `column`, given `text` that was cast to `cast`; `None` unless that is a number.
+pub(crate) fn textual(
+    column: &str,
+    text: &str,
+    cast: &crate::types::Bind,
+) -> Option<crate::types::Bind> {
+    use crate::types::Bind;
+    matches!(
+        cast,
+        Bind::I16(_)
+            | Bind::I32(_)
+            | Bind::I64(_)
+            | Bind::F32(_)
+            | Bind::F64(_)
+            | Bind::Numeric(_)
+            | Bind::Decimal(_)
+    )
+    .then(|| Bind::Text(format!("{column}\0{text}")))
+}
 
 /// Where a `uniqueness` rule looks: the column, the scope columns and the options.
 #[doc(hidden)]

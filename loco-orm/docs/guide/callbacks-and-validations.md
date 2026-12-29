@@ -837,6 +837,9 @@ skips a `None`; without it a NULL is `not_a_number`, with the rule's `message` i
   of the record or of nothing (`greater_than = least`, `|d| d.get(Offer::floor).unwrap_or(1)`). They are compared exactly;
   a float counts 15 significant digits, as in Rails. So does a decimal column's value set from a float or a text
   (`DecimalInput`); a `Decimal` is compared as it is.
+- **A text given to a number column** (`assign`, `DecimalInput`) is checked before its cast, as in Rails: `"abcd"` is
+  `not_a_number`, although the cast makes 0 of it, and `"1.5"` for an integer is not `only_integer`. Without the rule
+  the 0 is stored.
 - **Text.** On a `String`, `"10"`, `" 1.5 "`, `"1e3"` and `"1_000"` are numbers; `""`, `"12a"` and `"0x1f"` are
   `not_a_number`. `only_integer` accepts `"+10"` and refuses `"10.0"`; `only_numeric` refuses every text.
 - **Your own type** is checked once it implements `validate::Numeric`, which answers a `validate::Number`. An `Attr<T>` column is

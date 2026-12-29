@@ -1998,6 +1998,46 @@ impl<'a> DraftCore<'a> {
             })
     }
 
+    /// The text this write gives a number column, before its cast.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn given_text(&self, name: &str) -> Option<&str> {
+        let mark = crate::validate::TEXTUAL;
+        // Few writes hold the marker.
+        if !self.is_set(mark) {
+            return None;
+        }
+        // The last entry that is the column's value or its marker says which of the two holds.
+        let text = |bind: &'_ Bind| match bind {
+            Bind::Text(both) => both
+                .strip_prefix(name)
+                .and_then(|rest| rest.strip_prefix('\0'))
+                .map(|text| both.len() - text.len()),
+            _ => None,
+        };
+        let (marker, from) = match self.given() {
+            Given::Create(values) => (values.iter().rev())
+                .filter(|(n, _)| *n == name || *n == mark)
+                .find_map(|(n, bind)| {
+                    let from = (*n == mark).then(|| text(bind)).flatten();
+                    (*n == name || from.is_some()).then_some((bind, from))
+                })?,
+            Given::Update(sets) => (sets.iter().rev())
+                .filter(|(n, _)| *n == name || *n == mark)
+                .find_map(|(n, node)| match node {
+                    Node::Bind(bind) => {
+                        let from = (*n == mark).then(|| text(bind)).flatten();
+                        (*n == name || from.is_some()).then_some(Some((bind, from)))
+                    }
+                    _ => (*n == name).then_some(None),
+                })??,
+        };
+        let Bind::Text(both) = marker else {
+            return None;
+        };
+        both.get(from?..)
+    }
+
     /// The enum columns last given a value that names no variant.
     pub(crate) fn unknown_labels(&self) -> Vec<&'static str> {
         let mark = crate::validate::UNKNOWN;
