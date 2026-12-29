@@ -136,7 +136,9 @@ STEPS["X07"] = lambda do
   raise "claim: nil token is generated" unless nilled.token.size == 24
   kept = User.create!(email: "x07c@x", token: "k" * 24)
   fresh = User.new(email: "x07d@x")
-  init_blank = User.new(email: "x07e@x", init_token: "")
+  # Assigned after `new`, as the Rust step's `set` is: `new` has made the token by then, and the blank one stays.
+  init_blank = User.new(email: "x07e@x")
+  init_blank.init_token = ""
   init_blank.save!
   init_kept = User.new(email: "x07f@x", init_token: "mine")
   { blank: [blank.token.size, !!(blank.token =~ BASE58)], nil: na("token is a String column in Rust: there is no nil to pass"), kept: kept.token == "k" * 24,
