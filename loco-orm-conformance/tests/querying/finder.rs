@@ -1,6 +1,7 @@
 //! `finder_test.rb`.
 
 use loco_orm::raw::condition;
+use loco_orm::types::cast;
 use loco_orm_conformance::ar::assoc;
 use loco_orm_conformance::ar::assoc::q3::AliasedTopic;
 use loco_orm_conformance::ar::assoc::t3::Topic as ST;
@@ -16,6 +17,19 @@ const FIXTURES: &[&str] = &["topics"];
 /// `Topic.where("title = '<title>'")`.
 fn titled(title: &str) -> Query<ST> {
     ST::filter(condition(&format!("title = '{title}'")))
+}
+
+/// `9999999999999999999999999999999`: no `bigint` holds it.
+const LARGE_NUMBER: &str = "9999999999999999999999999999999";
+
+/// The keys that these numbers name. A number no key can hold names no row, and Rails leaves it out of the
+/// list as well (`id: [1, <large>]` is `id = 1`, and the large one alone is `1=0`).
+fn topic_ids(numbers: &[&str]) -> Vec<Id<ST>> {
+    numbers
+        .iter()
+        .filter_map(|number| cast::integer_for_write(number, 8).ok().flatten())
+        .map(Id::new)
+        .collect()
 }
 
 /// `assert_raises(.., match: pattern) { .. }`: the error's class, and where `message =~ pattern` found it.
@@ -250,6 +264,104 @@ async fn finder__test_last_with_integer_and_order_should_keep_the_order() {
     let tx = cx.tx().await;
     let last_two = ST::query().order(ST::title.asc()).last_n(2).on(&tx).await;
     check("L1081", &last_two);
+}
+
+#[tokio::test]
+async fn finder__test_find_with_string() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.find("1")`, as `Category.find(params[:id])`: the text is read as a key.
+    let id: Id<ST> = "1".parse().unwrap();
+    let found = ST::find(id).on(&tx).await.unwrap();
+    check("L188", &found.title);
+}
+
+#[tokio::test]
+async fn finder__test_find_on_relation_with_large_number() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `find(<large>)`: `find` takes one key, so the largest one stands for the number.
+    let missing = ST::filter(condition("1=1"))
+        .find(Id::new(i64::MAX))
+        .on(&tx)
+        .await;
+    check_err("L713", &missing);
+    let found = ST::filter(ST::id.in_list(topic_ids(&["1", LARGE_NUMBER])))
+        .find(Id::new(1))
+        .on(&tx)
+        .await;
+    check("L716", &found);
+}
+
+#[tokio::test]
+async fn finder__test_find_by_on_relation_with_large_number() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let missing = ST::filter(condition("1=1"))
+        .find_by(ST::id.in_list(topic_ids(&[LARGE_NUMBER])))
+        .on(&tx)
+        .await;
+    check("L720", &missing);
+    let found = ST::filter(ST::id.in_list(topic_ids(&["1", LARGE_NUMBER])))
+        .find_by(ST::id.eq(Id::new(1)))
+        .on(&tx)
+        .await;
+    check("L721", &found);
+}
+
+#[tokio::test]
+async fn finder__test_find_by_bang_on_relation_with_large_number() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let missing = ST::filter(condition("1=1"))
+        .find_by(ST::id.in_list(topic_ids(&[LARGE_NUMBER])))
+        .on(&tx)
+        .await
+        .required();
+    check_err("L725", &missing);
+    let found = ST::filter(ST::id.in_list(topic_ids(&["1", LARGE_NUMBER])))
+        .find_by(ST::id.eq(Id::new(1)))
+        .on(&tx)
+        .await
+        .required();
+    check("L728", &found);
+}
+
+#[tokio::test]
+async fn finder__test_find_on_hash_conditions_with_numeric_range_for_string() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    ST::new()
+        .set(ST::title, "12 Factor App")
+        .set(ST::author_email_address, "test@test.com")
+        .set(ST::written_on, tx.now().naive_utc())
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    // `where(title: 10..2)`: the ends are compared as text, `BETWEEN '10' AND '2'`.
+    let found = ST::filter(ST::title.between("10", "2"))
+        .all()
+        .on(&tx)
+        .await;
+    check("L1459", &found);
+}
+
+#[tokio::test]
+async fn finder__test_finder_with_offset_string() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.offset("3")`: the text is read as a number.
+    let offset: u64 = "3".parse().unwrap();
+    check("L1942", &ST::query().offset(offset).all().on(&tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_exists_returns_false_with_false_arg() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.exists?(false)`: false asks for no row, which is `none()`.
+    check("L289", &ST::query().none().exists().on(&tx).await);
 }
 
 /// `Topic.exists?(...)` with typed conditions (D1961). L201, L202 and L204 pass an argument no

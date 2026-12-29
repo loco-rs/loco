@@ -1249,10 +1249,6 @@ async fn finder__test_exists_with_polymorphic_relation() {
         "L241",
         &relation().filter(TPost::id.eq(id)).exists().on(&tx).await,
     );
-    loco_orm_conformance::oracle::unchecked(
-        "L243",
-        &["assert_equal"],
-        "`exists?(false)`: a bool is no condition, so the call does not compile (the probe of \
-         `finder__test_exists_returns_false_with_false_arg`)",
-    );
+    // `exists?(false)`: false asks for no row, which is `none()`.
+    check("L243", &relation().none().exists().on(&tx).await);
 }

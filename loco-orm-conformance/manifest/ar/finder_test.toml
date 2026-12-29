@@ -163,8 +163,9 @@ area = "querying"
 ruby = "test_find_with_string"
 class = "FinderTest"
 kind = "def"
-status = "compile-fail"
-tags = ["d212:was:compile-fail"]
+status = "port"
+decision = "D6475"
+tags = ["d212:was:compile-fail", "t04:was:compile-fail"]
 
 [[test]]
 id = "finder__test_exists"
@@ -270,8 +271,9 @@ area = "querying"
 ruby = "test_exists_returns_false_with_false_arg"
 class = "FinderTest"
 kind = "def"
-status = "compile-fail"
-tags = ["t1e:was:compile-fail"]
+status = "port"
+decision = "D6475"
+tags = ["t1e:was:compile-fail", "t04:was:compile-fail"]
 
 [[test]]
 id = "finder__test_exists_with_loaded_relation"
@@ -796,8 +798,9 @@ area = "querying"
 ruby = "test_find_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "compile-fail"
-tags = ["spec:type-guaranteed:i64-key"]
+status = "port"
+decision = "D6475"
+tags = ["spec:type-guaranteed:i64-key", "t04:was:compile-fail"]
 
 [[test]]
 id = "finder__test_find_by_on_relation_with_large_number"
@@ -806,8 +809,9 @@ area = "querying"
 ruby = "test_find_by_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "compile-fail"
-tags = ["spec-ambiguous:§1", "t1f:was:port"]
+status = "port"
+decision = "D6475"
+tags = ["spec-ambiguous:§1", "t1f:was:port", "t04:was:compile-fail"]
 
 [[test]]
 id = "finder__test_find_by_bang_on_relation_with_large_number"
@@ -816,8 +820,9 @@ area = "querying"
 ruby = "test_find_by_bang_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "compile-fail"
-tags = ["spec:type-guaranteed:i64-key"]
+status = "port"
+decision = "D6475"
+tags = ["spec:type-guaranteed:i64-key", "t04:was:compile-fail"]
 
 [[test]]
 id = "finder__test_find_an_empty_array"
@@ -1710,7 +1715,9 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_numeric_range_for_string"
 class = "FinderTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D6475"
+tags = ["t04:was:compile-fail"]
 
 [[test]]
 id = "finder__test_find_on_multiple_hash_conditions"
@@ -2419,8 +2426,9 @@ area = "querying"
 ruby = "test_finder_with_offset_string"
 class = "FinderTest"
 kind = "def"
-status = "compile-fail"
-tags = ["d212:was:compile-fail"]
+status = "port"
+decision = "D6475"
+tags = ["d212:was:compile-fail", "t04:was:compile-fail"]
 
 [[test]]
 id = "finder__test_find_by_with_hash_conditions_returns_the_first_matching_record"
@@ -2664,7 +2672,9 @@ area = "querying"
 ruby = "test_find_with_multiple_sets_of_composite_primary_key_given_as_strings"
 class = "FinderTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+decision = "D6475"
+tags = ["t04:was:compile-fail"]
 
 [[test]]
 id = "finder__test_find_by_with_composite_primary_key"

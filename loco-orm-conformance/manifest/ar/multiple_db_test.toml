@@ -31,8 +31,9 @@ area = "adapters"
 ruby = "test_swapping_the_connection"
 class = "MultipleDbTest"
 kind = "def"
-status = "compile-fail"
-decision = "D2944"
+status = "port"
+decision = "D6475"
+tags = ["t04:was:compile-fail"]
 
 [[test]]
 id = "multiple_db__test_find"

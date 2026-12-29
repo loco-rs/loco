@@ -1,6 +1,6 @@
 //! `connection_handler_test.rb` rows about the class a connection belongs to (D2949). A model's database is the associated const
-//! `Model::DATABASE` (default `ActiveRecord::Base`); a runtime `establish_connection` / `connection_specification_name=` on a
-//! class has no counterpart (probes in `tests/ui/`).
+//! `Model::DATABASE` (default `ActiveRecord::Base`); which pool that name stands for is the `Registry`'s to say, so a runtime
+//! `establish_connection` on a class is a `Registry::connect` under the model's name (D6475).
 use loco_orm::{Base, Registry, Scope, ShardKey};
 use loco_orm_conformance::models::Post;
 use loco_orm_conformance::oracle::check_held;
@@ -36,6 +36,44 @@ async fn connection_adapters__connection_handler__test_remove_connection_should_
         klass2.as_ref().map(loco_orm::Routed::pool_id).ok()
             == base.as_ref().map(loco_orm::Routed::pool_id).ok(),
     );
+}
+
+/// `Class.new(Base)` named `"klass2"`, which gets a pool of its own later: it declares its name.
+#[model(table_name = "entrants", database = "klass2")]
+pub struct NamedKlass2 {
+    pub id: Id<NamedKlass2>,
+}
+
+#[tokio::test]
+async fn connection_adapters__connection_handler__test_a_class_using_custom_pool_and_switching_back_to_primary(
+) {
+    const KLASS2: Base = Base("klass2");
+    let cx = Cx::with_second(&[]).await;
+    let pool_of = |registry: &Registry, base: Base| {
+        let routed = registry.route(base, &Scope::new());
+        routed.expect("the database is registered").pool_id()
+    };
+    let klass2 = |registry: &Registry| {
+        let routed = NamedKlass2::routed(registry, &Scope::new());
+        routed.expect("the model's database is registered").pool_id()
+    };
+    // A name that is not registered is an error, not the parent's pool: until it has one of its own, `klass2` is
+    // registered with the primary's.
+    let registry = Registry::new()
+        .connect(ACTIVE_RECORD_BASE, ShardKey::DEFAULT, cx.db().clone())
+        .connect(KLASS2, ShardKey::DEFAULT, cx.db().clone());
+    let base = pool_of(&registry, ACTIVE_RECORD_BASE);
+    check_held("L285", &["assert_same"], klass2(&registry) == base);
+    // `pool = klass2.establish_connection(..)`
+    let registry = registry.connect(KLASS2, ShardKey::DEFAULT, cx.db2().clone());
+    let pool = pool_of(&registry, KLASS2);
+    let base = pool_of(&registry, ACTIVE_RECORD_BASE);
+    check_held("L288", &["assert_same"], klass2(&registry) == pool);
+    check_held("L289", &["refute_same"], klass2(&registry) != base);
+    // `klass2.remove_connection`: the primary's pool again.
+    let registry = registry.connect(KLASS2, ShardKey::DEFAULT, cx.db().clone());
+    let base = pool_of(&registry, ACTIVE_RECORD_BASE);
+    check_held("L293", &["assert_same"], klass2(&registry) == base);
 }
 
 // ---- adapter_leasing, pooled_connections, invalid_connection, standalone_connection, base_test ----

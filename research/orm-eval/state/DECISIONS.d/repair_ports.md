@@ -12,3 +12,4 @@
 | D6268 | repair_ports | `where.not` is checked twice, by its text and by its other spelling | [D6268](../decisions/D6268.md) |
 | D6269 | repair_ports | a value that Rails puts on the record is read beside it | [D6269](../decisions/D6269.md) |
 | D6270 | repair_ports | records in place of keys, and conditions with no counterpart | [D6270](../decisions/D6270.md) |
+| D6475 | repair_ports | a value the types refuse, given the way loco-orm takes it; one known gap | [D6475](../decisions/D6475.md) |

@@ -494,8 +494,9 @@ area = "persistence"
 ruby = "test_becomes_keeps_extra_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "compile-fail"
-tags = ["was:na(R05)", "t3:was:deferred(sti)"]
+status = "port"
+decision = "D6475"
+tags = ["was:na(R05)", "t3:was:deferred(sti)", "t04:was:compile-fail"]
 
 [[test]]
 id = "persistence__test_delete_many"
@@ -707,8 +708,9 @@ area = "persistence"
 ruby = "test_create_columns_not_equal_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "compile-fail"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(instantiate-unknown-attribute)"]
+status = "port"
+decision = "D6475"
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(instantiate-unknown-attribute)", "t04:was:compile-fail"]
 
 [[test]]
 id = "persistence__test_create_through_factory_with_block"
@@ -744,8 +746,9 @@ area = "persistence"
 ruby = "test_update_columns_not_equal_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "compile-fail"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(instantiate-unknown-attribute)"]
+status = "port"
+decision = "D6475"
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(instantiate-unknown-attribute)", "t04:was:compile-fail"]
 
 [[test]]
 id = "persistence__test_update_for_record_with_only_primary_key"

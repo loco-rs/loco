@@ -93,6 +93,32 @@ async fn enum__test_find_via_where_with_values_to_s() {
 }
 
 #[tokio::test]
+async fn enum__test_find_via_where_with_large_number() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `status: [2, 9223372036854775808]`: a number the column cannot hold names no status, and Rails leaves it
+    // out of the list too (`status = 2`).
+    let statuses = |numbers: [&str; 2]| -> Vec<BStatus> {
+        numbers
+            .iter()
+            .filter_map(|number| cast::integer_for_write(number, 4).ok().flatten())
+            .filter_map(|n| i32::try_from(n).ok())
+            .filter_map(BStatus::from_int)
+            .collect()
+    };
+    let large = i64::MAX.unsigned_abs() + 1;
+    let numbers = [2.to_string(), large.to_string()];
+    let listed = EBook::status.in_list(statuses([&numbers[0], &numbers[1]]));
+    is_first("L140", books::AWDR, EBook::filter(listed), &tx).await;
+    let listed = EBook::status.in_list(statuses(["2", "9223372036854775808"]));
+    is_first("L141", books::AWDR, EBook::filter(listed), &tx).await;
+    // `status: 2..9223372036854775808`: Rails drops the end no status can reach and sends `status >= 2`.
+    let from_two = || EBook::filter(EBook::status.in_range(BStatus::Published..));
+    is_first("L142", books::AWDR, from_two(), &tx).await;
+    is_first("L143", books::AWDR, from_two(), &tx).await;
+}
+
+#[tokio::test]
 async fn enum__test_assign_empty_string_value() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

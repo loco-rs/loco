@@ -111,8 +111,9 @@ area = "attributes"
 ruby = "test_find_via_where_with_large_number"
 class = "EnumTest"
 kind = "test"
-status = "compile-fail"
-decision = "D254"
+status = "port"
+decision = "D6475"
+tags = ["t04:was:compile-fail"]
 
 [[test]]
 id = "enum__test_find_via_where_should_be_type_casted"
