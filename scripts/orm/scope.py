@@ -77,10 +77,14 @@ The table is the last full run on both databases of {rows} of the {all} Rails te
 itself does not run on that database. The `compile-fail` rows are checked by `tests/ui.rs`, on no database.
 
 {table}
-
+{partial}
 A known gap is a test that Rails passes and loco-orm does not. The port says so and stops, and names the gap.
 
 {gaps}"""
+PARTIAL = """
+Some rows that pass leave out one or more assertions of the Rails test, because no Rust value could answer
+it with no: {figures}. The test names each one, with the reason, in `unchecked(..)`.
+"""
 NO_RESULTS = "No run is recorded: `scripts/orm/scope.py --run` reads one."
 DATABASES = {"sqlite": "SQLite", "postgres": "PostgreSQL"}
 OUTCOMES = [("passed", "passes"), ("rails_skipped", "skipped by Rails"), ("gap", "known gap"),
@@ -140,7 +144,9 @@ def read_run(dirs, ports):
         for i, line in sorted(lines.items()):
             if outcome(line) == "gap":
                 gaps[line["gap"]].append(i)
-        out[database] = {"counts": {k: c[k] for k, _ in OUTCOMES}, "gaps": dict(sorted(gaps.items()))}
+        partial = [len(line["unchecked"]) for line in lines.values() if outcome(line) == "passed" and line.get("unchecked")]
+        out[database] = {"counts": {k: c[k] for k, _ in OUTCOMES}, "partial": {"rows": len(partial), "assertions": sum(partial)},
+                         "gaps": dict(sorted(gaps.items()))}
     return out
 
 
@@ -161,7 +167,10 @@ def results_text(results, scope):
         ids = sorted({i for v in by.values() for i in v})
         cells = [str(len(by.get(d, []))) for d in DATABASES] + [", ".join(f"`{i}`" for i in ids)]
         lines.append(f"| `{slug}` | " + " | ".join(cells) + " |")
-    return RESULTS.format(**scope, rows=results["rows"], table="\n".join(table), gaps="\n".join(lines))
+    parts = [(name, results[d]["partial"]) for d, name in DATABASES.items() if results[d].get("partial")]
+    partial = PARTIAL.format(figures="; ".join(
+        f"{p['rows']} rows and {p['assertions']} assertions on {name}" for name, p in parts)) if parts else ""
+    return RESULTS.format(**scope, partial=partial, rows=results["rows"], table="\n".join(table), gaps="\n".join(lines))
 
 
 def render(manifest, results=None):
@@ -235,12 +244,13 @@ def self_test():
             return json.dumps({"id": i, "dialect": dialect, "checks": 1} | more) + "\n"
 
         w("run/a.jsonl", line("t0", "sqlite", checks=0, gap="x-y") + line("other", "sqlite"))
-        w("run/b.jsonl", line("t0", "postgres", failed=True) + line("t0", "postgres"))
+        w("run/b.jsonl", line("t0", "postgres", failed=True) + line("t0", "postgres", unchecked=[{"key": "L1"}, {"key": "L2"}]))
         ports = port_ids(m)
         assert ports == {"t0"}, ports
         run = read_run([os.path.join(m, "run")], ports)
         text = render(m, run)
-        for want in ["of 1 of the 9 Rails tests above, the `port` rows; 2 of the\n6 test files are out of scope", "| SQLite | 0 | 0 | 1 | 0 | 0 | 0 |", "| PostgreSQL | 1 | 0 | 0 | 0 | 0 | 0 |", "| `x-y` | 1 | 0 | `t0` |"]:
+        for want in ["of 1 of the 9 Rails tests above, the `port` rows; 2 of the\n6 test files are out of scope", "| SQLite | 0 | 0 | 1 | 0 | 0 | 0 |", "| PostgreSQL | 1 | 0 | 0 | 0 | 0 | 0 |", "| `x-y` | 1 | 0 | `t0` |",
+                     "0 rows and 0 assertions on SQLite; 1 rows and 2 assertions on PostgreSQL"]:
             assert want in text, (want, text)
         w("run/c.jsonl", line("t0", "sqlite", perturb=True))
         for bad in [lambda: read_run([os.path.join(m, "run")], ports), lambda: read_run([m], ports),
