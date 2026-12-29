@@ -2268,11 +2268,30 @@ fn run_tests(args: &[String], format: OutputFormat) -> Result<Reply, CliError> {
     if matches!(format, OutputFormat::Text) {
         exit(code);
     }
+    if code == 1 && !cargo_test_takes(args) {
+        return Err(
+            CliError::usage("usage", "`cargo test` cannot use these arguments")
+                .hint("what it said of them is on stderr; `cargo test --help` lists its own"),
+        );
+    }
     Err(CliError::new(
         "tests_failed",
         format!("`cargo test` ended with status {code}"),
     )
     .hint("what it printed is on stderr"))
+}
+
+/// Whether `cargo test` can read `args`. With `--help` it reads them and runs nothing.
+#[cfg(debug_assertions)]
+fn cargo_test_takes(args: &[String]) -> bool {
+    std::process::Command::new("cargo")
+        .arg("test")
+        .args(args.iter().take_while(|a| *a != "--"))
+        .arg("--help")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
 }
 
 /// The commands whose output is a log: the server, and what a deployment runs

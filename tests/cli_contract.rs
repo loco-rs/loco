@@ -292,6 +292,21 @@ fn failures_have_one_shape_and_documented_exit_codes() {
     let (_, code) = json_run(&["routes", "--no-such-flag"]);
     assert_eq!(code, 2);
 
+    // The types are the migrations', which the fields alone do not tell.
+    let (value, _) = json_run(&["describe"]);
+    let models = value["models"].as_array().unwrap();
+    let post = models.iter().find(|m| m["name"] == "Post").unwrap();
+    for (column, wanted) in [
+        ("title", "varchar(200)"),
+        ("body", "text"),
+        ("published_at", "timestamptz"),
+        ("created_at", "timestamp"),
+    ] {
+        let columns = post["columns"].as_array().unwrap();
+        let found = columns.iter().find(|c| c["name"] == column).unwrap();
+        assert_eq!(found["type"], wanted, "{column}");
+    }
+
     // 1: ran and failed.
     let (value, code) = json_run(&["jobs", "tidy"]);
     assert_eq!(
@@ -2000,7 +2015,7 @@ const COMMANDS: &[(&str, &[&str], i32)] = &[
     // It has no object but for a failure: the prompt is another program's.
     ("dbconsole", &["dbconsole", "--mode", "nosuch"], 2),
     // `cargo test` refuses it before it compiles anything.
-    ("test", &["test", "--no-such-flag"], 1),
+    ("test", &["test", "--no-such-flag"], 2),
     // Only the development server writes one.
     ("logs", &["logs"], 4),
     ("task", &["task"], 0),
