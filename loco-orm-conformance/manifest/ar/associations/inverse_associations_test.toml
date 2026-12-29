@@ -630,9 +630,9 @@ area = "associations"
 ruby = "test_inverse_works_when_the_association_self_references_the_same_object"
 class = "InverseHasManyTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
-tags = ["was:na(R01)", "xi:was:na(R17)"]
+status = "port"
+decision = "D6470"
+tags = ["was:na(R01)", "xi:was:na(R17)", "t04:was:compile-fail"]
 
 [[test]]
 id = "associations__inverse_associations__test_changing_the_association_id_makes_the_inversed_association_target_stale"

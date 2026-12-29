@@ -1394,8 +1394,9 @@ area = "associations"
 ruby = "test_belongs_to_with_out_of_range_value_assigning"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "compile-fail"
-tags = ["t1f:was:port"]
+status = "port"
+decision = "D6470"
+tags = ["t1f:was:port", "t04:was:compile-fail"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_with_custom_primary_key"
@@ -1434,9 +1435,9 @@ area = "associations"
 ruby = "test_stale_tracking_doesn't_care_about_the_type"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2314"
-tags = ["was:na(R04)", "was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D6470"
+tags = ["was:na(R04)", "was:na(R01)", "t1e:was:port", "t04:was:compile-fail"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_reflect_the_most_recent_change"

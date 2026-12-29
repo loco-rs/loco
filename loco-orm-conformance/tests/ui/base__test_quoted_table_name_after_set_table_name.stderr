@@ -1,7 +1,0 @@
-error[E0070]: invalid left-hand side of assignment
- --> tests/ui/base__test_quoted_table_name_after_set_table_name.rs:6:33
-  |
-6 |     <FunnyJoke as Model>::TABLE = "bar";
-  |     --------------------------- ^
-  |     |
-  |     cannot assign to this expression

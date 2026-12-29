@@ -8,7 +8,7 @@ use loco_orm::types::{Attr, AttributeInput};
 use loco_orm::zone::{
     with_zone, TimeWithZone, TimeZone, ZonedAttr, ZonedTimeAttr, ZonedTimeOfDayAttr,
 };
-use loco_orm_conformance::oracle::{check_passes, rails_skipped, unchecked};
+use loco_orm_conformance::oracle::{check_held, check_passes, rails_skipped, unchecked};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -331,6 +331,42 @@ async fn attribute_methods__test_read_attributes_after_type_cast_on_a_date() {
             .unwrap();
         let reloaded = ZoneTopic::find(record.id).on(&tx).await.unwrap();
         check("L347", &reloaded.written_on.map(|w| w.0.utc()));
+    })
+    .await;
+}
+
+/// Rails' reader answers the invalid value itself. Here the attribute is nil, as its type has no such value, and
+/// the value that was given is read by `before_type_cast`.
+#[tokio::test]
+async fn attribute_methods__test_time_zone_aware_attributes_do_not_recurse_infinitely_on_invalid_values(
+) {
+    let _cx = Cx::new(&[]).await;
+    let list = || serde_json::json!([]);
+    let given = |input: AttributeInput| match input {
+        AttributeInput::Json(value) => value,
+        other => panic!("not the value that was given: {other:?}"),
+    };
+    let seconds = chrono::Utc::now().timestamp();
+
+    let record = AtTopic::new().assign(AtTopic::bonus_time, list()).unwrap();
+    check("L968", &given(record.before_type_cast(AtTopic::bonus_time)));
+    let record = AtTopic::new().assign(AtTopic::bonus_time, seconds).unwrap();
+    check_held(
+        "L972",
+        &["assert_equal"],
+        record.before_type_cast(AtTopic::bonus_time) == AttributeInput::Int(seconds),
+    );
+
+    with_zone(pacific(), async {
+        let column = ZoneBonusTopic::bonus_time;
+        let record = ZoneBonusTopic::new().assign(column, list()).unwrap();
+        check("L982", &given(record.before_type_cast(column)));
+        let record = ZoneBonusTopic::new().assign(column, seconds).unwrap();
+        check_held(
+            "L986",
+            &["assert_equal"],
+            record.before_type_cast(column) == AttributeInput::Int(seconds),
+        );
     })
     .await;
 }

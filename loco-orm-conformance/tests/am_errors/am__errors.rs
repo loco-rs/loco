@@ -6,7 +6,7 @@
 use crate::support::{all_details, error, hash, or_nil, set, sym};
 use loco_orm::error::{ErrorFilter, ErrorKind, ValidationError, ValidationErrors};
 use loco_orm::messages::Messages;
-use loco_orm_conformance::oracle::{check_pair_equal, check_passes, unchecked};
+use loco_orm_conformance::oracle::{check_held, check_pair_equal, check_passes, unchecked};
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
 
@@ -825,6 +825,26 @@ async fn am__errors__test_details_do_not_include_message_option() {
     let mut errors = ValidationErrors::new();
     errors.add_kind_with(Person::name, ErrorKind::Invalid, "is bad");
     check("L563", &all_details(&errors));
+}
+
+/// `errors.add(:baz, nil)` has no counterpart: a failure always has a kind. The other three are compared.
+#[tokio::test]
+async fn am__errors__test_details_retains_original_type_as_error() {
+    let _cx = Cx::active_model().await;
+    let mut errors = ValidationErrors::new();
+    errors.add(Person::name, "cannot be nil");
+    errors.add(Person::foo, "bar");
+    errors.push(
+        ValidationError::new(Person::age, ErrorKind::Invalid)
+            .with_option("count", 3)
+            .with_message("%{count} is too low"),
+    );
+    let rails = json!({
+        ":name": [{ ":error": "cannot be nil" }],
+        ":foo": [{ ":error": "bar" }],
+        ":age": [{ ":error": { "__sym": "invalid" }, ":count": 3 }],
+    });
+    check_held("L573", &["assert_equal"], all_details(&errors) == rails);
 }
 
 #[tokio::test]

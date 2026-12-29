@@ -1132,9 +1132,9 @@ area = "misc"
 ruby = "test_switching_between_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3609"
-tags = ["d3600:was:na(R09)"]
+status = "port"
+decision = "D6470"
+tags = ["d3600:was:na(R09)", "t04:was:compile-fail"]
 
 [[test]]
 id = "base__test_clear_cache_when_setting_table_name"
@@ -1143,9 +1143,9 @@ area = "misc"
 ruby = "test_clear_cache_when_setting_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3609"
-tags = ["d3600:was:na(R09)"]
+status = "port"
+decision = "D6470"
+tags = ["d3600:was:na(R09)", "t04:was:compile-fail"]
 
 [[test]]
 id = "base__test_dont_clear_sequence_name_when_setting_explicitly"
@@ -1186,8 +1186,9 @@ area = "misc"
 ruby = "test_quoted_table_name_after_set_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
+status = "port"
+decision = "D6470"
+tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name", "t04:was:compile-fail"]
 
 [[test]]
 id = "base__test_set_table_name_with_inheritance"

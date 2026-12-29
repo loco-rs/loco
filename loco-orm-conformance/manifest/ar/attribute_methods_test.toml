@@ -944,9 +944,9 @@ area = "attributes"
 ruby = "test_time_zone-aware_attributes_do_not_recurse_infinitely_on_invalid_values"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "compile-fail"
-decision = "D205"
-tags = ["spec:12.20"]
+status = "port"
+decision = "D6470"
+tags = ["spec:12.20", "t04:was:compile-fail"]
 
 [[test]]
 id = "attribute_methods__test_time_zone_aware_custom_attributes"
