@@ -239,10 +239,11 @@ pub fn generate(
             continue;
         };
         let full = format!("{prefix}{base}");
-        let rust = col["rust_type"]
-            .as_str()
-            .unwrap_or_default()
-            .replace(&base, &full);
+        // The last one: `Option<Option>` is a nullable column named `option`.
+        let mut rust = col["rust_type"].as_str().unwrap_or_default().to_string();
+        if let Some(at) = rust.rfind(&base) {
+            rust.replace_range(at..at + base.len(), &full);
+        }
         col["enum_name"] = json!(full);
         col["rust_type"] = json!(rust);
     }

@@ -299,6 +299,39 @@ fn generating_a_model_fails_when_an_earlier_migration_is_unregistered() {
     );
 }
 
+/// The enum's name is part of `Option`: only the enum is renamed.
+#[test]
+fn a_nullable_enum_may_be_named_like_option() {
+    for (field, wanted) in [
+        ("option", "pub option: Option<PollOption>,"),
+        ("opt", "pub opt: Option<PollOpt>,"),
+        ("o", "pub o: Option<PollO>,"),
+    ] {
+        let tree_fs = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+            .add("src/models/mod.rs", "")
+            .add_empty("tests/models/mod.rs")
+            .create()
+            .unwrap();
+        generate(
+            &RRgen::with_working_dir(&tree_fs.root),
+            Component::Model {
+                name: "poll".to_string(),
+                with_tz: true,
+                fields: vec![(field.to_string(), "enum:a,b".to_string())],
+            },
+            &AppInfo {
+                app_name: "tester".to_string(),
+                working_dir: tree_fs.root.clone(),
+            },
+        )
+        .expect("Generation failed");
+        let made = fs::read_to_string(tree_fs.root.join("src/models/poll.rs")).unwrap();
+        assert!(made.contains(wanted), "{made}");
+    }
+}
+
 /// A reference becomes an `Id<Target>` field plus `#[belongs_to]`, a
 /// `foreign_key(true)` column in the migration, and a `#[has_many]` on the
 /// target model when that model already exists in the app.
