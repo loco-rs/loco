@@ -13,7 +13,7 @@ use crate::render::ddl::quote;
 use crate::types::{Bind, NaiveDateTime, Timestamp};
 
 /// The table `SeaORM` records applied migrations in.
-const SEAORM_LEDGER: &str = "seaql_migrations";
+const LOCO_1_LEDGER: &str = "seaql_migrations";
 
 /// The internal metadata key for the names `seaql_migrations` had at the last import, one to a line.
 const IMPORTED: &str = "imported_migrations";
@@ -250,7 +250,7 @@ impl Session {
         if known.is_some_and(|none| none.load(Relaxed)) {
             return Ok(false);
         }
-        let there = self.has_table(SEAORM_LEDGER).await?;
+        let there = self.has_table(LOCO_1_LEDGER).await?;
         if let Some(none) = known {
             none.store(!there, Relaxed);
         }
@@ -266,7 +266,7 @@ impl Session {
             .fetch(
                 format!(
                     "SELECT version, applied_at FROM {} ORDER BY version",
-                    quote(SEAORM_LEDGER)
+                    quote(LOCO_1_LEDGER)
                 ),
                 Vec::new(),
             )
