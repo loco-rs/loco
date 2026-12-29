@@ -40,7 +40,9 @@ pub(crate) fn kept_tidy(
     let edition = edition(root);
     let is_tidy = |file: &str| {
         let is_rust = Path::new(file).extension().is_some_and(|ext| ext == "rs");
-        let Some(source) = before.get(file).filter(|_| is_rust) else {
+        // rustfmt makes a line of an empty file, which has no layout to keep.
+        let has_layout = |source: &&String| is_rust && !source.trim().is_empty();
+        let Some(source) = before.get(file).filter(has_layout) else {
             return true;
         };
         let folder = root.join(file);
@@ -152,6 +154,23 @@ mod tests {
         );
         assert_eq!(read("src/jobs/broken.rs"), "pub fn  (\n");
         assert_eq!(read("page.html"), UNTIDY);
+    }
+
+    #[test]
+    fn a_file_with_a_layout_of_its_own_keeps_it_and_an_empty_one_has_none() {
+        let tree = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add("Cargo.toml", "[package]\nedition = \"2024\"\n")
+            .create()
+            .unwrap();
+        let before = [("untidy.rs", UNTIDY), ("tidy.rs", "mod a;\n"), ("empty.rs", "")]
+            .map(|(file, source)| (file.to_string(), source.to_string()))
+            .into();
+        let touched = ["untidy.rs", "tidy.rs", "empty.rs", "new.rs"].map(ToString::to_string);
+        assert_eq!(
+            kept_tidy(&tree.root, touched.into(), &before),
+            ["tidy.rs", "empty.rs", "new.rs"]
+        );
     }
 
     #[test]

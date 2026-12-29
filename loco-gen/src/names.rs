@@ -15,7 +15,7 @@ use regex::Regex;
 #[cfg(feature = "with-db")]
 use crate::{
     column::{self, ColumnKind, ScalarType},
-    files,
+    files, infer,
     inflect::table_name,
     model,
 };
@@ -204,12 +204,7 @@ pub fn check(rrgen: &RRgen, component: &Component, appinfo: &AppInfo) -> Result<
         Component::Migration { name, fields, .. } => {
             let snake = spelled("migration", name, "AddNameToUsers")?;
             check_columns(fields, false)?;
-            if snake.starts_with("create_") && fields.iter().any(|(field, _)| field == "id") {
-                return refuse_field(
-                    "`id` is there twice: every table has it as its primary key. Leave it out"
-                        .into(),
-                );
-            }
+            check_kept_columns(&snake, fields)?;
             check_arrays(fields, &appinfo.working_dir)
         }
         Component::Controller { name, actions, .. } => {
@@ -583,6 +578,42 @@ fn check_model(rrgen: &RRgen, name: &str, root: &Path) -> Result<()> {
         return Ok(());
     }
     check_dropped_table(root, &table)
+}
+
+/// A migration that adds a column the table has already fails when it runs, and
+/// one that drops all of its fields does nothing.
+#[cfg(feature = "with-db")]
+fn check_kept_columns(migration: &str, fields: &[(String, String)]) -> Result<()> {
+    let kind = infer::guess_migration_type(migration);
+    let named = |names: &[&str]| fields.iter().find(|(field, _)| names.contains(&&**field));
+    let (creates, removes) = (
+        migration.starts_with("create_"),
+        matches!(kind, infer::MigrationType::RemoveColumns { .. }),
+    );
+    if creates || !(removes || matches!(kind, infer::MigrationType::Empty)) {
+        if named(&["id"]).is_some() {
+            return refuse_field(
+                "`id` is there twice: every table has it as its primary key. Leave it out".into(),
+            );
+        }
+    }
+    if creates || matches!(kind, infer::MigrationType::Empty) {
+        return Ok(());
+    }
+    if let Some((field, _)) = named(model::IGNORE_FIELDS) {
+        let call = if removes {
+            "remove_timestamps"
+        } else {
+            "add_timestamps"
+        };
+        return refuse_field(format!(
+            "`{field}` is not a column to {} by itself: a new table gets `created_at` and \
+             `updated_at` together. To change that on a table that is there, generate a migration \
+             without fields, like `ChangeTimestamps`, and call `s.{call}(\"<table>\")` in it",
+            if removes { "remove" } else { "add" }
+        ));
+    }
+    Ok(())
 }
 
 /// The fields as columns of one table: each spelled as a column, once. With

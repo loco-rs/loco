@@ -198,6 +198,15 @@ fn refused(driver: &str, line: &str) -> String {
 #[case("mailer user new", "pick another")]
 #[case("mailer user string", "pick another")]
 #[case("migration CreatePosts id:int", "every table has it")]
+#[case("migration AddIdToUsers id:string", "every table has it")]
+#[case(
+    "migration AddNameToUsers name:string created_at:string",
+    "add_timestamps"
+)]
+#[case(
+    "migration RemoveUpdatedAtFromUsers updated_at:string",
+    "remove_timestamps"
+)]
 #[case("migration CreatePosts state:enum:a,a", "the value `a` twice")]
 #[case("migration CreatePosts price:decimal_len:0:0", "no room for a digit")]
 #[case("model post price:decimal_len:2:10", "no room for a digit")]
