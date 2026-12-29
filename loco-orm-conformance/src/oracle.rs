@@ -580,6 +580,7 @@ pub fn pg18_missing() -> bool {
 ///
 /// On that dialect the port stops, and the report records it as a gap (no check,
 /// so the KPIs count it as not passing). `gap` names its row in GAPS-PP.md or `gaps/<group>.md`.
+/// A port whose other assertions hold checks them first and calls this last.
 /// Remove the call when the gap is built.
 #[must_use]
 pub fn known_gap(dialect: Dialect, gap: &str) -> bool {

@@ -8,3 +8,4 @@
 | D6466 | validations | the rows that make an error with its record: known gap `error-holds-no-record` | [D6466](../decisions/D6466.md) |
 | D6467 | conformance | `SCOPE.md` says how many passing rows leave out a Rails assertion | [D6467](../decisions/D6467.md) |
 | D6468 | conformance | the bad example of `layers.py` names a crate that does not exist | [D6468](../decisions/D6468.md) |
+| D6469 | conformance | three rows stay known gaps: `rows-to-xml`, `query-remembers-first`, `before-committed-on-all-records` | [D6469](../decisions/D6469.md) |

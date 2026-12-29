@@ -50,15 +50,13 @@ fn mineral() -> ErrorFilter {
 #[tokio::test]
 async fn am__error__test_initialize() {
     let _cx = Cx::active_model().await;
-    if known_gap(OracleDialect::current(), "error-holds-no-record") {
-        return;
-    }
     let error =
         ValidationError::new(Person::name, ErrorKind::Named("too_long")).with_option("foo", "bar");
-    unchecked("L42", &["assert_equal"], "an error holds no record");
     check("L43", &Sym::new(error.attribute()));
     check("L44", &Sym::new(error.kind().code()));
     check("L45", &options(error.options(), &["foo"]));
+    // `error.base`: the rest of the row holds.
+    let _ = known_gap(OracleDialect::current(), "error-holds-no-record");
 }
 
 #[tokio::test]
