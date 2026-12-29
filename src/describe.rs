@@ -498,7 +498,7 @@ fn as_migrated(
     migrations: &loco_orm::migrate::Migrations,
 ) -> Vec<ModelInfo> {
     let made = migrations
-        .column_types(Dialect::Postgres)
+        .column_types(loco_orm::Dialect::Postgres)
         .unwrap_or_default();
     for model in &mut models {
         for column in &mut model.columns {
