@@ -557,7 +557,7 @@ With `--json`: `value` (any), `more` (number), `sql` (array), `ms` (number)
 
 ## `cargo loco dbconsole`
 
-Open the database's own prompt, `psql` or `sqlite3`, on the app's database. In production `sqlite3` is read-only, and `psql` does not start, unless `--write` is given
+Open the database's own prompt, `psql` or `sqlite3`, on the app's database. In production it opens only with `--write`
 
 - `-p, --include-password`: Give `psql` the password of the config, instead of letting it ask
 - `--mode <MODE>`: How `sqlite3` prints rows (one of `html`, `list`, `line`, `column`)

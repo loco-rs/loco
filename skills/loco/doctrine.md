@@ -208,7 +208,7 @@ possible and Loco took another one.
 | instance variables in a mailer | a struct of locals, passed to `Self::mail(..)` | Rust: no instance variables to copy |
 | **Commands** | | |
 | `rails db:migrate`, `rails server`, `rails g`, `rails d` | `cargo loco db migrate`, `start`, `generate`, `destroy`; the Rails spellings are accepted | Choice |
-| `rails dbconsole`, `rails db` | `cargo loco dbconsole`; in production without `--write`, `sqlite3` is read-only and `psql` does not start | Choice: `db` is the group of `db` commands |
+| `rails dbconsole`, `rails db` | `cargo loco dbconsole`; in production only with `--write` | Choice: `db` is the group of `db` commands |
 | `rails test test/models` | `cargo loco test models::`, which is `cargo test` | Rust: a test is chosen by its name, not its file |
 | `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `SECRET_KEY_BASE` | the first two are read; `SESSION_SECRET` for the third, and `doctor` says so | Choice |
 | `RAILS_ENV` | `LOCO_ENV`; `RAILS_ENV` is read when it is not set | Choice of name |

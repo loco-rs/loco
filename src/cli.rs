@@ -339,8 +339,7 @@ stops the command, and nothing is deleted, unless `--force` is given. Roll back 
         limit: Option<usize>,
     },
     /// Open the database's own prompt, `psql` or `sqlite3`, on the app's
-    /// database. In production `sqlite3` is read-only, and `psql` does not
-    /// start, unless `--write` is given
+    /// database. In production it opens only with `--write`
     #[cfg(loco_db)]
     Dbconsole {
         /// Give `psql` the password of the config, instead of letting it ask
@@ -969,7 +968,7 @@ impl Commands {
             Self::Eval { write: true, .. } => changes("eval"),
             #[cfg(all(feature = "console", loco_db))]
             Self::Console { .. } | Self::Eval { .. } => Effect::Reads,
-            // Read-only or refused in production, unless `--write` is given.
+            // Refused in production, unless `--write` is given.
             #[cfg(loco_db)]
             Self::Dbconsole { write: true, .. } => changes("dbconsole"),
             #[cfg(loco_db)]

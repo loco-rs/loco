@@ -1039,10 +1039,11 @@ fn production_eval_and_console_change_nothing_without_the_flag() {
         let ran = app.run(&["eval", r#"sql("WITH x AS (SELECT 1) DELETE FROM users")"#]);
         assert_eq!((ran.code, &*ran.error), (3, "read_only"), "{}", ran.stderr);
         assert_eq!(app.records().len(), start, "reads are not recorded");
-        // Whoever is at the prompt of `psql` can turn a read-only setting off.
+        // Whoever is at the prompt of `psql` can turn a read-only setting off, and `sqlite3`
+        // empties a file for `.trace FILE` whatever its flags.
+        let ran = app.run(&["dbconsole"]);
+        assert_eq!((ran.code, &*ran.error), (3, "read_only"), "{}", ran.stderr);
         if app.uri.starts_with("postgres") {
-            let ran = app.run(&["dbconsole"]);
-            assert_eq!((ran.code, &*ran.error), (3, "read_only"), "{}", ran.stderr);
             // `psql` prints, and stdout still has the one object.
             for (flags, input, code) in [
                 (&["--write", "-p"][..], "SELECT 'psql ' || 'ran'", 0),

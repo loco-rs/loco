@@ -16,7 +16,7 @@ pub struct Options {
     pub mode: Option<Mode>,
     /// Let `sqlite3` print the names of the columns.
     pub header: bool,
-    /// Nothing may be changed: neither the database nor, from the prompt, the machine.
+    /// Nothing may be changed, which neither client can promise: it does not start.
     pub read_only: bool,
     /// Under `--json`: the client asks nothing.
     pub never_ask: bool,
@@ -70,11 +70,6 @@ fn launch<T>(
     start: impl FnOnce(Command) -> std::io::Result<T>,
 ) -> Result<T, CliError> {
     let client = client(uri, options)?;
-    if options.read_only {
-        crate::say::say_err!(
-            "read-only: this is production, which asks for `--write` before it is changed"
-        );
-    }
     let mut command = Command::new(client.program);
     command.args(&client.args).envs(client.envs);
     start(command).map_err(|err| {
@@ -106,21 +101,21 @@ fn start(mut command: Command) -> std::io::Result<i32> {
 }
 
 fn client(uri: &str, options: &Options) -> Result<Client, CliError> {
-    if uri.starts_with("sqlite:") {
-        return sqlite(uri, options);
-    }
-    if options.mode.is_some() || options.header {
+    let is_sqlite = uri.starts_with("sqlite:");
+    if !is_sqlite && (options.mode.is_some() || options.header) {
         return Err(CliError::usage(
             "sqlite_only",
             "`--mode` and `--header` are for a SQLite database, and this one is PostgreSQL",
         ));
     }
     if options.read_only {
-        // Whoever is at the prompt can take back any setting that makes it read-only, and `\!`
-        // runs a shell.
+        // In `psql` whoever is at the prompt can take back any setting that makes it read-only,
+        // and `\!` runs a shell. `sqlite3 -readonly -safe` still empties a file for `.trace FILE`,
+        // the database's own too.
+        let program = if is_sqlite { "sqlite3" } else { "psql" };
         return Err(CliError::new(
             "read_only",
-            "this is production, and `psql` cannot be kept from writing to it",
+            format!("this is production, and `{program}` cannot be kept from writing to it"),
         )
         .exit(ExitCode::NeedsConfirmation)
         .hint(
@@ -128,7 +123,11 @@ fn client(uri: &str, options: &Options) -> Result<Client, CliError> {
              --write",
         ));
     }
-    psql(uri, options)
+    if is_sqlite {
+        sqlite(uri, options)
+    } else {
+        psql(uri, options)
+    }
 }
 
 fn sqlite(uri: &str, options: &Options) -> Result<Client, CliError> {
@@ -139,10 +138,6 @@ fn sqlite(uri: &str, options: &Options) -> Result<Client, CliError> {
         ));
     }
     let mut args: Vec<OsString> = Vec::new();
-    if options.read_only {
-        // `-safe` takes away `.shell`, the commands that write files, and `ATTACH`.
-        args.extend(["-readonly".into(), "-safe".into()]);
-    }
     if let Some(mode) = options.mode {
         args.push(
             match mode {
@@ -316,16 +311,27 @@ mod tests {
         let options = Options {
             mode: Some(Mode::Column),
             header: true,
-            read_only: true,
             ..Options::default()
         };
         let (args, _) = of("sqlite://db/blog.sqlite?mode=rwc", &options);
         let file = std::env::current_dir().unwrap().join("db/blog.sqlite");
         assert_eq!(
             args,
-            ["-readonly", "-safe", "-column", "-header", file.to_str().unwrap()]
+            ["-column", "-header", file.to_str().unwrap()]
         );
         assert!(client("sqlite::memory:", &options).is_err());
         assert!(client(URI, &options).is_err());
+
+        let read_only = Options {
+            read_only: true,
+            ..options
+        };
+        let err = client("sqlite://db/blog.sqlite?mode=rwc", &read_only)
+            .err()
+            .unwrap();
+        assert_eq!(
+            (&*err.code, err.exit),
+            ("read_only", ExitCode::NeedsConfirmation)
+        );
     }
 }
