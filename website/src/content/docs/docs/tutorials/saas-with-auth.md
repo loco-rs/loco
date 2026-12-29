@@ -70,9 +70,11 @@ The handler takes the user as an argument:
 
 ```rust
 pub async fn show(CurrentUser(user): CurrentUser<User>) -> Result<Response> {
-    format::json(data!({ "email": user.email }))
+    format::json(UserView::new(&user))
 }
 ```
+
+`UserView`, in the same file, names the fields that go out: `id` and `email`.
 
 Without a valid token the request is answered `401` before the handler runs. `curl -X DELETE` on the same URL signs out, and the token stops working.
 

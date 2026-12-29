@@ -79,6 +79,7 @@ pub struct Comment {
 #[has_many(comments: crate::models::comment::Comment)]
 pub struct Post {
     pub id: Id<Post>,
+    #[validate(presence)]
     pub title: String,
     pub content: Option<String>,
 }
