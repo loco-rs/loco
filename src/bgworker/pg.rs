@@ -538,15 +538,48 @@ async fn checkout(pool: &PgPool) -> sqlx::Result<PoolConnection<Postgres>> {
 /// [`checkout`], with `limit` in place of the pool's `acquire_timeout`.
 async fn checkout_within(pool: &PgPool, limit: Duration) -> sqlx::Result<PoolConnection<Postgres>> {
     let ready = async {
-        while let Some(mut conn) = pool.try_acquire() {
-            if conn.ping().await.is_ok() {
-                return Ok(conn);
-            }
-            // Its server is gone; the next one may be newer.
-            drop(conn.detach().close_hard().await);
+        if let Some(conn) = idle(pool).await {
+            return Ok(conn);
         }
         // A set, because dropping one ends its task: no caller, no login.
         wait_or_open(pool, &Login::default()).await
+    };
+    tokio::time::timeout(limit, ready)
+        .await
+        .unwrap_or(Err(sqlx::Error::PoolTimedOut))
+}
+
+/// A connection nobody uses that still answers.
+async fn idle(pool: &PgPool) -> Option<PoolConnection<Postgres>> {
+    while let Some(mut conn) = pool.try_acquire() {
+        if conn.ping().await.is_ok() {
+            return Some(conn);
+        }
+        // Its server is gone; the next one may be newer.
+        drop(conn.detach().close_hard().await);
+    }
+    None
+}
+
+/// [`checkout`] for a health check: a server that refuses the connection is an error at once.
+/// The pool would try it again until `acquire_timeout`.
+async fn checkout_or_refused(pool: &PgPool) -> sqlx::Result<PoolConnection<Postgres>> {
+    let limit = pool.options().get_acquire_timeout();
+    let ready = async {
+        if let Some(conn) = idle(pool).await {
+            return Ok(conn);
+        }
+        if pool.size() < pool.options().get_max_connections() {
+            match PgConnection::connect_with(&pool.connect_options()).await {
+                Ok(conn) => drop(conn.close().await),
+                Err(sqlx::Error::Io(e)) if e.kind() == std::io::ErrorKind::ConnectionRefused => {
+                    return Err(sqlx::Error::Io(e));
+                }
+                // The pool knows which of these to try again.
+                Err(_) => {}
+            }
+        }
+        checkout(pool).await
     };
     tokio::time::timeout(limit, ready)
         .await
@@ -1619,7 +1652,7 @@ pub async fn retry_failed(pool: &PgPool, id: Option<&str>) -> Result<u64> {
 pub async fn ping(pool: &PgPool) -> Result<()> {
     trace!("Pinging job queue database");
     sqlx::query("SELECT id FROM pg_loco_queue LIMIT 1")
-        .execute(&mut *checkout(pool).await?)
+        .execute(&mut *checkout_or_refused(pool).await?)
         .await?;
     Ok(())
 }
@@ -1736,6 +1769,21 @@ mod tests {
                 "<REDACTED>",
             ),
         ]
+    }
+
+    #[tokio::test]
+    async fn a_refused_connection_fails_the_check_at_once() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = closed.local_addr().unwrap().port();
+        drop(closed);
+        let pool = PgPoolOptions::new()
+            .acquire_timeout(Duration::from_secs(30))
+            .connect_lazy(&format!("postgres://loco:loco@127.0.0.1:{port}/app"))
+            .unwrap();
+        let failed = timeout(Duration::from_secs(5), ping(&pool))
+            .await
+            .expect("answers before the pool gives up");
+        assert!(failed.is_err());
     }
 
     #[derive(Debug, Serialize, FromRow)]
@@ -3212,8 +3260,13 @@ mod tests {
         let token = CancellationToken::new();
         let handles = registry.run::<PgDriver>(&pool, &opts, &token, &[], None);
 
-        // Wait a bit for the worker to process the job
-        sleep(Duration::from_secs(1)).await;
+        // Until the worker has run the job.
+        for _ in 0..300 {
+            if get_job(&pool, &job_id).await.status == JobStatus::Failed {
+                break;
+            }
+            sleep(Duration::from_millis(100)).await;
+        }
 
         // Stop the worker
         for handle in handles {
