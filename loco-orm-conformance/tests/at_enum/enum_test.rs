@@ -5,7 +5,7 @@ use loco_orm::types::DbIntEnum;
 use loco_orm::write::tracked::{attribute_names, read_attribute, Tracked};
 use loco_orm::NewRow as _;
 use loco_orm_conformance::fixtures::books;
-use loco_orm_conformance::oracle::{check_held, check_row, known_gap, Dialect};
+use loco_orm_conformance::oracle::{check_held, check_row, inheritance_gap, known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::record;
 
@@ -801,7 +801,7 @@ async fn enum__test_enums_are_inheritable() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // A Rust model has no subclass. `SubBook1` names the enum of `Book` for its own column and gets its scopes;
-    // `SubBook2` names another one. That a subclass has the enum without naming it is not checked.
+    // `SubBook2` names another one. That a subclass has the enum without naming it is the known gap.
     let book1 = SubBook1::proposed()
         .create(SubBook1::new())
         .on(&tx)
@@ -816,6 +816,7 @@ async fn enum__test_enums_are_inheritable() {
         .unwrap();
     let change2 = book2.change().set(SubBook2::status, Status2::Uploaded);
     check("L695", &change2.attribute_change(SubBook2::status));
+    let _ = inheritance_gap();
 }
 
 #[tokio::test]

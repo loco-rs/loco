@@ -12,7 +12,9 @@ use loco_orm_conformance::ar::assoc::v1::*;
 use loco_orm_conformance::ar::ql::*;
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
-use loco_orm_conformance::oracle::{known_gap, rails_skipped, unchecked, Dialect};
+use loco_orm_conformance::oracle::{
+    inheritance_gap, known_gap, rails_skipped, unchecked, Dialect,
+};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics", "warehouse-things"];
@@ -1051,7 +1053,7 @@ async fn validations__uniqueness_validation__test_validate_straight_inheritance_
         .await;
     check("L487", &w1.is_ok());
 
-    // The rule of the base class, which each model states itself: that it is inherited is not checked (D6283).
+    // The rule of the base class, which each model states itself: that it is inherited is the known gap (D6283).
     let w2 = wiz!(IneptWizard, "Rincewind", "Quirm")
         .validate_with()
         .on(&tx)
@@ -1089,6 +1091,7 @@ async fn validations__uniqueness_validation__test_validate_straight_inheritance_
     check("L509", &w6.is_ok());
     check("L510", &!msgs(&w6, Thaumaturgist::city).is_empty());
     check("L511", &msgs(&w6, Thaumaturgist::city));
+    let _ = inheritance_gap();
 }
 
 /// `keyboards` with `validates_uniqueness_of :key_number`, its own primary key.
@@ -1523,19 +1526,19 @@ async fn validations__uniqueness_validation__test_expression_index() {
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_case_sensitive_uniqueness_with_attribute_passed_as_integer(
 ) {
-    // A `String` column takes no integer: the cast is the caller's `to_string`, and is not checked.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Topic.create!("title" => 101)`: the title is `"101"`.
-    let title = 101.to_string();
+    // `Topic.create!("title" => 101)`: the assignment casts the number to `"101"`.
     UniqTopic::new()
-        .set(UniqTopic::title, title.clone())
+        .assign(UniqTopic::title, 101)
+        .unwrap()
         .create()
         .on(&tx)
         .await
         .unwrap();
     let second = UniqTopic::new()
-        .set(UniqTopic::title, title)
+        .assign(UniqTopic::title, 101)
+        .unwrap()
         .validate_with()
         .on(&tx)
         .await;

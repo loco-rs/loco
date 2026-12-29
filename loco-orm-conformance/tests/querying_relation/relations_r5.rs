@@ -13,6 +13,7 @@ use loco_orm_conformance::ar::assoc::{Account, Company};
 use loco_orm_conformance::ar::ms::{MsComment, MsGroupedComment};
 use loco_orm_conformance::ar::Minivan;
 use loco_orm_conformance::models::{Author, Bird, Post, Topic};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
@@ -1082,17 +1083,6 @@ async fn relations__test_typecasting_where_with_array() {
     // `Author.where(id: ids)`, the other side.
     let by_id = Author::filter(Author::id.in_list(ids.clone()));
     check("L917#0", &by_id.all().on(&tx).await);
-    // `"#{id}-as-a-slug"`: a key column takes keys, not text, so each slug is cast by the caller (Ruby's `String#to_i`)
-    // and that `where` casts it is not checked.
-    let slugs: Vec<Id<Author>> = ids
-        .iter()
-        .map(|id| format!("{}-as-a-slug", id.get()))
-        .map(|slug| Id::new(loco_orm::types::cast::integer(&slug).unwrap()))
-        .collect();
-    let by_slug = Author::filter(Author::id.in_list(slugs))
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L917#0", &by_slug);
+    // `"#{id}-as-a-slug"`: Rails casts each text to a key. A key column takes keys, not text (D3302).
+    let _ = known_gap(OracleDialect::current(), "finder-casts-text");
 }

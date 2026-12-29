@@ -167,18 +167,10 @@ async fn am__error__test_message_returns_count_interpolation() {
 #[tokio::test]
 async fn am__error__test_message_handles_lambda_in_messages_and_option_values_and_i18n_interpolation(
 ) {
-    // The ORM takes a message, not a Proc: the port calls both, and that Rails hands the message's one the
-    // record and the options is not checked (D6281).
+    // The message and the options of an error are values: the ORM calls no lambda and hands none the record and the
+    // options (D6281).
     let _cx = Cx::active_model().await;
-    // The lambdas are called by the caller.
-    let baz = || "baz";
-    let message = |bar: &str| format!("%{{attribute}} %{{foo}} {bar} %{{baz}}");
-    let subject = ValidationError::new(Person::name, ErrorKind::Invalid)
-        .with_option("foo", "foo")
-        .with_option("bar", "bar")
-        .with_option("baz", baz())
-        .with_message(message("bar"));
-    check("L124", &message_in::<Person>(&names(), &subject));
+    let _ = known_gap(OracleDialect::current(), "error-message-proc");
 }
 
 #[tokio::test]

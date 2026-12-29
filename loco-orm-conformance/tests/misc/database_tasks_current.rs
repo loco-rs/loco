@@ -196,7 +196,8 @@ async fn tasks__database_tasks__test_establishes_connection_for_the_given_enviro
         .await
         .unwrap();
     // Rails connects the process to `development` at the end. There is no such connection here: the caller opens it.
-    check_held("L669", &["assert"], connects_to(&w, "development").await);
+    assert!(connects_to(&w, "development").await);
+    let _ = known_gap(Dialect::current(), "task-connects-process");
 }
 
 #[tokio::test]
@@ -283,7 +284,8 @@ async fn tasks__database_tasks__test_establishes_connection_for_the_given_enviro
         .await
         .unwrap();
     // Rails connects the process to `development` at the end. There is no such connection here: the caller opens it.
-    check_held("L772", &["assert"], connects_to(&w, "development").await);
+    assert!(connects_to(&w, "development").await);
+    let _ = known_gap(Dialect::current(), "task-connects-process");
 }
 
 #[tokio::test]

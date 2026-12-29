@@ -10,7 +10,7 @@
 
 use loco_orm_conformance::ar::assoc::l1::{AnyPost, PostBase as Post};
 use loco_orm_conformance::ar::assoc::{q2, s1};
-use loco_orm_conformance::oracle::{check_held, unchecked};
+use loco_orm_conformance::oracle::{check_held, unchecked, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -844,7 +844,7 @@ async fn relation__load_async__test_execute_or_skip_does_not_contaminate_caller_
 
 #[tokio::test]
 async fn relation__load_async__test_async_query_executor_and_configuration() {
-    use loco_orm::pool_settings::{AsyncExecutors, AsyncQueryExecutor, PoolSettings};
+    use loco_orm::pool_settings::{AsyncExecutors, AsyncQueryExecutor};
     let _cx = Cx::new(&[]).await;
     let executors = AsyncExecutors::new(AsyncQueryExecutor::MultiThreadPool);
     let sym = match executors.kind() {
@@ -853,14 +853,6 @@ async fn relation__load_async__test_async_query_executor_and_configuration() {
         AsyncQueryExecutor::Null => "null",
     };
     check("L457", &loco_orm_conformance::mig::Sym::new(sym));
-    // The settings are what the two pools would be opened with: a connected `Db` does not give them back, so that the
-    // pools hold them is not checked.
-    // `ActiveRecord::Base` and `ARUnit2Model` are configured alike: `min_threads: 0, max_threads: 10`.
-    let pairs = [("min_threads", Some("0")), ("max_threads", Some("10"))];
-    let base = PoolSettings::from_pairs(&pairs).unwrap();
-    let arunit2 = PoolSettings::from_pairs(&pairs).unwrap();
-    check("L459", &base.min_threads);
-    check("L460", &arunit2.min_threads);
-    check("L462", &base.max_threads());
-    check("L463", &arunit2.max_threads());
+    // The `min_threads` and `max_threads` of two open pools: a connected `Db` does not give its settings back.
+    let _ = known_gap(OracleDialect::current(), "pool-settings-readback");
 }

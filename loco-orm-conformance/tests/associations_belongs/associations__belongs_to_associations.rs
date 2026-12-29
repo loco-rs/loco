@@ -2161,48 +2161,18 @@ async fn associations__belongs_to_associations__test_building_the_belonging_obje
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_should_set_foreign_key_on_save() {
-    use loco_orm_conformance::ar::assoc::{Client as XClient, Company as XCompany};
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // Rails saves the firm (`firm.save`) and the client in memory takes its key. A row here is a value
-    // that saving another row does not change, so the client is saved with its built firm and the
-    // client that save answers is read; that the first client in hand changes is not checked (D6432).
-    let client = XClient::new()
-        .set(Client::name, "fuu")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let saved = Graph::update(client.change())
-        .belongs_to(XClient::firm, XCompany::new().set(Company::name, "baa"))
-        .save_saved()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1555", &saved.client_of.map(|id| *id.get()));
+    let _cx = Cx::new(FIXTURES).await;
+    // `client.firm = firm; firm.save`: the client in hand takes the key of the firm. A row here is a value that saving
+    // another row does not change (D6432).
+    let _ = gap("key-reaches-record-in-hand");
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_should_set_foreign_key_on_save_2() {
-    use loco_orm_conformance::ar::assoc::{Client as XClient, Company as XCompany};
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // Rails saves the firm (`firm.save`) and the client in memory takes its key. A row here is a value
-    // that saving another row does not change, so the client is saved with its built firm and the
-    // client that save answers is read; that the first client in hand changes is not checked (D6432).
-    let client = XClient::new()
-        .set(Client::name, "fuu")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let saved = Graph::update(client.change())
-        .belongs_to(XClient::firm, XCompany::new().set(Company::name, "baa"))
-        .save_saved()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1563", &saved.client_of.map(|id| *id.get()));
+    let _cx = Cx::new(FIXTURES).await;
+    // `client.firm = firm; firm.save`: the client in hand takes the key of the firm. A row here is a value that saving
+    // another row does not change (D6432).
+    let _ = gap("key-reaches-record-in-hand");
 }
 
 // ---- unit XI (D2812): build-then-save, nil keys, stale tracking -------------------------------------------------
@@ -2285,32 +2255,10 @@ async fn associations__belongs_to_associations__test_default_scope_on_relations_
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_stale_state_handles_nil_foreign_keys_correctly(
 ) {
-    use loco_orm_conformance::ar::assoc::xi::{XiAttachment, XiBlob, XiDocument};
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    // `Attachment.create!(record: klass.build, record_type: "Document")`: Rails gives a `Blob` and
-    // overrides the type name with `Document`. The variant of the reference decides the type here, so
-    // the two cannot differ: the record is a `Document`, and the mismatch is not checked (D6432).
-    let attachment = Graph::create(XiAttachment::new())
-        .belongs_to_morph(XiAttachment::record, XiDocument::new())
-        .save()
-        .on(&tx)
-        .await;
-    check_held("L1482#0", &["assert_nothing_raised"], attachment.is_ok());
-    let stored = loco_orm::raw::query::<(String, i64)>(&format!(
-        "SELECT record_type, record_id FROM attachments WHERE id = {}",
-        attachment.unwrap().id.get()
-    ))
-    .all()
-    .on(&tx)
-    .await
-    .unwrap();
-    let blob = XiBlob::query().sole().on(&tx).await.unwrap();
-    check_held(
-        "L1482#0",
-        &["assert_nothing_raised"],
-        stored == [("Document".to_owned(), *blob.id.get())],
-    );
+    let _cx = Cx::new(&[]).await;
+    // `Attachment.create!(record: klass.build, record_type: "Document")`: Rails gives a `Blob` and overrides the type
+    // name with `Document`. The variant of the reference decides the type here, so the two cannot differ (D6432).
+    let _ = gap("polymorphic-type-override");
 }
 
 #[tokio::test]

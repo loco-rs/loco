@@ -1057,7 +1057,7 @@ async fn dirty__test_partial_insert_with_empty_values() {
 #[tokio::test]
 async fn dirty__test_partial_insert_off_with_changed_composite_identity_primary_key_attribute() {
     // `with_partial_writes(klass, false)`: there is no such switch (D163), an insert always names the
-    // columns that are set. That one with every column works too is left out.
+    // columns that are set. That one with every column works too is the known gap.
     // PostgreSQL only.
     if rails_skipped() {
         return;
@@ -1076,6 +1076,7 @@ async fn dirty__test_partial_insert_off_with_changed_composite_identity_primary_
         "L979",
         &vec![i64::from(record.another_id), i64::from(record.id)],
     );
+    let _ = known_gap(OracleDialect::current(), "partial-writes-switch");
 }
 
 #[tokio::test]

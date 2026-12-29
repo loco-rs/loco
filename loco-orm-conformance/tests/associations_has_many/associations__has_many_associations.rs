@@ -1818,8 +1818,8 @@ async fn associations__has_many_associations__test_assign_ids_ignoring_blanks() 
         .await
         .unwrap();
     let clients = firm.assoc(CFirm::clients);
-    // Rails assigns `[id, nil, id, ""]`. That the writer drops the blanks is not checked: a list of
-    // `Id`s holds none, and text from a form loses its blanks where it becomes ids (D6402).
+    // Rails assigns `[id, nil, id, ""]`. That the writer drops the blanks is the known gap: a
+    // list of `Id`s holds none, and text from a form loses its blanks where it becomes ids (D6402).
     clients
         .set_ids([Id::new(2), Id::new(3)])
         .on(&tx)
@@ -1835,6 +1835,7 @@ async fn associations__has_many_associations__test_assign_ids_ignoring_blanks() 
         "L2221",
         &clients.contains(&second_client).on(&tx).await.unwrap(),
     );
+    let _ = crate::common::gap("ids-writer-casts");
 }
 
 #[tokio::test]

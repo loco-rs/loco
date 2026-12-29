@@ -1,18 +1,13 @@
 //! `dirty_test.rb`, the rows that were `na(R04)` "runtime coercion" (unit XN, D3302): a value
-//! assigned from text is cast (`loco_orm::types::cast`) before the typed setter, and the changeset
-//! then answers `changed?` / `changes` / `attribute_change` as Rails does for the cast value.
+//! assigned from text is cast by `assign`, and the changeset then answers `changed?` / `changes` /
+//! `attribute_change` as Rails does for the cast value.
 use loco_orm::rails_time::Zone;
-use loco_orm::types::cast;
 use loco_orm::write::{NewRow as _, Unsaved};
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::models::{NumericData, Pirate, Topic};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["pirates", "parrots", "people"];
-
-fn small(v: Option<i64>) -> Option<i32> {
-    v.and_then(|n| i32::try_from(n).ok())
-}
 
 #[tokio::test]
 async fn dirty__test_integer_zero_to_string_zero_not_marked_as_changed() {
@@ -30,7 +25,8 @@ async fn dirty__test_integer_zero_to_string_zero_not_marked_as_changed() {
     // `pirate.parrot_id = "0"`
     let same = pirate
         .change()
-        .set(Pirate::parrot_id, small(cast::integer("0")));
+        .assign(Pirate::parrot_id, "0")
+        .unwrap();
     check("L238", &!same.has_changes_to_save());
 }
 
@@ -49,7 +45,8 @@ async fn dirty__test_float_zero_to_string_zero_not_marked_as_changed() {
         let same = data
             .clone()
             .change()
-            .set(NumericData::temperature, cast::float(text));
+            .assign(NumericData::temperature, text)
+            .unwrap();
         let changes = grouped::map(same.changes().iter().map(|ch| {
             (
                 ch.column().name().to_owned(),
@@ -79,7 +76,8 @@ async fn dirty__test_zero_to_blank_marked_as_changed() {
     let pirate = find().await.unwrap().unwrap();
     let change = pirate
         .change()
-        .set(Pirate::parrot_id, small(cast::integer("")));
+        .assign(Pirate::parrot_id, "")
+        .unwrap();
     check("L278", &change.will_save_change_to(Pirate::parrot_id));
     check("L279", &change.attribute_change(Pirate::parrot_id));
     change.update().on(&tx).await.unwrap();
@@ -87,7 +85,8 @@ async fn dirty__test_zero_to_blank_marked_as_changed() {
     let pirate = find().await.unwrap().unwrap();
     let change = pirate
         .change()
-        .set(Pirate::parrot_id, small(cast::integer("0")));
+        .assign(Pirate::parrot_id, "0")
+        .unwrap();
     check("L285", &change.will_save_change_to(Pirate::parrot_id));
     check("L286", &change.attribute_change(Pirate::parrot_id));
     change.update().on(&tx).await.unwrap();
@@ -95,7 +94,8 @@ async fn dirty__test_zero_to_blank_marked_as_changed() {
     let pirate = find().await.unwrap().unwrap();
     let change = pirate
         .change()
-        .set(Pirate::parrot_id, small(cast::integer("")));
+        .assign(Pirate::parrot_id, "")
+        .unwrap();
     check("L292", &change.will_save_change_to(Pirate::parrot_id));
     check("L293", &change.attribute_change(Pirate::parrot_id));
     let _ = made;
@@ -111,9 +111,10 @@ async fn dirty__test_attribute_should_be_compared_with_type_cast() {
         |t: &Unsaved<Topic>| t.changed().iter().any(|column| column.name() == "approved");
     check("L342", &(topic.get(Topic::approved) == Some(true)));
     check("L343", &!approved_changed(&topic));
-    // `topic.attributes = { approved: 1 }`: a web form's `1` is true, which is what it already is.
+    // `topic.attributes = { approved: 1 }`: `1` is cast to true, which is what it already is.
     let topic = Topic::new()
-        .set(Topic::approved, cast::boolean("1"))
+        .assign(Topic::approved, 1)
+        .unwrap()
         .unsaved(&tx)
         .await
         .unwrap();

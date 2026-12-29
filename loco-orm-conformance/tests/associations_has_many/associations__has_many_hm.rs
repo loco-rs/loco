@@ -1776,7 +1776,7 @@ async fn associations__has_many_associations__test_ids_writer_with_composite_pri
     };
     let before = ids_of(&author.related(CrAuthor::books).all().on(&tx).await.unwrap());
     // Ids from params, URLs or JSON are strings. `set_ids` takes keys, so the caller parses them into
-    // `(author_id, id)`. Not checked: a writer that takes the strings and coerces them (D6402).
+    // `(author_id, id)`. A writer that takes the strings and coerces them is the known gap (D6402).
     let strings: Vec<[String; 2]> = before
         .iter()
         .map(|(author_id, id)| [author_id.to_string(), id.to_string()])
@@ -1800,6 +1800,7 @@ async fn associations__has_many_associations__test_ids_writer_with_composite_pri
             .map(|(a, i)| vec![*a, i64::from(*i)])
             .collect::<Vec<_>>(),
     );
+    let _ = crate::common::gap("ids-writer-casts");
 }
 
 #[tokio::test]

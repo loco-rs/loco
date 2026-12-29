@@ -621,28 +621,10 @@ async fn autosave_association__test_should_automatically_save_bang_the_associate
 #[tokio::test]
 async fn autosave_association__test_should_automatically_save_bang_the_associated_model_if_it_sets_the_inverse_record(
 ) {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    // `ship.pirate = pirate; pirate.save!`: the ship hangs on the pirate that is saved. Setting it
-    // from the ship's side needs one object shared by both ends (D110): not checked.
-    let pirate = Graph::create(Pirate::new().set(Pirate::catchphrase, "Savvy?"))
-        .has_one(Pirate::ship, Ship::new().set(Ship::name, "Black Pearl"))
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    let pirate = Pirate::find(pirate.id).on(&tx).await.unwrap();
-    check(
-        "L1710",
-        &pirate
-            .related(Pirate::ship)
-            .first()
-            .on(&tx)
-            .await
-            .unwrap()
-            .unwrap()
-            .name,
-    );
+    let _cx = Cx::new(&[]).await;
+    // `ship.pirate = pirate; pirate.save!`: setting the pirate from the ship's side hangs the ship on the pirate, so it
+    // is saved too. That needs one object shared by both ends (D110).
+    let _ = known_gap(Dialect::current(), "save-through-inverse");
 }
 
 #[tokio::test]

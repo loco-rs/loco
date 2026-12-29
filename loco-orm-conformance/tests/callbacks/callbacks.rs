@@ -12,7 +12,7 @@
 use std::sync::Mutex;
 
 use loco_orm::Op;
-use loco_orm_conformance::oracle::{check_passes, unchecked};
+use loco_orm_conformance::oracle::{check_passes, inheritance_gap, unchecked};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["developers"];
@@ -399,7 +399,7 @@ async fn callbacks__test_callback_throwing_abort() {
 #[tokio::test]
 async fn callbacks__test_inheritance_of_callbacks() {
     // A model does not inherit (D6283): the two name the same callback. That a child gets it from its
-    // parent is not checked.
+    // parent is the known gap.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     PARENT_CALLED.store(false, Ordering::SeqCst);
@@ -417,6 +417,7 @@ async fn callbacks__test_inheritance_of_callbacks() {
     );
     ChildDeveloper::new().create().on(&tx).await.unwrap();
     check("L473", &PARENT_CALLED.load(Ordering::SeqCst));
+    let _ = inheritance_gap();
 }
 
 /// `dirty_test.rb:922`: `people` with `around_create :check_around`, which raises after the `yield` when the record is

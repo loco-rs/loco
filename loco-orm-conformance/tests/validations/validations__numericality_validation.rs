@@ -1,6 +1,7 @@
 //! `validations/numericality_validation_test.rb`.
 
 use loco_orm_conformance::ar::*;
+use loco_orm_conformance::oracle::inheritance_gap;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[];
@@ -11,18 +12,18 @@ async fn validations__numericality_validation__test_on_abstract_class() {
     let _tx = cx.tx().await;
     // `numericality: { equal_to: 10_000_000.12 }` over the typed decimal is the `range` bound. A model does not
     // inherit from another, so the rule stands on the model itself; that it comes from an abstract parent is
-    // not checked (D6283).
+    // the known gap (D6283).
     let subject = BalancedNumeric::new().set(
         BalancedNumeric::bank_balance,
         Decimal::new(1_000_000_012, 2),
     );
     check("L81", &subject.validate().is_ok());
+    let _ = inheritance_gap();
 }
 
 // The rows that were `na(R04)` (unit XN, D3302): a float is cast by the column's precision and
 // scale on assignment, so the bound is compared with the cast value, not the raw float.
 mod casted {
-    use loco_orm::types::cast;
     use loco_orm_conformance::ar::assoc::xn::*;
     use loco_orm_conformance::prelude::*;
 
@@ -71,7 +72,9 @@ mod casted {
     async fn validations__numericality_validation__test_allow_nil_works_for_casted_value() {
         let _cx = Cx::new(&[]).await;
         // `bank_balance: ""` casts to nil, which `allow_nil` lets through.
-        let subject = XnAllowNil::new().set(XnAllowNil::bank_balance, cast::decimal(""));
+        let subject = XnAllowNil::new()
+            .assign(XnAllowNil::bank_balance, "")
+            .unwrap();
         check("L173", &subject.validate().is_ok());
     }
 }

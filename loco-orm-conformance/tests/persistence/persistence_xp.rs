@@ -3,6 +3,7 @@
 
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::models::People;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -47,8 +48,6 @@ use loco_orm_conformance::models::Post;
 
 #[tokio::test]
 async fn persistence__test_instantiate_creates_a_new_instance() {
-    // A `Partial` is of the model it is asked for: that the `type` picks the class is not checked, only
-    // that it is there.
     let _cx = Cx::new(&[]).await;
     // `Post.instantiate("title" => "appropriate documentation", "type" => "SpecialPost")`: a
     // record from a typed row, no query; it carries only the two columns.
@@ -58,11 +57,10 @@ async fn persistence__test_instantiate_creates_a_new_instance() {
             .set(Post::type_, Some("SpecialPost".to_owned())),
     );
     check("L1593", &post.get(Post::title).ok());
-    // `assert_instance_of SpecialPost, post`: the STI class the `type` value names.
-    let class = post.get(Post::type_).ok().flatten().unwrap_or_default();
-    check("L1594", &serde_json::json!({ "__class": class }));
     // `body` was not initialized: `MissingAttributeError`.
     check_err("L1597", &post.get(Post::body));
+    // `assert_instance_of SpecialPost, post`: a `Partial` is of the model it is asked for, whatever its `type`.
+    let _ = known_gap(OracleDialect::current(), "instantiate-picks-class");
 }
 
 /// `Post.select("posts.*, 1 as wibble")`, read as its own shape.

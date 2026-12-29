@@ -4,6 +4,7 @@
 use loco_orm::Readonly;
 use loco_orm_conformance::ar::assoc::t3::Post;
 use loco_orm_conformance::models::Developer;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// Rails `readonly?`.
@@ -73,16 +74,24 @@ async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
 async fn readonly__test_readonly_scoping() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // Each scope is the base query (`where("1=1")`, blank joins, a comma join, `readonly(true)`); `find(1)` reads one record.
+    // Each scope is the base query (`where("1=1")`, blank joins, a comma join) inside its
+    // `scoping`; `find(1)` reads one record of the scope.
     let scopes = [
         ("L124", Post::filter(loco_orm::raw::condition("1=1"))),
         ("L130", Post::query().joins_sql("   ")),
         ("L136", Post::query().joins_sql(", developers")),
     ];
     for (key, scope) in scopes {
-        let plain = scope.clone().find(1_i64).on(&tx).await.unwrap();
+        let scope = scope.scoping();
+        let plain = scope.all().find(1_i64).on(&tx).await.unwrap();
         check(key, &!plain.is_readonly());
-        let readonly = scope.clone().readonly().find(1_i64).on(&tx).await.unwrap();
+        let readonly = scope
+            .all()
+            .readonly()
+            .find(1_i64)
+            .on(&tx)
+            .await
+            .unwrap();
         check(
             &key.replace("L124", "L125")
                 .replace("L130", "L131")
@@ -90,6 +99,7 @@ async fn readonly__test_readonly_scoping() {
             &readonly.is_readonly(),
         );
         let writable = scope
+            .all()
             .readonly()
             .writable()
             .find(1_i64)
@@ -103,21 +113,6 @@ async fn readonly__test_readonly_scoping() {
             &!writable.is_readonly(),
         );
     }
-    // `Post.readonly(true).scoping`: a `ReadonlyQuery` has no `scoping`, so the block reads the relation itself and
-    // that a `Scoped` hands the mark on is not checked.
-    let scope = Post::query().readonly();
-    check(
-        "L142",
-        &scope.find(1_i64).on(&tx).await.unwrap().is_readonly(),
-    );
-    let again = Post::query().readonly().find(1_i64).on(&tx).await.unwrap();
-    check("L143", &again.is_readonly());
-    let writable = Post::query()
-        .readonly()
-        .writable()
-        .find(1_i64)
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L144", &!writable.is_readonly());
+    // `Post.readonly(true).scoping`: a `ReadonlyQuery` has no `scoping`, so no block reads under the mark.
+    let _ = known_gap(OracleDialect::current(), "readonly-scope");
 }
