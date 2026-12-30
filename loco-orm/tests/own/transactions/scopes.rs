@@ -134,6 +134,7 @@ async fn a_task_scope_remembers_an_open_transaction() {
         let scope = db.__task_scope();
         let mut request = Box::pin(async {
             let tx = db.begin().await.unwrap();
+            tokio::task::yield_now().await;
             let refused = raw::execute(ADD).run().await.unwrap_err();
             assert!(matches!(refused, Error::Scope(_)), "{refused:?}");
             raw::execute(ADD).run().on(&tx).await.unwrap();

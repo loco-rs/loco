@@ -484,6 +484,67 @@ async fn a_view_of_a_migration_stays() {
     assert_eq!(number(&db, "SELECT count(*) FROM titles").await, 0);
 }
 
+/// Only the views the database has are put back: one dropped by hand stays away.
+#[tokio::test]
+async fn a_view_dropped_by_hand_stays_away() {
+    let db = sqlite().await;
+    let all = Migrations::new()
+        .add(
+            1,
+            "books",
+            F(|s| {
+                s.create_table("books", |t| {
+                    t.id();
+                    t.string("title").null();
+                });
+                s.create_view("titles", "SELECT title FROM books");
+            }),
+        )
+        .add(
+            2,
+            "strict",
+            F(|s| _ = s.change_column_null("books", "title", false)),
+        );
+    let migrator = Migrator::new(&db, all);
+    migrator.up_to(1).await.unwrap();
+    run(&db, "DROP VIEW titles").await;
+    migrator.up().await.unwrap();
+    let views = "SELECT count(*) FROM sqlite_master WHERE type = 'view'";
+    assert_eq!(number(&db, views).await, 0);
+}
+
+/// A bulk change keeps the triggers of the table too.
+#[tokio::test]
+async fn a_trigger_stays_in_a_bulk_change() {
+    let db = sqlite().await;
+    let all = Migrations::new()
+        .add(
+            1,
+            "books",
+            F(|s| {
+                s.create_table("books", |t| {
+                    t.id();
+                    t.string("title").null();
+                });
+            }),
+        )
+        .add(
+            2,
+            "strict",
+            F(|s| s.change_table_bulk("books", |t| _ = t.change_null("title", false))),
+        );
+    let migrator = Migrator::new(&db, all);
+    migrator.up_to(1).await.unwrap();
+    run(
+        &db,
+        "CREATE TRIGGER kept AFTER INSERT ON books BEGIN DELETE FROM books; END",
+    )
+    .await;
+    migrator.up().await.unwrap();
+    let triggers = "SELECT count(*) FROM sqlite_master WHERE name = 'kept'";
+    assert_eq!(number(&db, triggers).await, 1);
+}
+
 /// A row whose parent is gone stops the rebuild, and the error names both tables.
 #[tokio::test]
 async fn a_row_without_its_parent_is_named() {
@@ -534,15 +595,20 @@ async fn a_plan_of_up_starts_with_no_tables() {
                     t.id();
                     t.string("title").null();
                 });
-                s.add_index("books", ["title"]).if_not_exists();
             }),
         )
         .add(
             2,
-            "gone",
-            F(|s| s.remove_column_with("books", "title", |c| _ = c.string())),
+            "strict",
+            F(|s| _ = s.change_column_null("books", "title", false)),
+        )
+        .add(
+            3,
+            "titles",
+            F(|s| _ = s.create_view("titles", "SELECT title FROM books")),
         );
     let plan = Migrator::new(&db, all).plan(Direction::Up, Dialect::Sqlite);
     let plan = plan.unwrap();
-    assert!(plan.iter().any(|l| l.contains("CREATE INDEX")), "{plan:?}");
+    let views = plan.iter().filter(|l| l.contains("VIEW")).count();
+    assert_eq!(views, 1, "{plan:?}");
 }

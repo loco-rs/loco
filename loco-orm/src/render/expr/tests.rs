@@ -1265,7 +1265,11 @@ fn a_long_chain_reads_as_its_tree() {
         lists += usize::from(matches!(chain, Node::Logic(_)));
         let (not_chain, not_tree) = (chain.clone().negate(), Node::Not(b(tree.clone())));
         negated += usize::from(matches!(not_chain, Node::Logic(_)));
-        let mut pairs = vec![(chain, tree), (not_chain, not_tree)];
+        let twice = (
+            Node::Not(b(not_chain.clone())),
+            Node::Not(b(not_tree.clone())),
+        );
+        let mut pairs = vec![(chain, tree), (not_chain, not_tree), twice];
         for at in 0..2 {
             for outer in [BinOp::And, BinOp::Or] {
                 if at == 0 && outer == op {

@@ -471,7 +471,7 @@ static HINTS: [Hint; 2] = [
 ];
 
 fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
-    let hint = &HINTS[usize::from(D::DIALECT == Dialect::Postgres)];
+    let hint = &HINTS[D::DIALECT as usize];
     let mut out = SqlBuf::<D>::with_capacity(
         hint.sql.load(Ordering::Relaxed).max(64),
         hint.binds.load(Ordering::Relaxed),

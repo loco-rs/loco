@@ -498,6 +498,24 @@ async fn a_metadata_table_nobody_named_is_not_emptied() {
     }
 }
 
+/// So does a table with only a `version`, unless the ledger has its own.
+#[tokio::test]
+async fn a_ledger_nobody_named_is_not_emptied() {
+    for db in dbs("own_lg_lone").await {
+        run(&db, "CREATE TABLE books (title text)").await;
+        run(&db, "CREATE TABLE releases (version varchar(20))").await;
+        run(&db, "INSERT INTO releases VALUES ('1')").await;
+        let refused = DatabaseTasks::truncate_all(&db).await.unwrap_err();
+        assert!(refused.to_string().contains("`releases`"), "{refused}");
+        assert_eq!(count(&db, "releases").await, 1);
+
+        run(&db, "CREATE TABLE schema_migrations (version varchar(20))").await;
+        let emptied = DatabaseTasks::truncate_all(&db).await.unwrap();
+        assert_eq!(emptied, ["books", "releases"]);
+        assert_eq!(count(&db, "releases").await, 0);
+    }
+}
+
 /// A ledger with the right columns that cannot be read: the database's own error is given.
 #[tokio::test]
 async fn a_ledger_that_fails_for_another_reason_says_so() {

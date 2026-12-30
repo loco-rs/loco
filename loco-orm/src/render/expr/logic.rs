@@ -22,11 +22,8 @@ enum Step<'a> {
 }
 
 /// The class a chain is parenthesised by.
-pub(super) fn logic_prec<D: SqlDialect>(long: &Logic) -> Prec {
-    match long.items.front() {
-        Some(only) if long.items.len() == 1 => prec::<D>(only),
-        _ => Prec::Binary(outer(long.op)),
-    }
+pub(super) const fn logic_prec(long: &Logic) -> Prec {
+    Prec::Binary(outer(long.op))
 }
 
 const fn outer(op: BinOp) -> Op {

@@ -140,6 +140,27 @@ fn a_shared_text_keeps_every_value_in_its_place() {
 }
 
 #[test]
+fn a_select_on_one_column_shares_its_text() {
+    for (first, second) in [
+        (Bind::I64(1), Bind::I64(2)),
+        (Bind::I32(1), Bind::I32(2)),
+        (Bind::Text("a".to_owned()), Bind::Text("b".to_owned())),
+    ] {
+        for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+            let text = |value: &Bind| {
+                let mut ast = posts();
+                ast.filter = Some(eq(col("posts", "shared"), Node::Bind(value.clone())));
+                select_shaped(&mut ast, dialect).unwrap().sql
+            };
+            // The first renders and keeps the text.
+            text(&first);
+            let (one, two) = (text(&first), text(&second));
+            assert!(std::ptr::eq(one.as_str(), two.as_str()));
+        }
+    }
+}
+
+#[test]
 fn where_chain_parentheses_are_pinned() {
     // (a = 1 AND b = 2) OR c = 3 : the left AND is under a different operator
     // and a comparison binds tighter than a logical one: no parentheses.

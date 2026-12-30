@@ -789,7 +789,6 @@ impl Db {
         let from = &*self.inner;
         let mut config = PoolConfig {
             read_only: read_only || from.config.read_only,
-            lazy: true,
             min_connections: 0,
             journal_mode: None,
             ..from.config.clone()

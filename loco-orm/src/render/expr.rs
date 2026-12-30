@@ -326,7 +326,7 @@ pub fn prec<D: SqlDialect>(node: &Node) -> Prec {
         | Node::Star
         | Node::TableStar(..)
         | Node::Regexp { .. } => Prec::Custom,
-        Node::Logic(long) => logic::logic_prec::<D>(long),
+        Node::Logic(long) => logic::logic_prec(long),
         Node::Binary(..)
         | Node::Not(_)
         | Node::IsNull(_)
