@@ -605,7 +605,7 @@ async fn a_plan_of_up_starts_with_no_tables() {
         .add(
             3,
             "titles",
-            F(|s| _ = s.create_view("titles", "SELECT title FROM books")),
+            F(|s| s.create_view("titles", "SELECT title FROM books")),
         );
     let plan = Migrator::new(&db, all).plan(Direction::Up, Dialect::Sqlite);
     let plan = plan.unwrap();
