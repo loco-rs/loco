@@ -2265,10 +2265,12 @@ fn run_tests(args: &[String], format: OutputFormat) -> Result<Reply, CliError> {
     }
     // Killed by a signal: no code.
     let code = status.code().unwrap_or(1);
+    let unusable = code == 1 && !cargo_test_takes(args);
     if matches!(format, OutputFormat::Text) {
-        exit(code);
+        // It said on stderr what is wrong.
+        exit(if unusable { 2 } else { code });
     }
-    if code == 1 && !cargo_test_takes(args) {
+    if unusable {
         return Err(
             CliError::usage("usage", "`cargo test` cannot use these arguments")
                 .hint("what it said of them is on stderr; `cargo test --help` lists its own"),
