@@ -301,6 +301,7 @@ impl Error {
 }
 
 /// The `code` of a command refused because it would destroy the data of production.
+#[cfg(any(loco_db, feature = "cli"))]
 pub(crate) const PROTECTED: &str = "protected_environment";
 
 /// What [`Error::coded`] makes; the command line takes it apart again.
