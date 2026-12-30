@@ -324,7 +324,6 @@ rustls = { version = "0.23", default-features = false, features = [
 dashmap = "6"
 # `.env*` files for config rendering (read into an overlay, never `set_var`).
 dotenvy = "0.15"
-notify = "8.1.0"
 
 # `cli` only: under `--json` stdout is kept for the one object, whatever a task
 # or a program the command starts prints. Already in the tree through tokio's
