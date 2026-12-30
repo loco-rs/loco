@@ -7,7 +7,7 @@ const seg: [string, string][] = [
   ['$ ', 'c'],
   ['loco new saas_app\n', ''],
   ['✓ ', 'g'],
-  ['generated 34 files · auth · migrations\n', ''],
+  ['app generated · auth · migrations\n', ''],
   ['$ ', 'c'],
   ['cargo loco start\n', ''],
   ['▸ ', 't'],
