@@ -99,6 +99,41 @@ fn posts() -> SelectAst {
     SelectAst::new("posts", vec![col("posts", "id")])
 }
 
+/// The text of a select on one column is shared by its values: each run has its own value there and
+/// the other values and flags of the select as they are, also one equal to the value the text is made with.
+#[test]
+fn a_shared_text_keeps_every_value_in_its_place() {
+    let made_with = [
+        Bind::I64(i64::MIN + 0x5eed),
+        Bind::I32(i32::MIN + 0x5eed),
+        Bind::Text("\u{0}loco-shape".to_owned()),
+    ];
+    let values = [
+        [Bind::I64(1), Bind::I64(2)],
+        [Bind::I32(1), Bind::I32(2)],
+        [Bind::Text("a".to_owned()), Bind::Text("b".to_owned())],
+    ];
+    for (own, values) in made_with.into_iter().zip(values) {
+        for other in [own.clone(), values[0].clone()] {
+            for skip_cache in [false, true] {
+                for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+                    for value in values.iter().chain([&own]).chain(&values) {
+                        let mut ast = posts();
+                        ast.skip_cache = skip_cache;
+                        ast.filter = Some(eq(col("posts", "shaped"), Node::Bind(value.clone())));
+                        ast.having = Some(eq(col("posts", "id"), Node::Bind(other.clone())));
+                        let plain = select(&ast, dialect).unwrap();
+                        let shaped = select_shaped(&mut ast, dialect).unwrap();
+                        assert_eq!(shaped.sql, plain.sql);
+                        assert_eq!(shaped.binds, [value.clone(), other.clone()]);
+                        assert_eq!(shaped.skip_cache, skip_cache);
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn where_chain_parentheses_are_pinned() {
     // (a = 1 AND b = 2) OR c = 3 : the left AND is under a different operator

@@ -172,3 +172,26 @@ async fn the_plan_shows_the_steps_in_rust() {
     assert!(plan[3].starts_with("-- run "), "{plan:?}");
     assert_eq!(plan.len(), 4);
 }
+
+/// So do the steps in a block, between its statements.
+#[tokio::test]
+async fn the_plan_shows_the_steps_of_a_block_in_order() {
+    let db = sqlite().await;
+    let one = Migrations::new().add(
+        1,
+        "one",
+        F(|s| {
+            s.up_only(|s| {
+                s.execute("SELECT 1");
+                s.say("hello");
+                s.execute("SELECT 2");
+                s.say("bye");
+            });
+        }),
+    );
+    let plan = Migrator::new(&db, one).plan(Direction::Up, loco_orm::Dialect::Sqlite);
+    assert_eq!(
+        plan.unwrap()[1..],
+        ["SELECT 1", "-- say hello", "SELECT 2", "-- say bye"]
+    );
+}

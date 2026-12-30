@@ -454,6 +454,16 @@ async fn a_route_says_what_it_refuses() {
     assert!(prevents(&quiet));
 }
 
+/// A database connected under `no_touching` stays so on the route that leads to it.
+#[tokio::test]
+async fn a_route_keeps_the_no_touching_of_its_database() {
+    let db = memory().await;
+    let quiet = db.no_touching::<Cart>();
+    let (_registry, routed) = alone_at(quiet.__pool().unwrap());
+    assert!(routed.no_touching_for::<Cart>());
+    assert!(!routed.no_touching_for::<Entry>());
+}
+
 /// Rails `connects_to database: { main: .., spare: .. }` under `writing_role = :main; reading_role = :spare`: each role runs
 /// on the database connected under its name.
 #[tokio::test]

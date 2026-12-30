@@ -41,6 +41,7 @@ async fn the_views_and_triggers_of_a_table_stay() {
     run(&db, "INSERT INTO books (title) VALUES ('a'), ('b'), ('c')").await;
     run(&db, "DELETE FROM books WHERE title = 'c'").await;
     run(&db, "CREATE VIEW titles AS SELECT title FROM books").await;
+    run(&db, "CREATE VIEW ids AS SELECT id FROM books").await;
     run(
         &db,
         "CREATE TRIGGER logged AFTER INSERT ON books BEGIN INSERT INTO log VALUES (new.title); END",
@@ -73,8 +74,8 @@ async fn the_views_and_triggers_of_a_table_stay() {
         .unwrap();
     let start = plan.iter().position(|l| l.starts_with("-- 2")).unwrap();
     let planned = u32::try_from(plan.len() - start - 1).unwrap();
-    // A view and a trigger, each dropped and made.
-    assert_eq!(*counts.lock().unwrap(), [planned + 4]);
+    // Two views and a trigger, each dropped and made.
+    assert_eq!(*counts.lock().unwrap(), [planned + 6]);
 }
 
 /// So does a table without row ids.

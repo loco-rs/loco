@@ -170,7 +170,12 @@ async fn a_dump_is_the_same_after_a_load() {
                 UNION ALL SELECT indexname::text || ' ' || indexdef FROM pg_indexes WHERE schemaname = current_schema() \
                 UNION ALL SELECT viewname::text || ' ' || definition FROM pg_views WHERE schemaname = current_schema() \
                 ORDER BY 1";
-    let dumped = async || db.dump_schema(&DumpOptions::new()).await.unwrap().render();
+    let dumped = async || {
+        let mut dump = db.dump_schema(&DumpOptions::new()).await.unwrap();
+        // The extensions are those of the whole database, which other tests change meanwhile.
+        dump.extensions.clear();
+        dump.render()
+    };
     let first = dumped().await;
     assert!(!first.contains("'::character varying"), "{first}");
     let printed = async || {

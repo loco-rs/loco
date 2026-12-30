@@ -593,12 +593,12 @@ impl Nested {
 }
 
 impl TxCore {
-    /// The database this transaction is on: the pinned handle when it is a pin's own.
+    /// The database this transaction is on: the pinned handle when it is a pin's own (whose pool
+    /// has no slot of its own, see `pinned_with`).
     pub(super) fn home(&self) -> Db {
         let pin = self.pin.get().and_then(std::sync::Weak::upgrade);
         Db {
             pin: pin.or_else(|| self.pool.pin.clone()),
-            scoped: None,
             ..self.pool.clone()
         }
     }

@@ -1843,6 +1843,22 @@ mod tests {
         assert_eq!(super::split_table_name("t"), (None, "t".to_owned()));
     }
 
+    /// PostgreSQL cuts the longer of the two names until `table_column_check` has 63 bytes.
+    #[test]
+    fn the_check_of_a_column_is_named_as_the_server_names_it() {
+        let name = |table: usize, column: usize| {
+            let name = super::column_check_name(&"t".repeat(table), &"c".repeat(column));
+            let name = name.strip_suffix("_check").unwrap();
+            let (table, column) = name.split_once('_').unwrap();
+            (table.len(), column.len())
+        };
+        assert_eq!(name(5, 6), (5, 6));
+        assert_eq!(name(40, 16), (40, 16));
+        assert_eq!(name(40, 17), (39, 17));
+        assert_eq!(name(17, 40), (17, 39));
+        assert_eq!(name(63, 63), (28, 28));
+    }
+
     use super::{quote_table, render};
     use crate::ast::ddl::{
         CheckDef, ColType, ColumnDef, DdlOp, FkAction, ForeignKeyDef, IndexDef, Presence, TableDef,
