@@ -123,8 +123,14 @@ fn split_app(path: &Path, app: &Path) -> (PathBuf, Option<String>) {
     (folder, Some(name.to_string_lossy().into_owned()))
 }
 
+fn main() {
+    if let Err(err) = run() {
+        CmdExit::error_with_message(err.to_string()).exit();
+    }
+}
+
 #[allow(clippy::cognitive_complexity)]
-fn main() -> Result<()> {
+fn run() -> Result<()> {
     let cli = Cli::parse();
     tracing_subscriber::fmt()
         .with_env_filter(

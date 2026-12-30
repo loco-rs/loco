@@ -48,7 +48,10 @@ pub enum Error {
     #[error("{0}")]
     Message(String),
 
-    #[error(transparent)]
+    #[error(
+        "cannot ask for what the command line left out: {0}. Without a terminal, give the name, \
+         --db, --bg and --assets; inside a git repository also --allow-in-git-repo"
+    )]
     Dialog(#[from] dialoguer::Error),
 
     #[error(transparent)]

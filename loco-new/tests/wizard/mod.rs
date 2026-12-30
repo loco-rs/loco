@@ -1,5 +1,6 @@
 mod matrix;
 mod new;
+mod no_terminal;
 
 /// One target directory for every generated app: `loco-rs` and the other
 /// dependencies compile once, and a run that is killed leaves no gigabytes of
