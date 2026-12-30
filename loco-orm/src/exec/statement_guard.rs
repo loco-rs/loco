@@ -945,10 +945,20 @@ impl StatementGuard {
                 names(&tokens, self.dialect)
             })
             .map_err(|reason| self.refuse(reason))?;
-        if self.dialect == Dialect::Postgres {
-            self.check_views(tx, &names).await?;
+        let checked = async {
+            if self.dialect == Dialect::Postgres {
+                self.check_views(tx, &names).await?;
+            }
+            self.check_functions(tx, names).await
         }
-        self.check_functions(tx, names).await?;
+        .await;
+        if let Err(error) = checked {
+            // The look-up may be the first to find the connection gone.
+            if !matches!(error, Error::Refused(_)) {
+                let _ = self.verify(tx).await;
+            }
+            return Err(error);
+        }
         self.unverified.store(true, Ordering::Release);
         Ok(())
     }
