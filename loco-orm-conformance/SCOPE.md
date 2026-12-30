@@ -10,10 +10,10 @@ a loop, or a string of code), so Rails counts more runs than the manifest has ro
 
 | suite | directory | files | no tests | rows | `port` | `compile-fail` | `na` | `deferred` | `untriaged` |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Active Record | `activerecord/test/cases` | 369 | 1 | 9491 | 8412 | 434 | 645 | 0 | 0 |
+| Active Record | `activerecord/test/cases` | 369 | 1 | 9491 | 8443 | 403 | 645 | 0 | 0 |
 | Active Record with Active Job | `activerecord/test/activejob` | 4 | 0 | 30 | 21 | 0 | 9 | 0 | 0 |
-| Arel | `activerecord/test/cases/arel` | 59 | 0 | 709 | 627 | 17 | 65 | 0 | 0 |
-| Active Model | `activemodel/test/cases` | 58 | 1 | 986 | 908 | 30 | 48 | 0 | 0 |
+| Arel | `activerecord/test/cases/arel` | 59 | 0 | 709 | 634 | 10 | 65 | 0 | 0 |
+| Active Model | `activemodel/test/cases` | 58 | 1 | 986 | 911 | 27 | 48 | 0 | 0 |
 
 "No tests" counts the files that define no test themselves. They are listed, with the reason, in
 `manifest/files-without-tests.toml`. `scripts/orm/manifest.py lint` fails when a test file of these suites is
@@ -32,8 +32,8 @@ neither in the manifest nor in that list.
 
 | status | meaning | rows |
 |---|---|---:|
-| `port` | a Rust test asks loco-orm the same and compares the answer with the one Rails gave | 9968 |
-| `compile-fail` | Rails fails or coerces at run time; in Rust the code must not compile, and a test checks that | 481 |
+| `port` | a Rust test asks loco-orm the same and compares the answer with the one Rails gave | 10009 |
+| `compile-fail` | Rails fails or coerces at run time; in Rust the code must not compile, and a test checks that | 440 |
 | `na` | not applicable: the test is about something loco-orm does not have by design; it names a reason | 767 |
 | `deferred` | applicable, but waits for the feature it names | 0 |
 | `untriaged` | not looked at yet | 0 |
@@ -65,14 +65,17 @@ The reasons for `na` are a closed list, `manifest/reasons.toml`:
 
 ## What passes
 
-The table is the last full run on both databases of 9967 of the 11216 Rails tests above, the `port` rows; 59 of the
+The table is the last full run on both databases of 10009 of the 11216 Rails tests above, the `port` rows; 59 of the
 490 test files are out of scope, with no row that is a port or `compile-fail`. "Skipped by Rails" are tests that Rails
 itself does not run on that database. The `compile-fail` rows are checked by `tests/ui.rs`, on no database.
 
 | database | passes | skipped by Rails | known gap | needs PostgreSQL 18, not run | fails | not run |
 |---|---:|---:|---:|---:|---:|---:|
-| SQLite | 8954 | 977 | 36 | 0 | 0 | 0 |
-| PostgreSQL | 9689 | 239 | 39 | 0 | 0 | 0 |
+| SQLite | 8931 | 977 | 101 | 0 | 0 | 0 |
+| PostgreSQL | 9660 | 239 | 110 | 0 | 0 | 0 |
+
+Some rows that pass leave out one or more assertions of the Rails test, because no Rust value could answer
+it with no: 263 rows and 455 assertions on SQLite; 266 rows and 456 assertions on PostgreSQL. The test names each one, with the reason, in `unchecked(..)`.
 
 A known gap is a test that Rails passes and loco-orm does not. The port says so and stops, and names the gap.
 
@@ -82,23 +85,51 @@ A known gap is a test that Rails passes and loco-orm does not. The port says so 
 | `arel-caret` | 1 | 1 | `arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor` |
 | `arel-time-with-zone` | 1 | 0 | `arel__insert_manager__test_insert_inserts_time` |
 | `arel-union-parentheses` | 2 | 0 | `arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_select_statements_with_parentheses`, `arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_encloses_select_statements_with_parentheses` |
+| `association-transaction` | 1 | 1 | `associations__has_many_associations__test_association_proxy_transaction_method_starts_transaction_in_association_class` |
+| `attribute-names-of-missing-table` | 2 | 2 | `attribute_methods__test_attribute_method_returns_false_if_the_table_does_not_exist`, `base__test_attribute_names_on_table_not_exists` |
 | `authenticate-by-refusal-slower` | 1 | 1 | `secure_password__test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found` |
+| `automatic-scope-inversing` | 2 | 2 | `associations__inverse_associations__test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically`, `associations__inverse_associations__test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically` |
 | `before-committed-on-all-records` | 1 | 1 | `touch_later__test_touching_through_nested_attributes_without_before_committed_on_all_records` |
-| `built-record-inverse` | 2 | 2 | `associations__has_many_associations__test_build_from_association_sets_inverse_instance`, `associations__has_many_associations__test_build_from_polymorphic_association_sets_inverse_instance` |
+| `built-record-inverse` | 4 | 4 | `associations__has_many_associations__test_build_from_association_sets_inverse_instance`, `associations__has_many_associations__test_build_from_polymorphic_association_sets_inverse_instance`, `associations__has_many_associations__test_in_memory_replacements_sets_inverse_instance`, `associations__inverse_associations__test_with_has_many_inversing_does_not_add_duplicate_associated_objects` |
 | `bulk-schema-introspection-count` | 0 | 2 | `migration__test_changing_column_null_with_default`, `migration__test_changing_columns` |
 | `counter-cache-in-memory` | 1 | 1 | `associations__belongs_to_associations__test_belongs_to_counter_after_touch` |
+| `create-association-on-unsaved` | 1 | 1 | `associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_with_unpersisted_owner` |
+| `error-holds-no-record` | 3 | 3 | `am__error__test_initialize`, `am__nested_error__test_initialize`, `am__nested_error__test_initialize_with_overriding_attribute_and_type` |
+| `error-message-proc` | 9 | 9 | `am__error__test_message_handles_lambda_in_messages_and_option_values_and_i18n_interpolation`, `am__errors__test_add_type_being_proc_which_evaluates_to_symbol`, `am__errors__test_add_with_options_message_as_proc_which_evaluates_to_string_where_type_is_nil`, `am__errors__test_add_with_type_as_proc_which_evaluates_to_string`, `am__errors__test_added_handles_proc_messages`, `am__errors__test_initialize_options_message_as_proc_which_evaluates_to_string`, `am__errors__test_of_kind_handles_proc_messages`, `am__nested_error__test_full_message`, `am__nested_error__test_message` |
+| `establish-connection-in-scope` | 1 | 1 | `connection_adapters__connection_handlers_sharding_db__test_establishing_a_connection_in_connected_to_block_uses_current_role_and_shard` |
 | `failed-migration-message` | 3 | 3 | `migration__test_migration_without_transaction`, `migration__test_migrator_one_up_with_exception_and_rollback`, `migration__test_migrator_one_up_with_exception_and_rollback_using_run` |
+| `finder-casts-text` | 6 | 6 | `base__test_find_by_slug`, `base__test_find_by_slug_with_array`, `base__test_find_by_slug_with_range`, `base__test_limit_without_comma`, `base__test_out_of_range_slugs`, `relations__test_typecasting_where_with_array` |
+| `global-table-name-prefix` | 2 | 2 | `modules__test_module_table_name_prefix_with_global_prefix`, `modules__test_module_table_name_suffix_with_global_suffix` |
+| `hash-in-binary-column` | 2 | 2 | `log_subscriber__test_binary_data_hash`, `structured_event_subscriber__test_binary_data_hash` |
+| `ids-writer-casts` | 2 | 2 | `associations__has_many_associations__test_assign_ids_ignoring_blanks`, `associations__has_many_associations__test_ids_writer_with_composite_primary_key_and_string_ids` |
+| `ignored-columns-at-run-time` | 1 | 1 | `base__test_when_assigning_new_ignored_columns_it_invalidates_cache_for_column_names` |
 | `in-memory-counter` | 6 | 6 | `associations__has_many_associations__test_counter_cache_updates_in_memory_after_concat`, `associations__has_many_associations__test_counter_cache_updates_in_memory_after_create`, `associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_array`, `associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_overlapping_counter_cache_columns`, `associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled`, `associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled` |
+| `include-joins-under-association-name` | 2 | 2 | `associations__eager__test_attribute_alias_in_where_references_association_name`, `relation__order__test_order_with_association_alias` |
+| `instantiate-picks-class` | 1 | 1 | `persistence__test_instantiate_creates_a_new_instance` |
 | `integral-decimal-literal` | 1 | 1 | `quoting__test_quote_bigdecimal` |
+| `key-reaches-record-in-hand` | 2 | 2 | `associations__belongs_to_associations__test_should_set_foreign_key_on_save`, `associations__belongs_to_associations__test_should_set_foreign_key_on_save_2` |
 | `keyless-callbacks` | 1 | 1 | `transactions__test_transaction_rollback_with_primarykeyless_tables` |
-| `model-inheritance` | 4 | 4 | `attribute_methods__test_alias_attribute_method_on_a_sti_class_is_available_on_subclasses`, `attribute_methods__test_alias_attribute_method_on_an_abstract_class_is_available_on_subclasses`, `attributes__test_attributes_added_after_subclasses_load_are_inherited`, `attributes__test_children_inherit_custom_properties` |
+| `model-inheritance` | 12 | 13 | `attribute_methods__test_alias_attribute_method_on_a_sti_class_is_available_on_subclasses`, `attribute_methods__test_alias_attribute_method_on_an_abstract_class_is_available_on_subclasses`, `attributes__test_attributes_added_after_subclasses_load_are_inherited`, `attributes__test_children_inherit_custom_properties`, `base__test_readonly_attributes_in_abstract_class_descendant`, `base__test_sequence_name_with_abstract_class`, `base__test_table_name_with_2_abstract_subclasses`, `callbacks__test_inheritance_of_callbacks`, `enum__test_enums_are_inheritable`, `inheritance__test_inherits_custom_primary_key`, `serialized_attribute__test_serialized_attribute_can_be_defined_in_abstract_classes`, `validations__numericality_validation__test_on_abstract_class`, `validations__uniqueness_validation__test_validate_straight_inheritance_uniqueness` |
+| `nested-attributes-loaded-target` | 1 | 1 | `nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_loaded_and_callback_loads_target` |
+| `partial-changes` | 1 | 1 | `dirty__test_attributes_assigned_but_not_selected_are_dirty` |
+| `partial-writes-switch` | 3 | 4 | `dirty__test_partial_insert_off_with_changed_composite_identity_primary_key_attribute`, `dirty__test_partial_insert_off_with_changed_default_function_attribute`, `dirty__test_partial_insert_off_with_unchanged_default_function_attribute`, `dirty__test_virtual_attributes_are_not_written_with_partial_writes_off` |
+| `polymorphic-type-override` | 1 | 1 | `associations__belongs_to_associations__test_polymorphic_stale_state_handles_nil_foreign_keys_correctly` |
+| `pool-settings-readback` | 1 | 1 | `relation__load_async__test_async_query_executor_and_configuration` |
 | `private-field-constant` | 1 | 1 | `am__attribute_methods__test_should_not_interfere_with_respond_to_if_the_attribute_has_a_private_protected_method` |
 | `query-remembers-first` | 1 | 1 | `relations__test_scoped_first` |
 | `raw-bind-as-text` | 0 | 5 | `adapters__postgresql__bind_parameter__test_where_with_boolean_for_string_column_using_bind_parameters`, `adapters__postgresql__bind_parameter__test_where_with_decimal_for_string_column_using_bind_parameters`, `adapters__postgresql__bind_parameter__test_where_with_float_for_string_column_using_bind_parameters`, `adapters__postgresql__bind_parameter__test_where_with_integer_for_string_column_using_bind_parameters`, `adapters__postgresql__bind_parameter__test_where_with_rational_for_string_column_using_bind_parameters` |
+| `readonly-scope` | 1 | 1 | `readonly__test_readonly_scoping` |
+| `readonly-write-ignored` | 1 | 1 | `base__test_readonly_attributes_when_configured_to_not_raise` |
 | `reconnect-waits` | 0 | 1 | `adapter__test_disconnect_and_recover_on_configure_connection_failure` |
 | `reload-forgets-preloads` | 2 | 2 | `strict_loading__test_strict_loading_has_one_reload`, `strict_loading__test_strict_loading_with_has_many_singular_association_and_reload` |
+| `reset-keeps-value` | 1 | 1 | `associations__belongs_to_associations__test_resetting_the_association` |
 | `rows-to-xml` | 1 | 1 | `relations__test_to_xml` |
+| `save-inside-callback` | 1 | 1 | `persistence__test_update_attribute_in_before_validation_respects_callback_chain` |
+| `save-through-inverse` | 1 | 1 | `autosave_association__test_should_automatically_save_bang_the_associated_model_if_it_sets_the_inverse_record` |
 | `scope-includes-reference` | 1 | 1 | `associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes` |
 | `sqlite-real-decimal-readback` | 1 | 0 | `migration__test_add_table_with_decimals` |
 | `statement-name-in-event` | 0 | 1 | `adapters__postgresql__connection__test_statement_key_is_logged` |
+| `task-connects-process` | 2 | 6 | `adapters__postgresql__postgresql_rake__test_establishes_connection`, `adapters__postgresql__postgresql_rake__test_establishes_connection_to_new_database`, `adapters__postgresql__postgresql_rake__test_establishes_connection_to_postgresql_database`, `adapters__postgresql__postgresql_rake__test_establishes_connection_to_postgresql_database_3`, `tasks__database_tasks__test_establishes_connection_for_the_given_environments`, `tasks__database_tasks__test_establishes_connection_for_the_given_environments_config` |
 | `touch-reads-the-record` | 3 | 3 | `associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_reassigned_parent`, `associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_removed_parent`, `associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed` |
+| `translation-default-key` | 3 | 3 | `am__translation__test_translated_model_attributes_using_default_option_as_symbol`, `am__translation__test_translated_model_attributes_using_default_option_as_symbol_and_falling_back_to_default`, `am__translation__test_translated_model_with_default_key_when_missing_both_translations` |
+| `write-attribute-by-string` | 1 | 1 | `attribute_methods__test_write_attribute` |

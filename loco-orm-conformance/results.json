@@ -1,13 +1,17 @@
 {
- "rows": 9967,
+ "rows": 10009,
  "sqlite": {
   "counts": {
-   "passed": 8954,
+   "passed": 8931,
    "rails_skipped": 977,
-   "gap": 36,
+   "gap": 101,
    "pg18": 0,
    "failed": 0,
    "missing": 0
+  },
+  "partial": {
+   "rows": 263,
+   "assertions": 455
   },
   "gaps": {
    "arel-abstract-boolean": [
@@ -24,23 +28,81 @@
     "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_select_statements_with_parentheses",
     "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_encloses_select_statements_with_parentheses"
    ],
+   "association-transaction": [
+    "associations__has_many_associations__test_association_proxy_transaction_method_starts_transaction_in_association_class"
+   ],
+   "attribute-names-of-missing-table": [
+    "attribute_methods__test_attribute_method_returns_false_if_the_table_does_not_exist",
+    "base__test_attribute_names_on_table_not_exists"
+   ],
    "authenticate-by-refusal-slower": [
     "secure_password__test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found"
+   ],
+   "automatic-scope-inversing": [
+    "associations__inverse_associations__test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically",
+    "associations__inverse_associations__test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically"
    ],
    "before-committed-on-all-records": [
     "touch_later__test_touching_through_nested_attributes_without_before_committed_on_all_records"
    ],
    "built-record-inverse": [
     "associations__has_many_associations__test_build_from_association_sets_inverse_instance",
-    "associations__has_many_associations__test_build_from_polymorphic_association_sets_inverse_instance"
+    "associations__has_many_associations__test_build_from_polymorphic_association_sets_inverse_instance",
+    "associations__has_many_associations__test_in_memory_replacements_sets_inverse_instance",
+    "associations__inverse_associations__test_with_has_many_inversing_does_not_add_duplicate_associated_objects"
    ],
    "counter-cache-in-memory": [
     "associations__belongs_to_associations__test_belongs_to_counter_after_touch"
+   ],
+   "create-association-on-unsaved": [
+    "associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_with_unpersisted_owner"
+   ],
+   "error-holds-no-record": [
+    "am__error__test_initialize",
+    "am__nested_error__test_initialize",
+    "am__nested_error__test_initialize_with_overriding_attribute_and_type"
+   ],
+   "error-message-proc": [
+    "am__error__test_message_handles_lambda_in_messages_and_option_values_and_i18n_interpolation",
+    "am__errors__test_add_type_being_proc_which_evaluates_to_symbol",
+    "am__errors__test_add_with_options_message_as_proc_which_evaluates_to_string_where_type_is_nil",
+    "am__errors__test_add_with_type_as_proc_which_evaluates_to_string",
+    "am__errors__test_added_handles_proc_messages",
+    "am__errors__test_initialize_options_message_as_proc_which_evaluates_to_string",
+    "am__errors__test_of_kind_handles_proc_messages",
+    "am__nested_error__test_full_message",
+    "am__nested_error__test_message"
+   ],
+   "establish-connection-in-scope": [
+    "connection_adapters__connection_handlers_sharding_db__test_establishing_a_connection_in_connected_to_block_uses_current_role_and_shard"
    ],
    "failed-migration-message": [
     "migration__test_migration_without_transaction",
     "migration__test_migrator_one_up_with_exception_and_rollback",
     "migration__test_migrator_one_up_with_exception_and_rollback_using_run"
+   ],
+   "finder-casts-text": [
+    "base__test_find_by_slug",
+    "base__test_find_by_slug_with_array",
+    "base__test_find_by_slug_with_range",
+    "base__test_limit_without_comma",
+    "base__test_out_of_range_slugs",
+    "relations__test_typecasting_where_with_array"
+   ],
+   "global-table-name-prefix": [
+    "modules__test_module_table_name_prefix_with_global_prefix",
+    "modules__test_module_table_name_suffix_with_global_suffix"
+   ],
+   "hash-in-binary-column": [
+    "log_subscriber__test_binary_data_hash",
+    "structured_event_subscriber__test_binary_data_hash"
+   ],
+   "ids-writer-casts": [
+    "associations__has_many_associations__test_assign_ids_ignoring_blanks",
+    "associations__has_many_associations__test_ids_writer_with_composite_primary_key_and_string_ids"
+   ],
+   "ignored-columns-at-run-time": [
+    "base__test_when_assigning_new_ignored_columns_it_invalidates_cache_for_column_names"
    ],
    "in-memory-counter": [
     "associations__has_many_associations__test_counter_cache_updates_in_memory_after_concat",
@@ -50,8 +112,19 @@
     "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled",
     "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled"
    ],
+   "include-joins-under-association-name": [
+    "associations__eager__test_attribute_alias_in_where_references_association_name",
+    "relation__order__test_order_with_association_alias"
+   ],
+   "instantiate-picks-class": [
+    "persistence__test_instantiate_creates_a_new_instance"
+   ],
    "integral-decimal-literal": [
     "quoting__test_quote_bigdecimal"
+   ],
+   "key-reaches-record-in-hand": [
+    "associations__belongs_to_associations__test_should_set_foreign_key_on_save",
+    "associations__belongs_to_associations__test_should_set_foreign_key_on_save_2"
    ],
    "keyless-callbacks": [
     "transactions__test_transaction_rollback_with_primarykeyless_tables"
@@ -60,7 +133,32 @@
     "attribute_methods__test_alias_attribute_method_on_a_sti_class_is_available_on_subclasses",
     "attribute_methods__test_alias_attribute_method_on_an_abstract_class_is_available_on_subclasses",
     "attributes__test_attributes_added_after_subclasses_load_are_inherited",
-    "attributes__test_children_inherit_custom_properties"
+    "attributes__test_children_inherit_custom_properties",
+    "base__test_readonly_attributes_in_abstract_class_descendant",
+    "base__test_table_name_with_2_abstract_subclasses",
+    "callbacks__test_inheritance_of_callbacks",
+    "enum__test_enums_are_inheritable",
+    "inheritance__test_inherits_custom_primary_key",
+    "serialized_attribute__test_serialized_attribute_can_be_defined_in_abstract_classes",
+    "validations__numericality_validation__test_on_abstract_class",
+    "validations__uniqueness_validation__test_validate_straight_inheritance_uniqueness"
+   ],
+   "nested-attributes-loaded-target": [
+    "nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_loaded_and_callback_loads_target"
+   ],
+   "partial-changes": [
+    "dirty__test_attributes_assigned_but_not_selected_are_dirty"
+   ],
+   "partial-writes-switch": [
+    "dirty__test_partial_insert_off_with_changed_default_function_attribute",
+    "dirty__test_partial_insert_off_with_unchanged_default_function_attribute",
+    "dirty__test_virtual_attributes_are_not_written_with_partial_writes_off"
+   ],
+   "polymorphic-type-override": [
+    "associations__belongs_to_associations__test_polymorphic_stale_state_handles_nil_foreign_keys_correctly"
+   ],
+   "pool-settings-readback": [
+    "relation__load_async__test_async_query_executor_and_configuration"
    ],
    "private-field-constant": [
     "am__attribute_methods__test_should_not_interfere_with_respond_to_if_the_attribute_has_a_private_protected_method"
@@ -68,12 +166,27 @@
    "query-remembers-first": [
     "relations__test_scoped_first"
    ],
+   "readonly-scope": [
+    "readonly__test_readonly_scoping"
+   ],
+   "readonly-write-ignored": [
+    "base__test_readonly_attributes_when_configured_to_not_raise"
+   ],
    "reload-forgets-preloads": [
     "strict_loading__test_strict_loading_has_one_reload",
     "strict_loading__test_strict_loading_with_has_many_singular_association_and_reload"
    ],
+   "reset-keeps-value": [
+    "associations__belongs_to_associations__test_resetting_the_association"
+   ],
    "rows-to-xml": [
     "relations__test_to_xml"
+   ],
+   "save-inside-callback": [
+    "persistence__test_update_attribute_in_before_validation_respects_callback_chain"
+   ],
+   "save-through-inverse": [
+    "autosave_association__test_should_automatically_save_bang_the_associated_model_if_it_sets_the_inverse_record"
    ],
    "scope-includes-reference": [
     "associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes"
@@ -81,35 +194,64 @@
    "sqlite-real-decimal-readback": [
     "migration__test_add_table_with_decimals"
    ],
+   "task-connects-process": [
+    "tasks__database_tasks__test_establishes_connection_for_the_given_environments",
+    "tasks__database_tasks__test_establishes_connection_for_the_given_environments_config"
+   ],
    "touch-reads-the-record": [
     "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_reassigned_parent",
     "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_removed_parent",
     "associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed"
+   ],
+   "translation-default-key": [
+    "am__translation__test_translated_model_attributes_using_default_option_as_symbol",
+    "am__translation__test_translated_model_attributes_using_default_option_as_symbol_and_falling_back_to_default",
+    "am__translation__test_translated_model_with_default_key_when_missing_both_translations"
+   ],
+   "write-attribute-by-string": [
+    "attribute_methods__test_write_attribute"
    ]
   }
  },
  "postgres": {
   "counts": {
-   "passed": 9689,
+   "passed": 9660,
    "rails_skipped": 239,
-   "gap": 39,
+   "gap": 110,
    "pg18": 0,
    "failed": 0,
    "missing": 0
+  },
+  "partial": {
+   "rows": 266,
+   "assertions": 456
   },
   "gaps": {
    "arel-caret": [
     "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor"
    ],
+   "association-transaction": [
+    "associations__has_many_associations__test_association_proxy_transaction_method_starts_transaction_in_association_class"
+   ],
+   "attribute-names-of-missing-table": [
+    "attribute_methods__test_attribute_method_returns_false_if_the_table_does_not_exist",
+    "base__test_attribute_names_on_table_not_exists"
+   ],
    "authenticate-by-refusal-slower": [
     "secure_password__test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found"
+   ],
+   "automatic-scope-inversing": [
+    "associations__inverse_associations__test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically",
+    "associations__inverse_associations__test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically"
    ],
    "before-committed-on-all-records": [
     "touch_later__test_touching_through_nested_attributes_without_before_committed_on_all_records"
    ],
    "built-record-inverse": [
     "associations__has_many_associations__test_build_from_association_sets_inverse_instance",
-    "associations__has_many_associations__test_build_from_polymorphic_association_sets_inverse_instance"
+    "associations__has_many_associations__test_build_from_polymorphic_association_sets_inverse_instance",
+    "associations__has_many_associations__test_in_memory_replacements_sets_inverse_instance",
+    "associations__inverse_associations__test_with_has_many_inversing_does_not_add_duplicate_associated_objects"
    ],
    "bulk-schema-introspection-count": [
     "migration__test_changing_column_null_with_default",
@@ -118,10 +260,55 @@
    "counter-cache-in-memory": [
     "associations__belongs_to_associations__test_belongs_to_counter_after_touch"
    ],
+   "create-association-on-unsaved": [
+    "associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_with_unpersisted_owner"
+   ],
+   "error-holds-no-record": [
+    "am__error__test_initialize",
+    "am__nested_error__test_initialize",
+    "am__nested_error__test_initialize_with_overriding_attribute_and_type"
+   ],
+   "error-message-proc": [
+    "am__error__test_message_handles_lambda_in_messages_and_option_values_and_i18n_interpolation",
+    "am__errors__test_add_type_being_proc_which_evaluates_to_symbol",
+    "am__errors__test_add_with_options_message_as_proc_which_evaluates_to_string_where_type_is_nil",
+    "am__errors__test_add_with_type_as_proc_which_evaluates_to_string",
+    "am__errors__test_added_handles_proc_messages",
+    "am__errors__test_initialize_options_message_as_proc_which_evaluates_to_string",
+    "am__errors__test_of_kind_handles_proc_messages",
+    "am__nested_error__test_full_message",
+    "am__nested_error__test_message"
+   ],
+   "establish-connection-in-scope": [
+    "connection_adapters__connection_handlers_sharding_db__test_establishing_a_connection_in_connected_to_block_uses_current_role_and_shard"
+   ],
    "failed-migration-message": [
     "migration__test_migration_without_transaction",
     "migration__test_migrator_one_up_with_exception_and_rollback",
     "migration__test_migrator_one_up_with_exception_and_rollback_using_run"
+   ],
+   "finder-casts-text": [
+    "base__test_find_by_slug",
+    "base__test_find_by_slug_with_array",
+    "base__test_find_by_slug_with_range",
+    "base__test_limit_without_comma",
+    "base__test_out_of_range_slugs",
+    "relations__test_typecasting_where_with_array"
+   ],
+   "global-table-name-prefix": [
+    "modules__test_module_table_name_prefix_with_global_prefix",
+    "modules__test_module_table_name_suffix_with_global_suffix"
+   ],
+   "hash-in-binary-column": [
+    "log_subscriber__test_binary_data_hash",
+    "structured_event_subscriber__test_binary_data_hash"
+   ],
+   "ids-writer-casts": [
+    "associations__has_many_associations__test_assign_ids_ignoring_blanks",
+    "associations__has_many_associations__test_ids_writer_with_composite_primary_key_and_string_ids"
+   ],
+   "ignored-columns-at-run-time": [
+    "base__test_when_assigning_new_ignored_columns_it_invalidates_cache_for_column_names"
    ],
    "in-memory-counter": [
     "associations__has_many_associations__test_counter_cache_updates_in_memory_after_concat",
@@ -131,8 +318,19 @@
     "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled",
     "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled"
    ],
+   "include-joins-under-association-name": [
+    "associations__eager__test_attribute_alias_in_where_references_association_name",
+    "relation__order__test_order_with_association_alias"
+   ],
+   "instantiate-picks-class": [
+    "persistence__test_instantiate_creates_a_new_instance"
+   ],
    "integral-decimal-literal": [
     "quoting__test_quote_bigdecimal"
+   ],
+   "key-reaches-record-in-hand": [
+    "associations__belongs_to_associations__test_should_set_foreign_key_on_save",
+    "associations__belongs_to_associations__test_should_set_foreign_key_on_save_2"
    ],
    "keyless-callbacks": [
     "transactions__test_transaction_rollback_with_primarykeyless_tables"
@@ -141,7 +339,34 @@
     "attribute_methods__test_alias_attribute_method_on_a_sti_class_is_available_on_subclasses",
     "attribute_methods__test_alias_attribute_method_on_an_abstract_class_is_available_on_subclasses",
     "attributes__test_attributes_added_after_subclasses_load_are_inherited",
-    "attributes__test_children_inherit_custom_properties"
+    "attributes__test_children_inherit_custom_properties",
+    "base__test_readonly_attributes_in_abstract_class_descendant",
+    "base__test_sequence_name_with_abstract_class",
+    "base__test_table_name_with_2_abstract_subclasses",
+    "callbacks__test_inheritance_of_callbacks",
+    "enum__test_enums_are_inheritable",
+    "inheritance__test_inherits_custom_primary_key",
+    "serialized_attribute__test_serialized_attribute_can_be_defined_in_abstract_classes",
+    "validations__numericality_validation__test_on_abstract_class",
+    "validations__uniqueness_validation__test_validate_straight_inheritance_uniqueness"
+   ],
+   "nested-attributes-loaded-target": [
+    "nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_loaded_and_callback_loads_target"
+   ],
+   "partial-changes": [
+    "dirty__test_attributes_assigned_but_not_selected_are_dirty"
+   ],
+   "partial-writes-switch": [
+    "dirty__test_partial_insert_off_with_changed_composite_identity_primary_key_attribute",
+    "dirty__test_partial_insert_off_with_changed_default_function_attribute",
+    "dirty__test_partial_insert_off_with_unchanged_default_function_attribute",
+    "dirty__test_virtual_attributes_are_not_written_with_partial_writes_off"
+   ],
+   "polymorphic-type-override": [
+    "associations__belongs_to_associations__test_polymorphic_stale_state_handles_nil_foreign_keys_correctly"
+   ],
+   "pool-settings-readback": [
+    "relation__load_async__test_async_query_executor_and_configuration"
    ],
    "private-field-constant": [
     "am__attribute_methods__test_should_not_interfere_with_respond_to_if_the_attribute_has_a_private_protected_method"
@@ -156,6 +381,12 @@
     "adapters__postgresql__bind_parameter__test_where_with_integer_for_string_column_using_bind_parameters",
     "adapters__postgresql__bind_parameter__test_where_with_rational_for_string_column_using_bind_parameters"
    ],
+   "readonly-scope": [
+    "readonly__test_readonly_scoping"
+   ],
+   "readonly-write-ignored": [
+    "base__test_readonly_attributes_when_configured_to_not_raise"
+   ],
    "reconnect-waits": [
     "adapter__test_disconnect_and_recover_on_configure_connection_failure"
    ],
@@ -163,8 +394,17 @@
     "strict_loading__test_strict_loading_has_one_reload",
     "strict_loading__test_strict_loading_with_has_many_singular_association_and_reload"
    ],
+   "reset-keeps-value": [
+    "associations__belongs_to_associations__test_resetting_the_association"
+   ],
    "rows-to-xml": [
     "relations__test_to_xml"
+   ],
+   "save-inside-callback": [
+    "persistence__test_update_attribute_in_before_validation_respects_callback_chain"
+   ],
+   "save-through-inverse": [
+    "autosave_association__test_should_automatically_save_bang_the_associated_model_if_it_sets_the_inverse_record"
    ],
    "scope-includes-reference": [
     "associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes"
@@ -172,10 +412,26 @@
    "statement-name-in-event": [
     "adapters__postgresql__connection__test_statement_key_is_logged"
    ],
+   "task-connects-process": [
+    "adapters__postgresql__postgresql_rake__test_establishes_connection",
+    "adapters__postgresql__postgresql_rake__test_establishes_connection_to_new_database",
+    "adapters__postgresql__postgresql_rake__test_establishes_connection_to_postgresql_database",
+    "adapters__postgresql__postgresql_rake__test_establishes_connection_to_postgresql_database_3",
+    "tasks__database_tasks__test_establishes_connection_for_the_given_environments",
+    "tasks__database_tasks__test_establishes_connection_for_the_given_environments_config"
+   ],
    "touch-reads-the-record": [
     "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_reassigned_parent",
     "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_removed_parent",
     "associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed"
+   ],
+   "translation-default-key": [
+    "am__translation__test_translated_model_attributes_using_default_option_as_symbol",
+    "am__translation__test_translated_model_attributes_using_default_option_as_symbol_and_falling_back_to_default",
+    "am__translation__test_translated_model_with_default_key_when_missing_both_translations"
+   ],
+   "write-attribute-by-string": [
+    "attribute_methods__test_write_attribute"
    ]
   }
  }
