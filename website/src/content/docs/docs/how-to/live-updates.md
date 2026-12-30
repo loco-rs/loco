@@ -37,7 +37,7 @@ struct PostParams {
     title: String,
 }
 
-#[debug_handler]
+#[debug_handler(state = AppContext)]
 async fn create(
     CurrentUser(user): CurrentUser<User>,
     ViewEngine(v): ViewEngine<TeraView>,
