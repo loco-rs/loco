@@ -385,6 +385,13 @@ async fn scopes_queries_and_marked_methods_are_callable() {
             let e = s.eval("ConsolePost::first().whisper()", console::json);
             let shown = super::message(&e.value.unwrap_err());
             assert!(shown.contains("mark it #[console]"), "{shown}");
+            assert!(!shown.contains("sql("), "{shown}");
+            let e = s.eval("ConsolePost::titled().grouped()", console::json);
+            let shown = super::message(&e.value.unwrap_err());
+            assert!(
+                shown.contains("mark it #[console], or ask with sql("),
+                "{shown}"
+            );
         })
         .await;
     }

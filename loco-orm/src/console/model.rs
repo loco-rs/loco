@@ -94,12 +94,19 @@ pub fn explain(error: &EvalAltResult) -> Option<String> {
         .is_some_and(|(namespace, _)| models.contains(namespace))
         || models.contains(receiver.strip_suffix("Query").unwrap_or(receiver));
     drop(models);
+    // `Post::group(..)` and `Post::all().group(..)`, not a method of one record.
+    let query = name.contains("::") || receiver.ends_with("Query");
     let name = name.rsplit("::").next().unwrap_or(name);
     on_model.then(|| {
         if BUILT_IN.contains(&name) {
             format!("wrong arguments for `{name}`")
         } else {
-            not_callable(name)
+            let hint = not_callable(name);
+            if query {
+                format!("{hint}, or ask with sql(\"SELECT ..\")")
+            } else {
+                hint
+            }
         }
     })
 }
