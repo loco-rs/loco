@@ -474,3 +474,43 @@ async fn migrators_that_share_a_table_are_both_known() {
         }
     }
 }
+
+/// A table that looks like the migrator's metadata stops `truncate_all`, unless the metadata has
+/// its own table: then it is the app's.
+#[tokio::test]
+async fn a_metadata_table_nobody_named_is_not_emptied() {
+    for db in dbs("own_lg_metadata").await {
+        for sql in [
+            "CREATE TABLE facts (key varchar(20), value text, created_at text, updated_at text)",
+            "INSERT INTO facts (key, value) VALUES ('environment', 'production')",
+        ] {
+            run(&db, sql).await;
+        }
+        let refused = DatabaseTasks::truncate_all(&db).await.unwrap_err();
+        assert!(refused.to_string().contains("`facts`"), "{refused}");
+        assert_eq!(count(&db, "facts").await, 1);
+
+        let sql = "CREATE TABLE ar_internal_metadata \
+                   (key varchar(20), value text, created_at text, updated_at text)";
+        run(&db, sql).await;
+        assert_eq!(DatabaseTasks::truncate_all(&db).await.unwrap(), ["facts"]);
+        assert_eq!(count(&db, "facts").await, 0);
+    }
+}
+
+/// A ledger with the right columns that cannot be read: the database's own error is given.
+#[tokio::test]
+async fn a_ledger_that_fails_for_another_reason_says_so() {
+    for db in dbs("own_lg_broken").await {
+        run(
+            &db,
+            "CREATE VIEW schema_migrations AS SELECT 1 AS version, 'one' AS name, \
+             '2024-01-01' AS applied_at, false AS dirty, \
+             abs(-9223372036854775807 - 1) AS completed_operations",
+        )
+        .await;
+        let migrator = Migrator::new(&db, Migrations::new().add(1, "one", F(|_| {})));
+        let said = migrator.up().await.unwrap_err().to_string();
+        assert!(!said.contains("has the columns"), "{said}");
+    }
+}

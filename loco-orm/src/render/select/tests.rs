@@ -127,6 +127,11 @@ fn a_shared_text_keeps_every_value_in_its_place() {
                         assert_eq!(shaped.sql, plain.sql);
                         assert_eq!(shaped.binds, [value.clone(), other.clone()]);
                         assert_eq!(shaped.skip_cache, skip_cache);
+                        // And with the other value before it.
+                        ast.filter = Some(eq(col("posts", "shaped"), Node::Bind(value.clone())));
+                        (ast.having, ast.columns) = (None, vec![Node::Bind(other.clone())]);
+                        let shaped = select_shaped(&mut ast, dialect).unwrap();
+                        assert_eq!(shaped.binds, [other.clone(), value.clone()]);
                     }
                 }
             }
@@ -972,4 +977,42 @@ fn a_wrapper_that_adds_something_is_kept() {
     let mut ast = posts();
     ast.from = Some(Box::new(compound));
     assert!(redundant_wrapper_with(&ast, false).is_none());
+}
+
+/// PostgreSQL wants the `DISTINCT ON` expressions first in the `ORDER BY`: they are put there unless they are.
+#[test]
+fn distinct_on_leads_the_order() {
+    let (a, b) = (|| col("posts", "a"), || col("posts", "b"));
+    let up = |e| order_by(e, false, None);
+    let order = |on: Vec<Node>, order: Vec<OrderAst>| {
+        let mut ast = SelectAst::new("posts", vec![a()]);
+        (ast.distinct_on, ast.order) = (on, order);
+        let mut out = SqlBuf::<Postgres>::default();
+        order_clause::<Postgres, _>(&ast, &mut out).ok().unwrap();
+        out.finish().sql.as_str().replace(r#""posts"."#, "")
+    };
+    let both = r#" ORDER BY "a" ASC, "b" ASC"#;
+    assert_eq!(order(vec![], vec![up(a()), up(b())]), both);
+    assert_eq!(order(vec![a()], vec![up(a()), up(b())]), both);
+    assert_eq!(order(vec![a()], vec![up(b())]), both);
+    let longer = format!("{both}, \"a\" ASC");
+    assert_eq!(order(vec![a(), b()], vec![up(a())]), longer);
+}
+
+#[test]
+fn a_list_is_bound_up_to_the_limit_of_the_driver() {
+    for (dialect, limit) in [
+        (Dialect::Sqlite, Sqlite::BIND_LIMIT),
+        (Dialect::Postgres, Postgres::BIND_LIMIT),
+    ] {
+        for (count, binds) in [(limit, limit), (limit + 1, 0), (limit + 2, 0)] {
+            let mut ast = posts();
+            ast.filter = Some(Node::In {
+                expr: Box::new(col("posts", "id")),
+                list: (0..count as i64).map(int).collect(),
+                negated: false,
+            });
+            assert_eq!(select(&ast, dialect).unwrap().binds.len(), binds);
+        }
+    }
 }

@@ -679,3 +679,16 @@ async fn a_savepoint_the_server_refused_is_not_gone_back_to() {
         db.close().await;
     }
 }
+
+/// A protected session opens the one connection it runs on, however many the database keeps ready.
+#[tokio::test]
+async fn a_protected_session_is_one_connection() {
+    let file = File::new("own_tx_pin_one");
+    let options = ConnectOptions::new(file.url())
+        .min_connections(3)
+        .max_connections(5);
+    let db = Db::connect_with(options).await.unwrap();
+    assert_eq!(db.pool_status().size, 3);
+    let session = db.pinned_protected(Protection::Sandbox).await.unwrap();
+    assert_eq!(session.pool_status().size, 1);
+}

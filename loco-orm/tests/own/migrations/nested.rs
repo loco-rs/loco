@@ -490,3 +490,77 @@ async fn at_4_2_a_reference_goes_with_or_without_an_index() {
         }
     }
 }
+
+/// A block is one operation that lists the operations it runs each way.
+#[test]
+fn a_block_records_what_it_runs_each_way() {
+    use loco_orm::migrate::RecordedOp::{self, Execute, Reversible, UpOnlyBlock};
+
+    struct Both;
+    impl Change for Both {
+        fn up(&self, s: &mut Schema) {
+            s.execute("up");
+        }
+        fn down(&self, s: &mut Schema) {
+            s.execute("down");
+        }
+    }
+    struct Table;
+    impl Change for Table {
+        fn change(&self, s: &mut Schema) {
+            s.create_table("k", |t| {
+                t.id();
+            });
+        }
+    }
+    fn texts(ops: &[RecordedOp]) -> Vec<String> {
+        let text = |op: &RecordedOp| match op {
+            Execute { .. } => format!("{op:?}"),
+            other => panic!("{other:?}"),
+        };
+        ops.iter().map(text).collect()
+    }
+    let ways = |ops: &[RecordedOp]| match ops {
+        [Reversible { up, down }] => (texts(up), texts(down)),
+        [UpOnlyBlock(up)] => (texts(up), vec![]),
+        other => panic!("{other:?}"),
+    };
+    let same = |found: (Vec<String>, Vec<String>), up: &[&str], down: &[&str]| {
+        for (found, wanted) in [(&found.0, up), (&found.1, down)] {
+            assert_eq!(found.len(), wanted.len(), "{found:?}");
+            for (one, text) in found.iter().zip(wanted) {
+                assert!(one.contains(&format!("{text:?}")), "{one}");
+            }
+        }
+    };
+
+    let mut s = Schema::new();
+    s.reversible(|dir| {
+        dir.up(|s| {
+            s.execute("one");
+            s.execute("two");
+        });
+        dir.down(|s| s.execute("three"));
+    });
+    assert_eq!(s.operations(), ["reversible (execute one; execute two)"]);
+    same(ways(&s.recorded()), &["one", "two"], &["three"]);
+
+    let mut s = Schema::new();
+    s.up_only(|s| s.execute("one"));
+    assert_eq!(s.operations(), ["up_only (execute one)"]);
+    same(ways(&s.recorded()), &["one"], &[]);
+
+    let mut s = Schema::new();
+    s.revert_migration(&Both);
+    assert_eq!(s.operations(), ["reversible (execute down)"]);
+    same(ways(&s.recorded()), &["down"], &["up"]);
+
+    // What can be turned round one by one is not a block.
+    let mut s = Schema::new();
+    s.revert_migration(&Table);
+    assert!(
+        matches!(s.recorded().as_slice(), [RecordedOp::DropTable { name, .. }] if name == "k"),
+        "{:?}",
+        s.recorded()
+    );
+}

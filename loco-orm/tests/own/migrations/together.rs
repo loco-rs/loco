@@ -1,5 +1,8 @@
 //! Several processes that migrate one database at the same time.
 use loco_orm::migrate::prelude::*;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
 use loco_orm::{ConnectOptions, Db, Dialect, Error, JournalMode};
 
 use super::common::{pg, pg_server_url, NoTx, F};
@@ -139,4 +142,67 @@ async fn every_run_succeeds_and_each_migration_runs_once() {
         pools.push(Db::connect(&url).await.unwrap());
     }
     each_once(at_once(pools, true).await, 43, "postgres");
+}
+
+/// A migration that is read while another process migrates the same file.
+struct Met {
+    reads: Arc<AtomicUsize>,
+    /// The database, and the migration the other process runs.
+    other: Option<(String, i64)>,
+}
+
+impl Change for Met {
+    fn change(&self, s: &mut Schema) {
+        s.execute_with_down("SELECT 1", "SELECT 1");
+        if self.reads.fetch_add(1, Ordering::SeqCst) > 0 {
+            return;
+        }
+        let Some((url, version)) = self.other.clone() else {
+            return;
+        };
+        let run = async move {
+            let db = Db::connect(&url).await.unwrap();
+            let one = Migrations::new().add(version, "other", F(|s| s.execute("SELECT 2")));
+            Migrator::new(&db, one).up().await.unwrap();
+            db.close().await;
+        };
+        let other = std::thread::spawn(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(run);
+        });
+        other.join().unwrap();
+    }
+}
+
+/// How often migration 1 is read, and what `prepare` says, when another process runs `other` meanwhile.
+async fn met(name: &str, other: Option<i64>) -> (usize, Vec<i64>, bool) {
+    let file = File::new(name);
+    let db = Db::connect(&file.url()).await.unwrap();
+    let reads = Arc::default();
+    let one = Met {
+        reads: Arc::clone(&reads),
+        other: other.map(|version| (file.url(), version)),
+    };
+    let all = Migrations::new()
+        .add(1, "one", one)
+        .add(2, "two", F(|s| s.execute("SELECT 3")));
+    let done = Migrator::new(&db, all).prepare(None, &[]).await.unwrap();
+    let applied = done.applied.iter().map(|m| m.version).collect();
+    (reads.load(Ordering::SeqCst), applied, done.first)
+}
+
+/// SQLite has no lock for a whole run: a migration is planned again when another process recorded
+/// something meanwhile, and one it ran is not run twice.
+#[tokio::test]
+async fn a_plan_another_process_overtook_is_made_again() {
+    let (alone, applied, first) = met("met_none", None).await;
+    assert_eq!((applied, first), (vec![1, 2], true));
+    let (reads, applied, first) = met("met_later", Some(3)).await;
+    assert_eq!((applied, first), (vec![1, 2], true));
+    assert!(reads > alone, "{reads} {alone}");
+    let (_, applied, first) = met("met_same", Some(1)).await;
+    assert_eq!((applied, first), (vec![2], false));
 }

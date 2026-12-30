@@ -136,6 +136,24 @@ async fn a_step_in_rust_runs_in_its_place() {
     }
 }
 
+/// In a block the steps run between its statements too.
+#[tokio::test]
+async fn a_step_in_a_block_runs_in_its_place() {
+    for db in dbs("own_mg_rust_block").await {
+        up(&db, 1, |s| {
+            s.up_only(|s| {
+                s.execute("CREATE TABLE counts (n integer)");
+                s.run(|db| insert(db, 1));
+                s.execute("UPDATE counts SET n = n + 10");
+                s.run(|db| insert(db, 2));
+            });
+        })
+        .await
+        .unwrap();
+        assert_eq!(number(&db, "SELECT sum(n) FROM counts").await, 13);
+    }
+}
+
 /// What `run` did cannot be undone; `run_with_down` says how.
 #[tokio::test]
 async fn a_step_in_rust_is_reversed_by_its_own_way_back() {

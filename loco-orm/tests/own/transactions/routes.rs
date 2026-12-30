@@ -350,3 +350,66 @@ async fn a_polymorphic_target_is_read_from_its_own_database() {
         "{shown}"
     );
 }
+
+/// Rails: "calling `connected_to` is only allowed on the abstract class that established the connection."
+#[tokio::test]
+async fn a_swap_for_one_base_needs_a_connection_of_its_own() {
+    let (own, named, other) = (Base("Own"), Base("Named"), Base("Other"));
+    let registry = Registry::new()
+        .connect(Base::ROOT, ShardKey::DEFAULT, memory().await)
+        .connect(own, ShardKey::DEFAULT, memory().await)
+        .connect_named(named, ShardKey::DEFAULT, "jobs", memory().await);
+    let plain = Scope::new();
+    let reading = |bases: &[Base]| plain.on(bases).role(Role::Reading);
+    assert!(registry.route(own, &reading(&[own])).is_ok());
+    let jobs = plain.on(&[named]).role(Role::Named("jobs"));
+    assert!(registry.route(named, &jobs).is_ok());
+    let refused = registry.route(other, &reading(&[other])).err().unwrap();
+    assert!(
+        matches!(&refused, Error::Configuration(why) if why.contains("abstract class")),
+        "{refused}"
+    );
+    // Of several bases, or when nothing is swapped, only the connection is missing.
+    let kept = plain.on(&[other]).prohibit_shard_swapping();
+    for scope in [reading(&[other, own]), kept] {
+        let missing = registry.route(other, &scope).err().unwrap();
+        assert!(
+            matches!(&missing, Error::ConnectionNotDefined { connection_name, .. } if connection_name == "Other"),
+            "{missing}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_scope_swaps_or_holds_every_base() {
+    let registry = Registry::new()
+        .connect(Base::ROOT, ONE, memory().await)
+        .connect(Base::ROOT, TWO, memory().await);
+    let scope = Scope::new().connected_to(Role::Reading, TWO);
+    let routed = registry.route(Base::ROOT, &scope).unwrap();
+    assert_eq!((routed.role(), routed.shard()), (Role::Reading, TWO));
+    let held = Scope::new().prohibit_shard_swapping();
+    assert!(held.shard_swapping_prohibited(Base::ROOT));
+    let refused = registry.route(Base::ROOT, &held.shard(TWO)).err().unwrap();
+    assert!(
+        matches!(&refused, Error::Configuration(why) if why.contains("prohibited")),
+        "{refused}"
+    );
+}
+
+/// Rails `reading_request?`.
+#[test]
+fn get_and_head_only_read() {
+    for (method, reads) in [
+        ("GET", true),
+        ("HEAD", true),
+        ("POST", false),
+        ("get", false),
+    ] {
+        assert_eq!(
+            DatabaseSelector::is_reading_method(method),
+            reads,
+            "{method}"
+        );
+    }
+}

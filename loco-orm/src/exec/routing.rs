@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::Arc;
 
-use super::{sealed, Db, Deferred, DeletingRows, Dialect, Executor, Primary, Role, Savepoint};
+use super::{sealed, Db, Deferred, Dialect, Executor, Primary, Role, Savepoint};
 use crate::ast::Statement;
 use crate::driver::Row;
 use crate::error::{Error, Result};
@@ -1206,33 +1206,6 @@ impl Executor for Routed {
     fn __defer(&self, deferred: Deferred) -> Result<()> {
         self.db.__defer(deferred)
     }
-    fn __deleting(&self) -> Option<&DeletingRows> {
-        self.db.__deleting()
-    }
-    fn __destroyed(&self) -> Option<&DeletingRows> {
-        self.db.__destroyed()
-    }
-    fn __later(
-        &self,
-        key: String,
-        columns: Vec<&'static str>,
-        own: bool,
-        statement: Statement,
-    ) -> bool {
-        self.db.__later(key, columns, own, statement)
-    }
-    fn __take_later(&self, key: &str, for_good: bool) -> Option<Vec<&'static str>> {
-        self.db.__take_later(key, for_good)
-    }
-    fn __in_transaction(&self) -> bool {
-        self.db.__in_transaction()
-    }
-    fn __tx_ref(&self) -> Option<super::TxRef<'_>> {
-        self.db.__tx_ref()
-    }
-    fn __in_block(&self) -> bool {
-        self.db.__in_block()
-    }
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         self.db.__savepoint()
     }
@@ -1247,9 +1220,6 @@ impl Executor for Routed {
     }
     fn __pool(&self) -> Option<&Db> {
         self.refusing.as_ref().or_else(|| self.db.__pool())
-    }
-    fn __bulk_pool(&self) -> Option<&Db> {
-        self.refusing.as_ref().or_else(|| self.db.__bulk_pool())
     }
     fn __no_touch(&self, table: &str) -> bool {
         self.db.__no_touch(table)

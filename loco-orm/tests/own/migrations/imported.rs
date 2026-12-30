@@ -125,6 +125,17 @@ async fn what_1x_applied_after_the_import_is_imported_too() {
     }
 }
 
+/// A number after the first word belongs to the name, not to the version.
+#[tokio::test]
+async fn a_name_with_a_number_is_read_whole() {
+    for db in dbs("own_mg_import_number").await {
+        seaorm(&db, &["m20220101_000001_add_2_columns"]).await;
+        let all = Migrations::new().add(20_220_101_000_001, "add_2_columns", F(|_| {}));
+        let done = Migrator::new(&db, all).import().await.unwrap();
+        assert_eq!(done.imported.len(), 1);
+    }
+}
+
 /// A row that stands for no migration in the code stops the import, and is named.
 #[tokio::test]
 async fn an_import_of_a_migration_the_app_lost_is_refused() {

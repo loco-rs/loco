@@ -173,7 +173,6 @@ impl<D: SqlDialect> SqlBuf<D> {
     pub fn inlining() -> Self {
         Self {
             inline: true,
-            arith: false,
             ..Self::default()
         }
     }
@@ -808,7 +807,6 @@ fn scalar_element(out: &mut String, item: &Bind) -> Result<()> {
             out.push('"');
             Ok(())
         }
-        Bind::F64(v) if v.is_nan() => write!(out, "NaN"),
         Bind::F64(v) if v.is_infinite() => {
             write!(out, "{}Infinity", if *v < 0.0 { "-" } else { "" })
         }
@@ -931,6 +929,45 @@ mod tests {
         }
         assert!(pg.as_sql().ends_with("$69999 $70000 "));
         assert_eq!(pg.finish().binds.len(), 70_000);
+    }
+
+    /// A statement binds as many values as the driver takes; past that they are literals.
+    #[test]
+    fn values_past_the_limit_are_literals() {
+        fn binds<D: SqlDialect>(count: usize) -> usize {
+            let write = |out: &mut SqlBuf<D>| (0..count).try_for_each(|_| out.bind(&Bind::I64(1)));
+            within_limit(write).unwrap().binds.len()
+        }
+        for (over, bound) in [(0, true), (1, false), (2, false)] {
+            for (limit, count) in [
+                (
+                    Sqlite::BIND_LIMIT,
+                    binds::<Sqlite>(Sqlite::BIND_LIMIT + over),
+                ),
+                (
+                    Postgres::BIND_LIMIT,
+                    binds::<Postgres>(Postgres::BIND_LIMIT + over),
+                ),
+            ] {
+                assert_eq!(count, if bound { limit } else { 0 }, "{over}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_float_in_an_array_is_as_postgresql_reads_it() {
+        for (item, text) in [
+            (Bind::F32(0.1), "0.1"),
+            (Bind::F32(f32::NAN), "NaN"),
+            (Bind::F32(f32::NEG_INFINITY), "-Infinity"),
+            (Bind::F64(0.1), "0.1"),
+            (Bind::F64(f64::NAN), "NaN"),
+            (Bind::F64(f64::INFINITY), "Infinity"),
+        ] {
+            let mut out = String::new();
+            array_element(&mut out, &item).unwrap();
+            assert_eq!(out, text);
+        }
     }
 
     fn dt() -> chrono::DateTime<chrono::Utc> {

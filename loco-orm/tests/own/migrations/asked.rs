@@ -299,3 +299,31 @@ async fn the_built_in_tasks_dump_and_load_a_structure() {
         }
     }
 }
+
+/// A key someone dropped by hand is an error, but not for `if_exists`.
+#[tokio::test]
+async fn a_key_dropped_by_hand_is_passed_over() {
+    let Some(db) = pg("own_mg_asked_by_hand").await else {
+        return;
+    };
+    let and_then = |change: fn(&mut Schema)| {
+        Migrations::new()
+            .add(1, "library", F(library))
+            .add(2, "drop", F(change))
+    };
+    let first = Migrator::new(&db, and_then(|_| {}));
+    first.up_to(1).await.unwrap();
+    for key in db.schema().foreign_keys("books").await.unwrap() {
+        let sql = format!(
+            "ALTER TABLE books DROP CONSTRAINT \"{}\"",
+            key.name.unwrap()
+        );
+        super::run(&db, &sql).await;
+    }
+    let plain = and_then(|s| _ = s.remove_foreign_key_on("books", "editor_id"));
+    let refused = Migrator::new(&db, plain).up().await.unwrap_err();
+    let said = refused.to_string();
+    assert!(said.contains("has no foreign key for"), "{said}");
+    let asks = and_then(|s| _ = s.remove_foreign_key_on("books", "editor_id").if_exists());
+    Migrator::new(&db, asks).up().await.unwrap();
+}

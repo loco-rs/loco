@@ -456,3 +456,93 @@ async fn a_changed_column_stays_unique_and_checked() {
         assert!(matches!(below, Err(Error::CheckViolation(_))), "{below:?}");
     }
 }
+
+/// A view that a migration made is put back once, like one made by hand.
+#[tokio::test]
+async fn a_view_of_a_migration_stays() {
+    let db = sqlite().await;
+    let all = Migrations::new()
+        .add(
+            1,
+            "books",
+            F(|s| {
+                s.create_table("books", |t| {
+                    t.id();
+                    t.string("title").null();
+                });
+                s.create_view("titles", "SELECT title FROM books");
+            }),
+        )
+        .add(
+            2,
+            "strict",
+            F(|s| _ = s.change_column_null("books", "title", false)),
+        );
+    let dropped = super::support::statements(&db);
+    Migrator::new(&db, all).up().await.unwrap();
+    assert_eq!(dropped.count("DROP VIEW"), 1, "{:?}", dropped.all());
+    assert_eq!(number(&db, "SELECT count(*) FROM titles").await, 0);
+}
+
+/// A row whose parent is gone stops the rebuild, and the error names both tables.
+#[tokio::test]
+async fn a_row_without_its_parent_is_named() {
+    let db = sqlite().await;
+    let all = || {
+        Migrations::new()
+            .add(
+                1,
+                "tables",
+                F(|s| {
+                    s.create_table("books", |t| {
+                        t.id();
+                        t.string("title").null();
+                    });
+                    s.create_table("notes", |t| {
+                        t.id();
+                        t.references("book_id", "books").foreign_key(true);
+                    });
+                }),
+            )
+            .add(
+                2,
+                "strict",
+                F(|s| _ = s.change_column_null("books", "title", false)),
+            )
+    };
+    Migrator::new(&db, all()).up_to(1).await.unwrap();
+    run(&db, "PRAGMA foreign_keys = OFF").await;
+    run(&db, "INSERT INTO notes (book_id) VALUES (7)").await;
+    run(&db, "PRAGMA foreign_keys = ON").await;
+    let error = Migrator::new(&db, all()).up().await.unwrap_err();
+    assert!(matches!(error, Error::ForeignKeyViolation(_)), "{error:?}");
+    let said = error.to_string();
+    let expected = "rows of `notes` reference missing rows of `books` after a table rebuild";
+    assert!(said.contains(expected), "{said}");
+}
+
+/// The plan of `up` starts from an empty database, so a table made `if_not_exists` is made as described.
+#[tokio::test]
+async fn a_plan_of_up_starts_with_no_tables() {
+    let db = sqlite().await;
+    let all = Migrations::new()
+        .add(
+            1,
+            "books",
+            F(|s| {
+                s.create_table("books", |t| {
+                    t.id();
+                    t.string("title").null();
+                });
+                s.add_index("books", ["title"]).if_not_exists();
+            }),
+        )
+        .add(
+            2,
+            "gone",
+            F(|s| s.remove_column_with("books", "title", |c| _ = c.string())),
+        );
+    let plan = Migrator::new(&db, all).plan(Direction::Up, Dialect::Sqlite);
+    let plan = plan.unwrap();
+    assert!(plan.iter().any(|l| l.contains("CREATE INDEX")), "{plan:?}");
+}

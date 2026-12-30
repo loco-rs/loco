@@ -1220,3 +1220,100 @@ fn an_empty_side_of_an_or_is_bare() {
         assert_eq!(out.finish().sql.as_str(), want);
     }
 }
+
+// ---- long chains -------------------------------------------------------------------
+
+/// A condition of a chain: a comparison, one no row meets, a negated one, or a chain of its own.
+fn a_term(rng: &mut Rng, op: BinOp) -> Node {
+    let b = |n: Node| Box::new(n);
+    let own = |op| Node::Binary(b(col("b")), op, b(col("c")));
+    match rng.below(6) {
+        0 => Node::NoRows,
+        1 => Node::Not(b(col("a"))),
+        2 => own(op),
+        3 => own(if op == BinOp::And {
+            BinOp::Or
+        } else {
+            BinOp::And
+        }),
+        _ => col("a").binary(BinOp::Eq, Node::Bind(Bind::I64(1))),
+    }
+}
+
+/// `DELETE FROM "t" WHERE <filter>`.
+fn deleting(dialect: Dialect, filter: Node) -> String {
+    let ast = delete_of("t", filter);
+    dml::delete(&ast, dialect).ok().unwrap().sql.into()
+}
+
+/// A long chain is kept as a list and reads as the tree it stands for, alone, negated and in another.
+#[test]
+fn a_long_chain_reads_as_its_tree() {
+    let mut rng = Rng(7);
+    let b = |n: Node| Box::new(n);
+    let other = || col("z").binary(BinOp::Eq, Node::Bind(Bind::I64(2)));
+    let (mut lists, mut negated) = (0, 0);
+    for round in 0..400 {
+        let op = rng.pick(&[BinOp::And, BinOp::Or]);
+        let first = other();
+        let (mut chain, mut tree) = (first.clone(), first);
+        for _ in 0..=rng.below(20) {
+            let term = a_term(&mut rng, op);
+            chain = chain.joined(op, term.clone());
+            tree = Node::Binary(b(tree), op, b(term));
+        }
+        lists += usize::from(matches!(chain, Node::Logic(_)));
+        let (not_chain, not_tree) = (chain.clone().negate(), Node::Not(b(tree.clone())));
+        negated += usize::from(matches!(not_chain, Node::Logic(_)));
+        let mut pairs = vec![(chain, tree), (not_chain, not_tree)];
+        for at in 0..2 {
+            for outer in [BinOp::And, BinOp::Or] {
+                if at == 0 && outer == op {
+                    // A chain of the same operator is no operand of its own: its terms go on.
+                    continue;
+                }
+                let (chain, tree) = pairs[at].clone();
+                pairs.push((
+                    other().joined(outer, chain.clone()),
+                    Node::Binary(b(other()), outer, b(tree)),
+                ));
+            }
+        }
+        for (chain, tree) in pairs {
+            for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+                let (chain, tree) = (chain.clone(), tree.clone());
+                assert_eq!(deleting(dialect, chain), deleting(dialect, tree), "{round}");
+            }
+        }
+    }
+    assert!(lists > 100 && negated > 10, "{lists} {negated}");
+}
+
+/// SQLite takes 1,000 terms in a row: a longer chain is written in groups of 256, those in groups of
+/// 256 again, and so on.
+#[test]
+fn a_very_long_chain_is_written_in_groups_on_sqlite() {
+    fn grouped(terms: usize) -> String {
+        let mut size = 1;
+        while terms.div_ceil(size) > 256 {
+            size *= 256;
+        }
+        let part = |at: usize| match size {
+            1 => r#""t"."a""#.to_owned(),
+            _ => format!("({})", grouped(size.min(terms - at))),
+        };
+        let parts: Vec<_> = (0..terms).step_by(size).map(part).collect();
+        parts.join(" OR ")
+    }
+    for terms in [255, 256, 257, 512, 65_536, 65_537, 131_072] {
+        let chain = (1..terms).fold(col("a"), |all, _| all.joined(BinOp::Or, col("a")));
+        let flat = vec![r#""t"."a""#; terms].join(" OR ");
+        for (dialect, any) in [(Dialect::Sqlite, grouped(terms)), (Dialect::Postgres, flat)] {
+            let written = deleting(dialect, chain.clone());
+            assert!(
+                written == format!(r#"DELETE FROM "t" WHERE ({any})"#),
+                "{terms}"
+            );
+        }
+    }
+}

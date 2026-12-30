@@ -462,6 +462,13 @@ async fn a_route_keeps_the_no_touching_of_its_database() {
     let (_registry, routed) = alone_at(quiet.__pool().unwrap());
     assert!(routed.no_touching_for::<Cart>());
     assert!(!routed.no_touching_for::<Entry>());
+    let muted = db.suppress::<Cart>();
+    let (_registry, routed) = alone_at(muted.__pool().unwrap());
+    let refused = Cart::new().create().on(&routed).await;
+    assert!(
+        matches!(refused, Err(Error::Suppressed { .. })),
+        "{refused:?}"
+    );
 }
 
 /// Rails `connects_to database: { main: .., spare: .. }` under `writing_role = :main; reading_role = :spare`: each role runs

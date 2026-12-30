@@ -229,7 +229,7 @@ impl Pin {
         if open.last().map(|o| o.id) != self.innermost(&open) {
             return Ok(None);
         }
-        let id = self.ids.fetch_add(1, Ordering::Relaxed) + 1;
+        let id = self.ids.fetch_add(1, Ordering::Relaxed);
         open.push(Open {
             id,
             owner: owned.then(Owner::now),
@@ -355,10 +355,10 @@ fn name(id: u64) -> String {
 
 /// `COMMIT` or `ROLLBACK` as the transaction with savepoint `under` sends it.
 pub fn control(sql: &'static str, under: Option<u64>) -> ControlText {
-    match under {
-        Some(id) if sql == "COMMIT" => format!("RELEASE SAVEPOINT {}", name(id)).into(),
-        Some(id) if sql == "ROLLBACK" => format!("ROLLBACK TO SAVEPOINT {}", name(id)).into(),
-        _ => sql.into(),
+    match (sql, under) {
+        (_, None) => sql.into(),
+        ("COMMIT", Some(id)) => format!("RELEASE SAVEPOINT {}", name(id)).into(),
+        (_, Some(id)) => format!("ROLLBACK TO SAVEPOINT {}", name(id)).into(),
     }
 }
 
@@ -489,10 +489,12 @@ impl Entry {
             return;
         }
         let mut open = lock(&self.pin.open);
-        if let Some(at) = open.iter().position(|o| o.id == self.id) {
-            open[at].finished = true;
+        if let Some(at) = open.iter().position(|o| o.id == self.id)
+            && let [own, later @ ..] = &mut open[at..]
+        {
+            own.finished = true;
             if rolled_back {
-                for above in &mut open[at + 1..] {
+                for above in later {
                     above.undone = true;
                 }
             }
@@ -805,8 +807,6 @@ impl Db {
         }
         let pool = driver::Pool::connect(&config).await?;
         Ok(Self {
-            pin: None,
-            scoped: None,
             inner: Arc::new(DbInner {
                 tx_faults: TxFaults::default(),
                 carrying: super::carry::Carrying::default(),
@@ -867,7 +867,7 @@ impl Db {
             tx: Hidden::new(tx),
             open: StdMutex::default(),
             changed: Notify::new(),
-            ids: AtomicU64::new(0),
+            ids: AtomicU64::new(1),
             ending: StdMutex::default(),
         });
         let core = &pin.tx.core;

@@ -96,11 +96,11 @@ pub(super) fn long<D: SqlDialect, S: Sink>(logic: &Logic, out: &mut S) -> R {
     let plain = |item: &Node| !item.nests() && !matches!(item, Node::NoRows);
     if logic.items.len() <= GROUP && logic.items.iter().all(plain) {
         for (at, item) in logic.items.iter().enumerate() {
-            let side = if at == 0 { Side::Left } else { Side::Right };
             if at > 0 {
                 out.push(joint(logic.op));
             }
-            let parens = needs_parens(prec::<D>(item), outer(logic.op), side);
+            // The side matters to an `AND` in an `AND` only, and there is none here.
+            let parens = needs_parens(prec::<D>(item), outer(logic.op), Side::Right);
             super::operand(out, parens, |out| expr::<D, S>(item, out))?;
         }
         return Ok(());

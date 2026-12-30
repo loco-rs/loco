@@ -54,12 +54,7 @@ impl Schema {
             return None;
         }
         if let Some(bad) = up.iter().find(|op| op.irreversible) {
-            return Some(Op {
-                steps: Vec::new(),
-                inverse: None,
-                data: Vec::new(),
-                ..bad.clone()
-            });
+            return Some(bad.clone());
         }
         let inverse = (!down.iter().any(|op| op.irreversible)).then(|| {
             (
