@@ -5,7 +5,7 @@ error[E0277]: the trait bound `File: Clone` is not satisfied
    | ------------------------------- in this attribute macro expansion
 ...
 10 |     pub content: Option<Json<std::ops::Range<std::fs::File>>>,
-   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Clone` is not implemented for `File`
+   |                  ^^^^^^ the trait `Clone` is not implemented for `File`
    |
    = note: required for `std::ops::Range<File>` to implement `Clone`
    = note: 2 redundant requirements hidden
@@ -19,7 +19,7 @@ error[E0369]: binary operation `==` cannot be applied to type `Option<loco_orm::
    | ------------------------------- in this attribute macro expansion
 ...
 10 |     pub content: Option<Json<std::ops::Range<std::fs::File>>>,
-   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |                  ^^^^^^
    |
 note: `File` does not implement `PartialEq`
   --> $RUST/std/src/fs.rs

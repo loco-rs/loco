@@ -2,4 +2,4 @@ error: unknown `#[validate]` rule: expected `presence`, `absence`, `length(..)`,
  --> tests/ui/vb_unknown_rule_off.rs:7:34
   |
 7 |     #[validate(presence = false, presense = false)]
-  |                                  ^^^^^^^^^^^^^^^^
+  |                                  ^^^^^^^^

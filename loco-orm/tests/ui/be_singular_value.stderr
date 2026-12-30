@@ -2,4 +2,4 @@ error: unknown `#[model]` option; expected `table_name = ".."`, `table_prefix = 
  --> tests/ui/be_singular_value.rs:4:9
   |
 4 | #[model(singular = "x")]
-  |         ^^^^^^^^^^^^^^
+  |         ^^^^^^^^

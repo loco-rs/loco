@@ -2,4 +2,4 @@ error: `primary_key = column` is given for every target or for none: the key col
   --> tests/ui/pl_morph_primary_key_partial.rs:20:5
    |
 20 |     #[polymorphic(Author, primary_key = name, Editor)]
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |     ^

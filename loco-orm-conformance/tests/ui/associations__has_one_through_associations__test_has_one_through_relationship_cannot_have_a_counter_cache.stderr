@@ -15,20 +15,6 @@ note: similarly named struct `owner` defined here
    |
 12 | #[model(table_name = "other_things")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   = help: consider importing one of these items:
-           loco_orm::Owner
-           loco_orm_conformance::ar::assoc::bm_d::Owner
-           loco_orm_conformance::ar::assoc::k1::Owner
-           loco_orm_conformance::ar::assoc::s1::Owner
-           loco_orm_conformance::ar::assoc::t1::hmt::Owner
-           loco_orm_conformance::ar::assoc::t4::Owner
-           loco_orm_conformance::models::Owner
-           loco_orm_conformance_ar4::ar::assoc::bm_d::Owner
-           loco_orm_conformance_ar4::ar::assoc::k1::Owner
-           loco_orm_conformance_ar4::ar::assoc::s1::Owner
-           loco_orm_conformance_ar4::ar::assoc::t1::hmt::Owner
-           loco_orm_conformance_ar4::ar::assoc::t4::Owner
-           loco_orm_conformance_ar4::models::Owner
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: a struct with a similar name exists (notice the capitalization)
    |

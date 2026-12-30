@@ -18,10 +18,14 @@ fn recorded_with_this_rustc() -> bool {
         .output()
         .unwrap();
     let version = String::from_utf8_lossy(&version.stdout).trim().to_string();
-    let same = version.starts_with(RECORDED_WITH);
-    let problem = format!(
-        "the compiler messages in tests/ui are those of {RECORDED_WITH}x and this is {version}: \
-         run them with `cargo +1.100 test`"
+    // `RUSTC_BOOTSTRAP` opens the nightly features, which macros use to mark longer spans.
+    let nightly = std::env::var_os("RUSTC_BOOTSTRAP").is_some();
+    let same = version.starts_with(RECORDED_WITH) && !nightly;
+    let problem =
+        format!(
+        "the compiler messages in tests/ui are those of {RECORDED_WITH}x and this is {version}{}: \
+         run them with `cargo +1.100 test`",
+        if nightly { " with RUSTC_BOOTSTRAP set" } else { "" }
     );
     match std::env::var("LOCO_UI_TESTS").as_deref() {
         _ if same => {}

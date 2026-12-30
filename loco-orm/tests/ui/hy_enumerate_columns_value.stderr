@@ -2,4 +2,4 @@ error: unknown `#[model]` option; expected `table_name = ".."`, `table_prefix = 
  --> tests/ui/hy_enumerate_columns_value.rs:4:36
   |
 4 | #[model(table_name = "ui_widgets", enumerate_columns = true)]
-  |                                    ^^^^^^^^^^^^^^^^^^^^^^^^
+  |                                    ^^^^^^^^^^^^^^^^^

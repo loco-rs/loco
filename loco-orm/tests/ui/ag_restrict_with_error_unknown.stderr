@@ -15,8 +15,6 @@ note: similarly named struct `owner` defined here
    |
 10 | #[model(table_name = "pets")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   = help: consider importing this enum:
-           loco_orm::Owner
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: a struct with a similar name exists (notice the capitalization)
    |
