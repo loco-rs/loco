@@ -309,6 +309,14 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `Built::owner` and `Validator::owner` give the record an association builds or creates a row for, as Rails' `inverse_of` does.
 - Migrations: `default_sql(..)` on timestamps, and `s.remove_constraint(table, name)` for a constraint of any kind. `db.schema().reset_pk_sequence_named(table, key, sequence)` resets a sequence the key does not own.
 - `is_null()` and `is_not_null()` on a polymorphic field, `raw::quoting::quoted_time` for an instant, and `Header::Float` and `Header::Null` for an encrypted message.
+- Some of what Rails has comes under another name or works another way here:
+  - `/_loco/jobs`, the page that lists the queued jobs, answers only in development, and with `404` in every other environment. It can't be mounted behind a sign-in; use `cargo loco jobs list` and `jobs show` in production.
+  - In a test, `app.assert_enqueued_jobs(n)`, `app.assert_enqueued_with::<MyJob>(&args)` and `app.perform_enqueued_jobs()` are for jobs, `app.deliveries()` and `app.assert_emails(n)` for mail, and `app.run_task("posts:publish", &[..])` runs a task by its name.
+  - `Rails.cache.fetch` with `expires_in` is `ctx.cache.get_or_insert_with_expiry(..)`.
+  - `path_names` of a resource takes both names: `PathNames { new: "nuevo", edit: "editar" }`. `ctx.routes.recognize(&Method::GET, "/posts/1")` takes the method by reference.
+  - `jobs show` has a backtrace for a job that panicked, with `RUST_BACKTRACE=1` or `logger.pretty_backtrace`, and for an error made with `.bt()`. For any other `Err` it has the message only.
+  - The files under `assets/i18n` translate the texts of views. They don't change the messages of model errors and validations: those come from an `orm::messages::Messages` your code builds and passes.
+  - The binary in the image of the generated `Dockerfile` is linked to glibc, not static, so the runtime image needs glibc.
 
 ### Deprecated
 
