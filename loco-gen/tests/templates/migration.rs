@@ -496,3 +496,48 @@ fn a_change_to_a_table_the_app_does_not_have_is_a_warning(
         None => assert!(!messages.contains("Warning"), "{messages}"),
     }
 }
+
+/// A new column that every record must set breaks the code that creates one: it is said.
+#[rstest]
+#[case("AddAgeToUsers", &[("age", "int!"), ("name", "string")], Some("default: `age`."))]
+#[case("AddTeamRefToUsers", &[("team", "references")], Some("default: `team_id`."))]
+#[case("AddOwnerToUsers", &[("owner", "references{polymorphic}")], Some("default: `owner`."))]
+#[case("AddAgeToUsers", &[("age", "int")], None)]
+#[case("AddTeamRefToUsers", &[("team", "references?")], None)]
+#[case("AddPostsCountToUsers", &[("posts_count", "int!")], None)]
+#[case("RemoveAgeFromUsers", &[("age", "int!")], None)]
+#[case("CreateMovies", &[("title", "string!")], None)]
+fn a_required_column_on_a_table_that_exists_is_said(
+    #[case] name: &str,
+    #[case] fields: &[(&str, &str)],
+    #[case] required: Option<&str>,
+) {
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", "loco_rs::orm::migrations![];\n")
+        .add_empty("src/models/user.rs")
+        .add_empty("src/models/team.rs")
+        .create()
+        .unwrap();
+    let result = generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Migration {
+            name: name.to_string(),
+            with_tz: true,
+            fields: fields
+                .iter()
+                .map(|(name, kind)| ((*name).to_string(), (*kind).to_string()))
+                .collect(),
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .unwrap();
+    let messages = collect_messages(&result);
+    match required {
+        Some(names) => assert!(messages.contains(names), "{messages}"),
+        None => assert!(!messages.contains("NOT NULL"), "{messages}"),
+    }
+}

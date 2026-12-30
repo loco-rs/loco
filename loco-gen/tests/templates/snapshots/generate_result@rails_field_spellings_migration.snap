@@ -3,3 +3,4 @@ source: loco-gen/tests/templates/migration.rs
 expression: collect_messages(&gen_result)
 ---
 * Migration `add_details_to_movies` added! Apply it with `$ cargo loco db migrate`.
+* NOT NULL without a default: `seen`, `studio_id`. The migration fails on a table that has rows, and whatever creates a record has to set a value from now on: fixtures, seeds and tests too. For a column that may be empty, leave the `!` out (`references?` for a reference); for one with a default, add `.default(..)` in the migration.

@@ -293,6 +293,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `generate model` and `generate scaffold` write `tests/fixtures/<table>.yml` with two rows, as Rails does. HTML scaffolds have a partial for one record, `_post.html`, which the show page includes.
 - Fixtures: a reference to an unknown label is an error that names the row, the key and the label, and an unknown column is an error too. A PostgreSQL array column takes a list. `Fixtures::names` and `name` name the sets by their files. For a model declared `strict_loading_by_default`, `app.fixture` gives the type `<Model as loco_rs::orm::Model>::OfFixture`, which is not strict.
 - The message of `generate controller` lists the routes it drew and says where to change them.
+- `generate migration AddAgeToUsers age:int!` says that the column is `NOT NULL` without a default, and what that asks of the rows, fixtures and tests that are there.
 - `generate controller admin/posts` writes a controller in a namespace, and `generate task posts publish` the task `posts:publish`. `generate mailer` writes a test for each mail. `generate model` with `references{polymorphic}` prints the line to fill in before the app compiles.
 - `cargo loco dbconsole` opens `psql` or `sqlite3` on the app's database (in production only with `--write`), and `cargo loco test` runs `cargo test`.
 - `loco new blog` takes the name as an argument, next to `--name`.
