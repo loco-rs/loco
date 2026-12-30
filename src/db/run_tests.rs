@@ -511,10 +511,13 @@ async fn a_user_who_may_not_migrate_is_told_what_to_grant() {
             )
         );
         // Outside a migration the command's hint says it.
-        let err = raw::execute("CREATE TABLE denied (id bigint)").run().on(db).await;
-        let err = crate::cli::output::CliError::from(crate::Error::from(err.unwrap_err()));
-        assert_eq!(err.code, "permission_denied");
-        assert!(err.hint.unwrap().contains("GRANT USAGE, CREATE ON SCHEMA"));
+        #[cfg(feature = "cli")]
+        {
+            let err = raw::execute("CREATE TABLE denied (id bigint)").run().on(db).await;
+            let err = crate::cli::output::CliError::from(crate::Error::from(err.unwrap_err()));
+            assert_eq!(err.code, "permission_denied");
+            assert!(err.hint.unwrap().contains("GRANT USAGE, CREATE ON SCHEMA"));
+        }
         // It is enough.
         sql(admin, &grant).await;
         up(db, two()).await.unwrap();
