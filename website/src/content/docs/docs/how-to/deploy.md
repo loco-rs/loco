@@ -70,7 +70,7 @@ This image runs `start --all`, which applies pending migrations when `database.a
 
 ### The memory allocator
 
-Both images set `GLIBC_TUNABLES=glibc.malloc.tcache_count=100`. Each thread then keeps more freed memory for reuse, which makes responses with many records faster, for about 1 MB more memory. To go back to glibc's own default, delete the line from the `Dockerfile`. An existing `Dockerfile` needs the line added by hand, in its last stage.
+Both images set `GLIBC_TUNABLES=glibc.malloc.tcache_count=100`. Each thread then keeps more freed memory for reuse, which makes responses with many records faster, for a little more memory. To go back to glibc's own default, delete the line from the `Dockerfile`. An existing `Dockerfile` needs the line added by hand, in its last stage.
 
 The variable is read when the process starts, so it has no effect in `.env` or `config/`. Without an image, set it where the app is started, as [below](#7-ship-it). It works on Linux with glibc, not with musl (Alpine).
 

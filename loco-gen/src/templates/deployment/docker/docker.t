@@ -27,7 +27,7 @@ FROM debian:trixie-slim
 WORKDIR /usr/app
 ENV LOCO_ENV=production
 # glibc's allocator keeps more freed blocks for each thread, so that threads wait
-# less for each other. It costs about 1 MB.
+# less for each other. It costs a little memory.
 ENV GLIBC_TUNABLES=glibc.malloc.tcache_count=100
 
 {% for path in copy_paths -%}
