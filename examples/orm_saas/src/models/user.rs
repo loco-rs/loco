@@ -194,7 +194,10 @@ impl User {
     /// when has DB query error
     pub async fn set_email_verification_sent(self) -> orm::Result<Self> {
         self.change()
-            .set(User::email_verification_sent_at, Some(loco_rs::clock::now()))
+            .set(
+                User::email_verification_sent_at,
+                Some(loco_rs::clock::now()),
+            )
             .set(
                 User::email_verification_token,
                 Some(Uuid::new_v4().to_string()),
