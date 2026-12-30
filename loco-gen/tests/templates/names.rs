@@ -82,7 +82,10 @@ fn component(line: &str) -> Component {
     let mut words = line.split_whitespace().map(ToString::to_string);
     let kind = words.next().unwrap();
     let name = words.next().unwrap();
-    let rest: Vec<String> = words.collect();
+    let mut rest: Vec<String> = words.collect();
+    let typed = rest.len();
+    rest.retain(|word| word != "--without-tz");
+    let with_tz = rest.len() == typed;
     let fields = || {
         rest.iter()
             .map(|field| {
@@ -94,19 +97,19 @@ fn component(line: &str) -> Component {
     match kind.as_str() {
         "model" => Component::Model {
             name,
-            with_tz: true,
+            with_tz,
             fields: fields(),
         },
         "scaffold" => Component::Scaffold {
             name,
-            with_tz: true,
+            with_tz,
             fields: fields(),
             frontend: false,
             auth: false,
         },
         "migration" => Component::Migration {
             name,
-            with_tz: true,
+            with_tz,
             fields: fields(),
         },
         "controller" => Component::Controller {
@@ -496,6 +499,82 @@ fn the_routes_of_a_deleted_controller_are_not_drawn_twice() {
     fs::remove_file(tree.root.join("src/controllers/posts.rs")).unwrap();
     let error = run(&tree.root, "controller posts index").unwrap_err();
     assert!(error.contains("already draws `/api/posts`"), "{error}");
+}
+
+/// A route in a block answers under the path of that block, and nowhere else.
+#[test]
+fn a_path_is_drawn_where_its_block_puts_it() {
+    let tree = app("postgres");
+    run(&tree.root, "controller admin/posts index").unwrap();
+    run(&tree.root, "controller posts index").unwrap();
+
+    for block in [
+        "routes.scope(\"/api\", |api| {\n        api.get(\"/films\", films);\n    });",
+        "routes.namespace(\n        \"api\", |api| {\n        api.get(\"/films\", films);\n    });",
+        "routes.scope(\"/x\", |x| { x.get(\"/{id}\", x); });\n    routes.get(\"/api/films\", films);",
+    ] {
+        let tree = app("postgres");
+        let file = tree.root.join("src/routes.rs");
+        let routes = fs::read_to_string(&file).unwrap();
+        let at = routes.rfind('}').unwrap();
+        fs::write(&file, format!("{}    {block}\n}}\n", &routes[..at])).unwrap();
+        let error = run(&tree.root, "controller films index").unwrap_err();
+        assert!(error.contains("already draws `/api/films`"), "{error}");
+        run(&tree.root, "controller admin/films index").unwrap();
+    }
+}
+
+/// The timestamps a new table gets by itself are not written a second time, and nothing that was
+/// asked for is left out.
+#[rstest]
+#[case("model thing", "src/models/thing.rs")]
+#[case("scaffold thing", "src/models/thing.rs")]
+#[case("migration CreateThings", "")]
+fn timestamps_are_named_only_without_the_generated_ones(#[case] what: &str, #[case] model: &str) {
+    let tree = app("postgres");
+    let before = files(&tree.root);
+    let error = run(
+        &tree.root,
+        &format!("{what} name:string created_at:string!"),
+    )
+    .unwrap_err();
+    assert!(error.contains("`created_at` is there twice"), "{error}");
+    assert!(error.contains("--without-tz"), "{error}");
+    assert_eq!(files(&tree.root), before);
+
+    let fields = "name:string created_at:tstz! updated_at:string! create_at:string!";
+    run(&tree.root, &format!("{what} {fields} --without-tz")).unwrap();
+    let written: String = files(&tree.root)
+        .into_iter()
+        .filter(|(path, _)| path.contains("create_things") || path == model)
+        .map(|(_, source)| source)
+        .collect();
+    assert!(written.contains("\"created_at\""), "{written}");
+    assert!(written.contains("\"create_at\""), "{written}");
+    assert!(!written.contains("t.timestamps"), "{written}");
+    // A join table has none of its own.
+    run(
+        &tree.root,
+        "migration CreateJoinTableUsersAndGroups created_at:tstz!",
+    )
+    .unwrap();
+    let mut join = files(&tree.root).into_iter();
+    let (_, join) = join
+        .find(|(path, _)| path.contains("users_and_groups"))
+        .unwrap();
+    assert!(join.contains("\"created_at\""), "{join}");
+    if !model.is_empty() {
+        assert!(
+            written.contains("\n    pub created_at: Timestamp"),
+            "{written}"
+        );
+        assert!(!written.contains("none)]\n    pub created_at"), "{written}");
+        assert!(
+            written.contains("#[timestamp(none)]\n    pub updated_at: String"),
+            "{written}"
+        );
+        assert!(written.contains("pub create_at: String"), "{written}");
+    }
 }
 
 /// Its pages would be where the app serves its files from.

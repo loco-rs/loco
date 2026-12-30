@@ -641,7 +641,7 @@ fn generated_table_matches_the_model_macros_table() {
 }
 
 /// `commentable:morph{Post,Article}` writes the `#[polymorphic]` targets and the morph migration;
-/// `commentable:references{polymorphic}` (Rails' spelling) leaves the targets as a TODO.
+/// `commentable:references{polymorphic}` (Rails' spelling) names none, and is refused.
 #[test]
 fn polymorphic_references_generate_morph_columns() {
     let model = |name: &str| {
@@ -695,7 +695,7 @@ fn polymorphic_references_generate_morph_columns() {
     assert!(mig.contains("t.morph(\"commentable\");"), "{mig}");
     assert!(!mig.contains("references"), "{mig}");
 
-    let result = generate(
+    let err = generate(
         &rrgen,
         Component::Model {
             name: "like".to_string(),
@@ -707,30 +707,10 @@ fn polymorphic_references_generate_morph_columns() {
         },
         &app,
     )
-    .expect("Generation failed");
-    let message = collect_messages(&result);
-    let like = fs::read_to_string(tree_fs.root.join("src/models/like.rs")).unwrap();
-    assert!(
-        like.contains("// TODO: name the models `likeable` can belong to"),
-        "{like}"
-    );
-    assert!(
-        like.contains("#[polymorphic()]\n    pub likeable: Likeable,"),
-        "{like}"
-    );
-    // It does not compile like that, so the output names the line to edit.
-    let at = like
-        .lines()
-        .position(|line| line.trim() == "#[polymorphic()]")
-        .unwrap();
-    assert!(
-        message.contains(&format!(
-            "The app does not compile yet: `src/models/like.rs:{}` has to name the models \
-             `likeable` can belong to.",
-            at + 1
-        )),
-        "{message}"
-    );
+    .expect_err("a model has to name the targets")
+    .to_string();
+    assert!(err.contains("'likeable:morph{Post,Article}'"), "{err}");
+    assert!(!tree_fs.root.join("src/models/like.rs").exists());
 
     let err = generate(
         &rrgen,

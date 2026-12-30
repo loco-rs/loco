@@ -181,8 +181,13 @@ const fn refuse_second<T>(message: String) -> Result<T> {
 pub fn check(rrgen: &RRgen, component: &Component, appinfo: &AppInfo) -> Result<()> {
     match component {
         #[cfg(feature = "with-db")]
-        Component::Model { name, fields, .. } => {
+        Component::Model {
+            name,
+            fields,
+            with_tz,
+        } => {
             check_model(rrgen, name, &appinfo.working_dir)?;
+            check_timestamps(fields, *with_tz)?;
             check_columns(fields, true)?;
             check_arrays(fields, &appinfo.working_dir)?;
             check_migrated(&appinfo.working_dir, name, fields)
@@ -192,17 +197,28 @@ pub fn check(rrgen: &RRgen, component: &Component, appinfo: &AppInfo) -> Result<
             name,
             fields,
             frontend,
+            with_tz,
             ..
         } => {
             check_model(rrgen, name, &appinfo.working_dir)?;
+            check_timestamps(fields, *with_tz)?;
             check_columns(fields, true)?;
             check_arrays(fields, &appinfo.working_dir)?;
             check_migrated(&appinfo.working_dir, name, fields)?;
             check_scaffold(rrgen, name, fields, *frontend, &appinfo.working_dir)
         }
         #[cfg(feature = "with-db")]
-        Component::Migration { name, fields, .. } => {
+        Component::Migration {
+            name,
+            fields,
+            with_tz,
+        } => {
             let snake = spelled("migration", name, "AddNameToUsers")?;
+            let creates = matches!(
+                infer::guess_migration_type(&snake),
+                infer::MigrationType::CreateTable { .. }
+            );
+            check_timestamps(fields, *with_tz && creates)?;
             check_columns(fields, false)?;
             check_kept_columns(&snake, fields)?;
             check_arrays(fields, &appinfo.working_dir)
@@ -323,19 +339,71 @@ fn check_controller(rrgen: &RRgen, typed: &str, actions: &[String], root: &Path)
 /// The line of `src/routes.rs` that draws `path`, or the resources of `controller`.
 fn drawn(rrgen: &RRgen, path: &str, controller: &str) -> Option<String> {
     let routes = rrgen.read("src/routes.rs")?;
-    let scope = format!("\"{path}\"");
     let resources = format!("resources!(controllers::{controller}");
-    routes
-        .lines()
-        .map(str::trim)
+    let at = drawn_paths(&routes)
+        .into_iter()
+        .find_map(|(line, drawn)| (drawn == path).then_some(line));
+    let mut lines = routes.lines().map(str::trim);
+    if let Some(at) = at {
+        return lines.nth(at).map(ToString::to_string);
+    }
+    lines
         .filter(|line| !line.starts_with("//"))
         .find(|line| {
-            line.contains(&scope)
-                || line
-                    .split_once(&resources)
-                    .is_some_and(|(_, rest)| rest.starts_with([')', ',']))
+            line.split_once(&resources)
+                .is_some_and(|(_, rest)| rest.starts_with([')', ',']))
         })
         .map(ToString::to_string)
+}
+
+/// Every path written in `routes`, each with the number of its line, and under the `scope` and
+/// `namespace` blocks it stands in.
+fn drawn_paths(routes: &str) -> Vec<(usize, String)> {
+    let mut paths = Vec::new();
+    // The path of every block that is open, and of the one about to open.
+    let mut open = vec![String::new()];
+    let mut next: Option<String> = None;
+    for (at, line) in routes.lines().enumerate() {
+        let mut rest = line;
+        while let Some(found) = rest.find(['"', '{', '}', ';', '/']) {
+            let (before, token) = rest.split_at(found);
+            rest = &token[1..];
+            let outer = open.last().cloned().unwrap_or_default();
+            match &token[..1] {
+                "{" => open.push(next.take().unwrap_or(outer)),
+                "}" => {
+                    open.pop();
+                }
+                ";" => next = None,
+                "/" if rest.starts_with('/') => break,
+                "\"" => {
+                    let Some((text, after)) = rest.split_once('"') else {
+                        break;
+                    };
+                    rest = after;
+                    let path = format!("{outer}/{}", text.trim_matches('/'));
+                    let path = path.trim_end_matches('/').to_string();
+                    // The name of a block may stand on the line below its `scope(`.
+                    let above = routes.lines().take(at).last().unwrap_or_default();
+                    let before = if before.trim().is_empty() {
+                        above
+                    } else {
+                        before
+                    };
+                    let before = before.trim_end();
+                    let scope = before.ends_with(".scope(");
+                    if scope || text.starts_with('/') {
+                        paths.push((at, path.clone()));
+                    }
+                    if scope || before.ends_with(".namespace(") {
+                        next = Some(path);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    paths
 }
 
 fn already_drawn(path: &str, line: &str) -> String {
@@ -599,7 +667,7 @@ fn check_kept_columns(migration: &str, fields: &[(String, String)]) -> Result<()
     if creates || matches!(kind, infer::MigrationType::Empty) {
         return Ok(());
     }
-    if let Some((field, _)) = named(model::IGNORE_FIELDS) {
+    if let Some((field, _)) = named(TIMESTAMPS) {
         let call = if removes {
             "remove_timestamps"
         } else {
@@ -615,6 +683,25 @@ fn check_kept_columns(migration: &str, fields: &[(String, String)]) -> Result<()
     Ok(())
 }
 
+/// The columns `timestamps()` gives a table.
+#[cfg(feature = "with-db")]
+const TIMESTAMPS: &[&str] = &["created_at", "updated_at"];
+
+/// A new table gets its timestamps by itself, so a field of that name would be a second one.
+#[cfg(feature = "with-db")]
+fn check_timestamps(fields: &[(String, String)], with_tz: bool) -> Result<()> {
+    let taken = fields
+        .iter()
+        .find(|(field, _)| TIMESTAMPS.contains(&&**field));
+    match taken {
+        Some((field, _)) if with_tz => refuse_field(format!(
+            "`{field}` is there twice: a new table gets `created_at` and `updated_at` by itself. \
+             Leave it out, or pass `--without-tz` and name the timestamps you want"
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// The fields as columns of one table: each spelled as a column, once. With
 /// `model` they are also fields of its struct.
 #[cfg(feature = "with-db")]
@@ -627,9 +714,6 @@ fn check_columns(fields: &[(String, String)], model: bool) -> Result<()> {
     }
     for (name, spec) in fields {
         check_column(name, model)?;
-        if model::IGNORE_FIELDS.contains(&name.as_str()) {
-            continue;
-        }
         let col = column::parse_column(name, spec)?;
         let mut names = vec![];
         match &col.kind {
@@ -660,6 +744,13 @@ fn check_columns(fields: &[(String, String)], model: bool) -> Result<()> {
                 ));
             }
             ColumnKind::Morph { targets } => {
+                if model && targets.is_empty() {
+                    return refuse_field(format!(
+                        "`{name}:{spec}` does not say which models `{name}` can belong to, and the \
+                         model does not compile without them. Name them, in quotes: \
+                         `'{name}:morph{{Post,Article}}'`"
+                    ));
+                }
                 for (at, target) in targets.iter().enumerate() {
                     if targets[..at].contains(target) {
                         return refuse_field(format!(

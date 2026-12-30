@@ -55,15 +55,13 @@ pub struct {{model}} {
     {%- if c.decimal %}
     #[column(decimal({{c.decimal}}))]
     {%- endif %}
+    {%- if c.unmanaged %}
+    #[timestamp(none)]
+    {%- endif %}
     pub {{c.name}}: {{c.rust_type}},
     {%- endfor %}
     {%- for m in morphs %}
-    {%- if m.todo %}
-    // TODO: name the models `{{m.name}}` can belong to, e.g. `#[polymorphic(Post, Article)]`.
-    #[polymorphic()]
-    {%- else %}
     #[polymorphic({% for t in m.targets %}{{t.model}}{% if not loop.last %}, {% endif %}{% endfor %})]
-    {%- endif %}
     pub {{m.name}}: {{m.enum_name}},
     {%- endfor %}
 }

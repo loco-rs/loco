@@ -33,7 +33,7 @@ This page is the dictionary of generator kinds and of the field-type mini-langua
 
 ### Model, migration, scaffold
 
-All three take `name` and a list of `field:type` pairs (the [field-type mini-language](#field-type-mini-language) below), and accept `--without-tz` to omit the `created_at`/`updated_at` timestamp columns. `created_at`, `updated_at`, `create_at`, `update_at` field names are silently skipped if you pass them explicitly (`IGNORE_FIELDS` in `loco-gen/src/model.rs`) — they're generated automatically.
+All three take `name` and a list of `field:type` pairs (the [field-type mini-language](#field-type-mini-language) below), and accept `--without-tz` to omit the `created_at`/`updated_at` timestamp columns. A field named `created_at` or `updated_at` is refused without that flag, because the table gets both by itself.
 
 ```bash
 # empty model
@@ -269,8 +269,8 @@ A field typed `references` (not in the table above) generates `t.references("<na
 | `name:references?` | Nullable FK to the `names` table |
 | `name:references?:custom_id` | Nullable FK, explicit FK column name |
 | `name:references{to_table=users}` | Required FK `name_id` to the `users` table |
-| `name:references{polymorphic}` | `name_type` and `name_id` columns; name the models on the generated `#[polymorphic()]` field. The model does not compile before that, and the generator prints the line to edit |
-| `'name:morph{Post,Article}'` | The same, with the models filled in. Quote it: a shell expands `{a,b}` |
+| `name:references{polymorphic}` | `name_type` and `name_id` columns, in a `migration` only: `model` refuses it, because a model has to name what it can belong to |
+| `'name:morph{Post,Article}'` | The same columns, and in a `model` the field with those models. Quote it: a shell expands `{a,b}` |
 
 A `scaffold` refuses the polymorphic ones, because a form cannot edit them: generate the model, and write the controller by hand.
 
