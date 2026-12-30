@@ -1191,3 +1191,32 @@ fn the_values_after_a_literal_list_are_binds() {
         .unwrap();
     assert_eq!(out.finish().sql.as_str(), r#""t"."a" IN (1, 2)$1"#);
 }
+
+/// `COLLATE` binds tighter than any operator: what it is on is in parentheses, a column alone is not.
+#[test]
+fn a_collation_is_of_the_whole_expression() {
+    let collated = |inner| Node::Collate(Box::new(inner), CollationDef::Binary);
+    let sql = |node| {
+        let mut out = SqlBuf::<Postgres>::default();
+        expr::<Postgres, _>(&node, &mut out).ok().unwrap();
+        out.finish().sql.as_str().to_owned()
+    };
+    assert_eq!(sql(collated(col("a"))), r#""t"."a" COLLATE "C""#);
+    let joined = col("a").binary(BinOp::Concat, col("b"));
+    assert_eq!(sql(collated(joined)), r#"("t"."a" || "t"."b") COLLATE "C""#);
+}
+
+/// Arel writes the empty side of an `OR` without parentheses, on either side.
+#[test]
+fn an_empty_side_of_an_or_is_bare() {
+    for (left, right, want) in [
+        (col("a"), Node::NoRows, r#""t"."a" OR 1=0"#),
+        (Node::NoRows, col("a"), r#"1=0 OR "t"."a""#),
+        (col("a"), col("b"), r#""t"."a" OR "t"."b""#),
+    ] {
+        let mut out = SqlBuf::<Postgres>::default();
+        let node = left.binary(BinOp::Or, right);
+        expr::<Postgres, _>(&node, &mut out).ok().unwrap();
+        assert_eq!(out.finish().sql.as_str(), want);
+    }
+}

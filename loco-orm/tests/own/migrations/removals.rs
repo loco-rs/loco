@@ -6,7 +6,7 @@ use loco_orm::migrate::reflect::{DbAction, DbDefault};
 use loco_orm::raw;
 use loco_orm::{Db, Error, Reflect};
 
-use super::common::{dbs, pg};
+use super::common::{dbs, pg, F};
 use super::{down, run, up};
 
 type Change = fn(&mut Schema);
@@ -295,16 +295,35 @@ async fn a_table_the_migrations_did_not_make_is_read() {
         .unwrap();
         assert_eq!(keys(&db, "astronauts").await, [ONE], "{:?}", db.dialect());
         assert!(indexes(&db, "astronauts").await.is_empty());
-        run(&db, "CREATE INDEX odd ON astronauts (rocket_id)").await;
-        up(&db, 3, |s| {
+    }
+}
+
+/// An index the migrations made and somebody renamed since is found by its columns, in a bulk change too.
+#[tokio::test]
+async fn a_bulk_change_finds_an_index_renamed_by_hand() {
+    for db in dbs("own_rm_bulk_index").await {
+        let made: Change = |s| {
+            astronauts(s);
+            s.add_index("astronauts", "rocket_id");
+        };
+        let removed: Change = |s| {
             s.change_table_bulk("astronauts", |t| {
                 t.text("name").null();
                 t.remove_index("rocket_id");
             });
-        })
-        .await
-        .unwrap();
+        };
+        up(&db, 1, made).await.unwrap();
+        run(&db, "DROP INDEX index_astronauts_on_rocket_id").await;
+        run(&db, "CREATE INDEX odd ON astronauts (rocket_id)").await;
+        let both = Migrations::new().add(1, "change", F(made));
+        let both = both.add(2, "change", F(removed));
+        Migrator::new(&db, both).up().await.unwrap();
         assert!(indexes(&db, "astronauts").await.is_empty());
+        assert!(db
+            .schema()
+            .column_exists("astronauts", "name")
+            .await
+            .unwrap());
     }
 }
 

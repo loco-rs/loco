@@ -360,6 +360,7 @@ mod tests {
             ("E'a' '\\' $1", &[1]),
             ("E'a'\n'b' $1", &[1]),
             ("E'a'\n -'\\'$1'", &[1]),
+            ("E'a'\n -\n'\\' $1", &[1]),
             ("1 / $1", &[1]),
             ("U&'\\' $1", &[1]),
             ("\"$9\"\"$9\" $1", &[1]),
@@ -386,6 +387,7 @@ mod tests {
         use Kind::{Name, Named, Other, Word};
         for (sql, want) in [
             (":a::b x", &[(Named, ":a::b"), (Word, "x")][..]),
+            (":abc::d x", &[(Named, ":abc::d"), (Word, "x")]),
             (":a:b", &[(Named, ":a"), (Named, ":b")]),
             (":a::b(c) x", &[(Named, ":a::b(c)"), (Word, "x")]),
             (":a(b c", &[(Named, ":a(b"), (Word, "c")]),

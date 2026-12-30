@@ -1,4 +1,7 @@
 //! What a write's own savepoint counts as, and what the database behind a guarded scope refuses.
+use std::future::{poll_fn, Future};
+use std::task::Poll;
+
 use loco_orm::exec::{after_all_commit, Executor, QueuesCommit};
 use loco_orm::integrity::disable_referential_integrity_pinned;
 use loco_orm::prelude::*;
@@ -120,6 +123,31 @@ async fn a_task_scope_has_its_database() {
         }
         assert_eq!(seen, [Some(db.pool_id(loco_orm::Role::Writing)); 2]);
         assert!(Current::db().is_none());
+        db.close().await;
+    }
+}
+
+/// A transaction opened at one poll of a request is known at the next: a statement that does not name it is refused.
+#[tokio::test]
+async fn a_task_scope_remembers_an_open_transaction() {
+    for db in dbs("own_sc_polls").await {
+        let scope = db.__task_scope();
+        let mut request = Box::pin(async {
+            let tx = db.begin().await.unwrap();
+            let refused = raw::execute(ADD).run().await.unwrap_err();
+            assert!(matches!(refused, Error::Scope(_)), "{refused:?}");
+            raw::execute(ADD).run().on(&tx).await.unwrap();
+            tx.commit().await.unwrap();
+            raw::execute(ADD).run().await.unwrap();
+        });
+        poll_fn(|cx| {
+            let mut poll = Poll::Pending;
+            scope.__enter(&mut || poll = request.as_mut().poll(cx));
+            poll
+        })
+        .await;
+        drop(request);
+        assert_eq!(count(&db, "rows_of").await, 2);
         db.close().await;
     }
 }
