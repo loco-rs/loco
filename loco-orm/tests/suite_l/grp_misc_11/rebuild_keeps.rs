@@ -113,32 +113,36 @@ async fn master(db: &Db) -> Vec<String> {
 async fn foreign_keys_stay_in_the_order_they_were_written() {
     let db = common::sqlite().await;
     let base = || {
-        Migrations::new().add(
-            1,
-            "tables",
-            F(|s: &mut Schema| {
-                for table in ["authors", "shops", "covers"] {
-                    s.create_table(table, |t| {
+        Migrations::new()
+            .add(
+                1,
+                "tables",
+                F(|s: &mut Schema| {
+                    for table in ["authors", "shops", "covers"] {
+                        s.create_table(table, |t| {
+                            t.id();
+                        });
+                    }
+                    s.create_table("books", |t| {
                         t.id();
+                        t.string("title").default("none");
+                        t.references("author_id", "authors").foreign_key(true);
+                        t.references("shop_id", "shops").foreign_key(true);
+                        t.references("cover_id", "covers").foreign_key(true);
                     });
-                }
-                s.create_table("books", |t| {
-                    t.id();
-                    t.string("title").default("none");
-                    t.references("author_id", "authors").foreign_key(true);
-                    t.references("shop_id", "shops").foreign_key(true);
-                    t.references("cover_id", "covers").foreign_key(true);
-                });
-            }),
-        )
-        // After a statement of its own the tables are read back from the database.
-        .add(
-            2,
-            "view",
-            F(|s: &mut Schema| {
-                s.execute_with_down("CREATE VIEW titles AS SELECT title FROM books", "DROP VIEW titles");
-            }),
-        )
+                }),
+            )
+            // After a statement of its own the tables are read back from the database.
+            .add(
+                2,
+                "view",
+                F(|s: &mut Schema| {
+                    s.execute_with_down(
+                        "CREATE VIEW titles AS SELECT title FROM books",
+                        "DROP VIEW titles",
+                    );
+                }),
+            )
     };
     Migrator::new(&db, base()).up().await.unwrap();
     let before = master(&db).await;
@@ -149,7 +153,10 @@ async fn foreign_keys_stay_in_the_order_they_were_written() {
         (at("authors"), at("shops"), at("covers"))
     };
     let narrowed = master(&db).await;
-    let books = narrowed.iter().find(|s| s.starts_with("CREATE TABLE \"books\"")).unwrap();
+    let books = narrowed
+        .iter()
+        .find(|s| s.starts_with("CREATE TABLE \"books\""))
+        .unwrap();
     let (first, second, third) = keys(books);
     assert!(first < second && second < third, "{books}");
     m.down(1).await.unwrap();

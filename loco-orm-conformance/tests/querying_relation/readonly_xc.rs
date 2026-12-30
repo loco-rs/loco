@@ -85,13 +85,7 @@ async fn readonly__test_readonly_scoping() {
         let scope = scope.scoping();
         let plain = scope.all().find(1_i64).on(&tx).await.unwrap();
         check(key, &!plain.is_readonly());
-        let readonly = scope
-            .all()
-            .readonly()
-            .find(1_i64)
-            .on(&tx)
-            .await
-            .unwrap();
+        let readonly = scope.all().readonly().find(1_i64).on(&tx).await.unwrap();
         check(
             &key.replace("L124", "L125")
                 .replace("L130", "L131")

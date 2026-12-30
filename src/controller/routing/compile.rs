@@ -1054,9 +1054,7 @@ mod tests {
         routes.get("/old/:id", posts::index);
         routes.redirect("/r", "/posts/{id}", 301);
         routes.redirect("/s", "/", 200);
-        routes
-            .get("/c/{id}", posts::by_slug)
-            .constraint("id", "(");
+        routes.get("/c/{id}", posts::by_slug).constraint("id", "(");
         routes.on(Verbs::NONE, "/none", posts::index);
         let check = routes.check();
         let errors = check.errors().join("\n");

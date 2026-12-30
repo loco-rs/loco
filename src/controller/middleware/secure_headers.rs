@@ -383,7 +383,11 @@ mod tests {
                     .await
                     .unwrap();
                 let headers = response.headers();
-                assert_eq!(headers.contains_key(STRICT_TRANSPORT_SECURITY), sent, "{proto:?}");
+                assert_eq!(
+                    headers.contains_key(STRICT_TRANSPORT_SECURITY),
+                    sent,
+                    "{proto:?}"
+                );
                 assert!(headers.contains_key("x-frame-options"), "{proto:?}");
             }
         }

@@ -14,8 +14,8 @@ use loco_orm_conformance::ar::as_::Author as AsAuthor;
 use loco_orm_conformance::ar::assoc::h1::Developer as DevH1;
 use loco_orm_conformance::ar::assoc::hb::{HbLesson, HbStudent};
 use loco_orm_conformance::models::{Book, Topic};
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// What one `sql.active_record` notification carried.

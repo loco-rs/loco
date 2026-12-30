@@ -23,10 +23,7 @@ async fn dirty__test_integer_zero_to_string_zero_not_marked_as_changed() {
     let pirate = pirate.unwrap();
     check("L235", &!pirate.change().has_changes_to_save());
     // `pirate.parrot_id = "0"`
-    let same = pirate
-        .change()
-        .assign(Pirate::parrot_id, "0")
-        .unwrap();
+    let same = pirate.change().assign(Pirate::parrot_id, "0").unwrap();
     check("L238", &!same.has_changes_to_save());
 }
 
@@ -74,28 +71,19 @@ async fn dirty__test_zero_to_blank_marked_as_changed() {
     let find = || Pirate::find_by(Pirate::catchphrase.eq("Yarrrr, me hearties".to_owned())).on(&tx);
     // From 1 to ''.
     let pirate = find().await.unwrap().unwrap();
-    let change = pirate
-        .change()
-        .assign(Pirate::parrot_id, "")
-        .unwrap();
+    let change = pirate.change().assign(Pirate::parrot_id, "").unwrap();
     check("L278", &change.will_save_change_to(Pirate::parrot_id));
     check("L279", &change.attribute_change(Pirate::parrot_id));
     change.update().on(&tx).await.unwrap();
     // From nil to 0.
     let pirate = find().await.unwrap().unwrap();
-    let change = pirate
-        .change()
-        .assign(Pirate::parrot_id, "0")
-        .unwrap();
+    let change = pirate.change().assign(Pirate::parrot_id, "0").unwrap();
     check("L285", &change.will_save_change_to(Pirate::parrot_id));
     check("L286", &change.attribute_change(Pirate::parrot_id));
     change.update().on(&tx).await.unwrap();
     // From 0 to ''.
     let pirate = find().await.unwrap().unwrap();
-    let change = pirate
-        .change()
-        .assign(Pirate::parrot_id, "")
-        .unwrap();
+    let change = pirate.change().assign(Pirate::parrot_id, "").unwrap();
     check("L292", &change.will_save_change_to(Pirate::parrot_id));
     check("L293", &change.attribute_change(Pirate::parrot_id));
     let _ = made;

@@ -529,7 +529,8 @@ async fn a_new_list_of_values_replaces_the_old_one() {
                 }
             }
         };
-        s.change_column("strings", "somedate", of(values)).from(of(before));
+        s.change_column("strings", "somedate", of(values))
+            .from(of(before));
     }
     let Some(db) = common::pg("qr_cc_list").await else {
         return;
@@ -539,22 +540,45 @@ async fn a_new_list_of_values_replaces_the_old_one() {
         Migrations::new()
             .add(1, "strings", F(strings))
             .add(2, "listed", F(|s: &mut Schema| values(s, &["a", "b"], &[])))
-            .add(3, "longer", F(|s: &mut Schema| values(s, &["a", "b", "c"], &["a", "b"])))
-            .add(4, "free", F(|s: &mut Schema| values(s, &[], &["a", "b", "c"]))),
+            .add(
+                3,
+                "longer",
+                F(|s: &mut Schema| values(s, &["a", "b", "c"], &["a", "b"])),
+            )
+            .add(
+                4,
+                "free",
+                F(|s: &mut Schema| values(s, &[], &["a", "b", "c"])),
+            ),
     );
     migrator.up().await.unwrap();
     assert_eq!(list(&db).await, []);
     let expected = |values: &[&str]| {
-        let all: Vec<_> = values.iter().map(|v| format!("'{v}'::character varying")).collect();
+        let all: Vec<_> = values
+            .iter()
+            .map(|v| format!("'{v}'::character varying"))
+            .collect();
         let all = all.join(", ");
         let check = format!("CHECK (((somedate)::text = ANY ((ARRAY[{all}])::text[])))");
         vec![("strings_somedate_check".to_owned(), check)]
     };
     migrator.down(1).await.unwrap();
     assert_eq!(list(&db).await, expected(&["a", "b", "c"]));
-    raw::execute("INSERT INTO strings (somedate) VALUES ('c')").run().on(&db).await.unwrap();
-    raw::execute("INSERT INTO strings (somedate) VALUES ('d')").run().on(&db).await.unwrap_err();
-    raw::execute("DELETE FROM strings").run().on(&db).await.unwrap();
+    raw::execute("INSERT INTO strings (somedate) VALUES ('c')")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+    raw::execute("INSERT INTO strings (somedate) VALUES ('d')")
+        .run()
+        .on(&db)
+        .await
+        .unwrap_err();
+    raw::execute("DELETE FROM strings")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
     migrator.down(1).await.unwrap();
     assert_eq!(list(&db).await, expected(&["a", "b"]));
     migrator.down(1).await.unwrap();

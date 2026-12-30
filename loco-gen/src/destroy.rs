@@ -206,11 +206,7 @@ impl Snapshot {
             .filter(|(file, after)| self.files.get(*file) != Some(*after))
             .map(|(file, _)| file.clone())
             .collect();
-        format(&crate::format::kept_tidy(
-            &self.root,
-            touched,
-            &self.files,
-        ));
+        format(&crate::format::kept_tidy(&self.root, touched, &self.files));
 
         let path = record_path(&self.root, generator, name);
         let mut record = read_record(&path)?.unwrap_or_default();

@@ -2553,9 +2553,7 @@ async fn watch(
 #[cfg(unix)]
 fn stop_watching(watcher: &duct::Handle) {
     use duct::unix::HandleExt;
-    let _ = watcher.send_signal(
-        tokio::signal::unix::SignalKind::terminate().as_raw_value(),
-    );
+    let _ = watcher.send_signal(tokio::signal::unix::SignalKind::terminate().as_raw_value());
 }
 
 #[cfg(not(unix))]
@@ -2893,6 +2891,7 @@ impl From<loco_gen::Error> for CliError {
 }
 
 impl From<Error> for CliError {
+    #[allow(clippy::too_many_lines)] // One arm for each error.
     fn from(err: Error) -> Self {
         #[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
         if let Some(failure) = crate::bgworker::unreachable::QueueUnreachable::of(&err) {

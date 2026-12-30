@@ -22,7 +22,11 @@ async fn spelled(column: Column) -> [String; 2] {
             Ok(lines) => {
                 let (_, after) = lines[1].split_once("\"c\" ").unwrap();
                 let after = after.trim_end();
-                after.strip_suffix(')').unwrap_or(after).trim_end().to_owned()
+                after
+                    .strip_suffix(')')
+                    .unwrap_or(after)
+                    .trim_end()
+                    .to_owned()
             }
             Err(e) => e.to_string(),
         }

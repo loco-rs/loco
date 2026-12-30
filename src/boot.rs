@@ -1813,10 +1813,13 @@ mod tests {
             }
         }
         // The app's layer covers its own routes, not the health checks.
-        let paths = Drawn::set(|routes| {
-            routes.layer(tower::layer::util::Identity::new());
-            routes.get("/mine", verify);
-        }, &Environment::Development);
+        let paths = Drawn::set(
+            |routes| {
+                routes.layer(tower::layer::util::Identity::new());
+                routes.get("/mine", verify);
+            },
+            &Environment::Development,
+        );
         // Loco's own: three health checks, `/up` and the two dashboard pages.
         assert_eq!(paths.len(), 7, "{paths:?}");
         assert!(
@@ -1828,9 +1831,12 @@ mod tests {
             "{paths:?}"
         );
 
-        let paths = Drawn::set(|routes| {
-            routes.get("/_health", verify);
-        }, &Environment::Development);
+        let paths = Drawn::set(
+            |routes| {
+                routes.get("/_health", verify);
+            },
+            &Environment::Development,
+        );
         let health: Vec<_> = paths.iter().filter(|p| p.starts_with("/_health")).collect();
         assert_eq!(health.len(), 1, "{paths:?}");
         assert!(!health[0].contains("loco_health"), "{paths:?}");
@@ -1839,7 +1845,10 @@ mod tests {
         let paths = Drawn::set(|_| {}, &Environment::Production);
         assert_eq!(paths.len(), 4, "{paths:?}");
         assert!(!paths.iter().any(|p| p.contains("jobs")), "{paths:?}");
-        let paths = Drawn::set(|routes| _ = routes.get("/_loco/jobs", verify), &Environment::Production);
+        let paths = Drawn::set(
+            |routes| _ = routes.get("/_loco/jobs", verify),
+            &Environment::Production,
+        );
         assert_eq!(paths.len(), 5, "{paths:?}");
     }
 

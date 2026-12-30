@@ -972,7 +972,7 @@ impl Generator<'_> {
                 option(
                     links.is_some(),
                     "LINKS",
-                    &links.clone().unwrap_or_default(),
+                    &links.unwrap_or_default(),
                     quote!(#p::LinkFn),
                 ),
                 flag(invertible, "INVERTIBLE"),

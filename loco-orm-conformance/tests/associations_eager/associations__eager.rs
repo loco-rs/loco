@@ -4346,10 +4346,7 @@ async fn associations__eager__test_has_and_belongs_to_many_should_not_instantiat
     // Rails `assert_same`: one instance was made of the post both categories hold.
     let instances = POSTS_FOUND.take().iter().filter(|id| **id == 1).count();
     let post = Post::find(Id::new(1)).on(&tx).await.unwrap();
-    check(
-        "L775",
-        &(both_hold_it && instances == 1).then_some(post),
-    );
+    check("L775", &(both_hold_it && instances == 1).then_some(post));
 }
 
 #[tokio::test]

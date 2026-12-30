@@ -76,9 +76,6 @@ async fn persistence__test_becomes_keeps_extra_attributes() {
         .await
         .unwrap();
     let company = client.becomes::<BecomesSizedCompany>();
-    check(
-        "L553",
-        &company.get(BecomesSizedCompany::extra_size),
-    );
+    check("L553", &company.get(BecomesSizedCompany::extra_size));
     check("L554", &client.get(BecomesLargeClient::extra_size));
 }

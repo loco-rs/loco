@@ -300,11 +300,7 @@ async fn relation__field_ordered_values__test_in_order_of_with_unknown_enum_key_
         .on(&tx)
         .await
         .unwrap();
-    check_held(
-        "L152",
-        &["assert_equal"],
-        found == [created[1], created[0]],
-    );
+    check_held("L152", &["assert_equal"], found == [created[1], created[0]]);
 }
 
 #[tokio::test]

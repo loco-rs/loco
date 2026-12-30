@@ -340,10 +340,7 @@ async fn finder__test_find_on_hash_conditions_with_numeric_range_for_string() {
         .await
         .unwrap();
     // `where(title: 10..2)`: the ends are compared as text, `BETWEEN '10' AND '2'`.
-    let found = ST::filter(ST::title.between("10", "2"))
-        .all()
-        .on(&tx)
-        .await;
+    let found = ST::filter(ST::title.between("10", "2")).all().on(&tx).await;
     check("L1459", &found);
 }
 

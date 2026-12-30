@@ -414,9 +414,7 @@ impl Migrations {
         &self,
         dialect: Dialect,
     ) -> Result<std::collections::BTreeMap<(String, String), ColType>> {
-        Ok(self
-            .catalog_before(i64::MAX, true, dialect)?
-            .column_types())
+        Ok(self.catalog_before(i64::MAX, true, dialect)?.column_types())
     }
 
     fn entry(&self, version: i64) -> Result<&Entry> {

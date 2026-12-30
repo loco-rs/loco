@@ -323,10 +323,7 @@ fn checks(db: &DbTable) -> Vec<CheckDef> {
         .iter()
         .enumerate()
         .map(|(n, c)| CheckDef {
-            name: c
-                .name
-                .clone()
-                .unwrap_or_else(|| check_name(&db.name, n)),
+            name: c.name.clone().unwrap_or_else(|| check_name(&db.name, n)),
             sql: c.expression.clone(),
             if_exists: false,
             undo: false,
@@ -475,12 +472,7 @@ fn number_type(c: &DbColumn) -> ColType {
     }
 }
 
-fn column_def(
-    c: &DbColumn,
-    sql: &str,
-    single_key: bool,
-    automatic: &[DbIndex],
-) -> ColumnDef {
+fn column_def(c: &DbColumn, sql: &str, single_key: bool, automatic: &[DbIndex]) -> ColumnDef {
     let ty = column_type(c);
     let precision = precision_of(&ty, c);
     let mut def = ColumnDef::new(&c.name, ty);

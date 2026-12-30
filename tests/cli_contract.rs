@@ -1086,7 +1086,11 @@ fn production_eval_and_console_change_nothing_without_the_flag() {
         assert_eq!(app.console(&[], "User::count()\n").code, 0);
         assert_eq!(app.users(), "0");
         // The two prompts opened with `--write` are.
-        let opened = if app.uri.starts_with("postgres") { 2 } else { 0 };
+        let opened = if app.uri.starts_with("postgres") {
+            2
+        } else {
+            0
+        };
         assert_eq!(app.records().len(), start + opened);
     }
 }

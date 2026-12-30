@@ -168,10 +168,12 @@ pub struct Key<M, T, V, A = Reads> {
 
 /// A [`Key`] that is read only.
 #[derive(Debug)]
+#[allow(clippy::empty_enums)]
 pub enum Reads {}
 
 /// A [`Key`] that can be set.
 #[derive(Debug)]
+#[allow(clippy::empty_enums)]
 pub enum Writes {}
 
 impl<M, T, V, A> Clone for Key<M, T, V, A> {

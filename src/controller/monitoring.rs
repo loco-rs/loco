@@ -318,6 +318,7 @@ mod tests {
         assert_eq!(res_json["ok"], true);
     }
 
+    #[cfg(loco_db)]
     async fn ready(ctx: crate::app::AppContext) -> (u16, Value) {
         let router = axum::Router::new()
             .route("/_readiness", get(monitoring::readiness))

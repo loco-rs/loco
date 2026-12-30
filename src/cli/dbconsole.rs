@@ -9,6 +9,7 @@ use super::output::{CliError, ExitCode};
 
 /// What the flags of the command say.
 #[derive(Debug, Clone, Default)]
+#[allow(clippy::struct_excessive_bools)] // One for each flag.
 pub struct Options {
     /// Give `psql` the password of the config.
     pub include_password: bool,
@@ -315,10 +316,7 @@ mod tests {
         };
         let (args, _) = of("sqlite://db/blog.sqlite?mode=rwc", &options);
         let file = std::env::current_dir().unwrap().join("db/blog.sqlite");
-        assert_eq!(
-            args,
-            ["-column", "-header", file.to_str().unwrap()]
-        );
+        assert_eq!(args, ["-column", "-header", file.to_str().unwrap()]);
         assert!(client("sqlite::memory:", &options).is_err());
         assert!(client(URI, &options).is_err());
 

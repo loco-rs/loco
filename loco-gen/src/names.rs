@@ -590,12 +590,11 @@ fn check_kept_columns(migration: &str, fields: &[(String, String)]) -> Result<()
         migration.starts_with("create_"),
         matches!(kind, infer::MigrationType::RemoveColumns { .. }),
     );
-    if creates || !(removes || matches!(kind, infer::MigrationType::Empty)) {
-        if named(&["id"]).is_some() {
-            return refuse_field(
-                "`id` is there twice: every table has it as its primary key. Leave it out".into(),
-            );
-        }
+    let adds = creates || !(removes || matches!(kind, infer::MigrationType::Empty));
+    if adds && named(&["id"]).is_some() {
+        return refuse_field(
+            "`id` is there twice: every table has it as its primary key. Leave it out".into(),
+        );
     }
     if creates || matches!(kind, infer::MigrationType::Empty) {
         return Ok(());

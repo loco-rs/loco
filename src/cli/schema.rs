@@ -154,7 +154,11 @@ pub const SPECS: &[Spec] = &[
         mutates: true,
         ..spec(
             "app update",
-            &[("files", "array"), ("fixes", "array"), ("left_out", "array")],
+            &[
+                ("files", "array"),
+                ("fixes", "array"),
+                ("left_out", "array"),
+            ],
         )
     },
     Spec {

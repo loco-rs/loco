@@ -52,6 +52,8 @@ pub(crate) fn kept_tidy(
             .is_some_and(|formatted| formatted == *source)
     };
     let tidy: Vec<bool> = thread::scope(|scope| {
+        // Every check starts before the first one is waited for.
+        #[allow(clippy::needless_collect)]
         let checks: Vec<_> = touched
             .iter()
             .map(|file| scope.spawn(|| is_tidy(file)))
@@ -163,9 +165,13 @@ mod tests {
             .add("Cargo.toml", "[package]\nedition = \"2024\"\n")
             .create()
             .unwrap();
-        let before = [("untidy.rs", UNTIDY), ("tidy.rs", "mod a;\n"), ("empty.rs", "")]
-            .map(|(file, source)| (file.to_string(), source.to_string()))
-            .into();
+        let before = [
+            ("untidy.rs", UNTIDY),
+            ("tidy.rs", "mod a;\n"),
+            ("empty.rs", ""),
+        ]
+        .map(|(file, source)| (file.to_string(), source.to_string()))
+        .into();
         let touched = ["untidy.rs", "tidy.rs", "empty.rs", "new.rs"].map(ToString::to_string);
         assert_eq!(
             kept_tidy(&tree.root, touched.into(), &before),

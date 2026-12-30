@@ -1037,7 +1037,8 @@ pub struct AddressedAuthor {
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_belongs_to_with_out_of_range_value_assigning() {
+async fn associations__belongs_to_associations__test_belongs_to_with_out_of_range_value_assigning()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `author.author_address_id = 9223372036854775808`: a typed key cannot be that number, an untyped value can.

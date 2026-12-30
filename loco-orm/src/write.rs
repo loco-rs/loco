@@ -4249,7 +4249,7 @@ impl<M: Model, T> Changes<M, T> {
     /// Set a column of this model (Rails `post.title = ..` before `save`): a NOT NULL column
     /// takes a value or an expression that cannot be NULL, a nullable one also `Some(..)` and
     /// `None`. A polymorphic reference takes its target (`None` clears kind and key), a decimal
-    /// column a [`DecimalInput`](crate::validate::DecimalInput) cast as Rails' decimal attribute.
+    /// column a [`DecimalInput`] cast as Rails' decimal attribute.
     /// A [`Key`](crate::write::dirty::Key) that [`writes`](crate::write::dirty::Key::writes) changes that key of the
     /// document, in the changeset of one record.
     /// The key, the lock version and a readonly column cannot be set.
@@ -4260,7 +4260,7 @@ impl<M: Model, T> Changes<M, T> {
 }
 
 /// What `Changes::set` takes: a settable column and a value, a `belongs_to` and the record it points at,
-/// a `#[polymorphic]` reference and its target, or a decimal column and a [`DecimalInput`](crate::validate::DecimalInput). `W` is an
+/// a `#[polymorphic]` reference and its target, or a decimal column and a [`DecimalInput`]. `W` is an
 /// inferred witness; its shapes differ per impl, which keeps the impls apart.
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(
@@ -4637,7 +4637,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// Nothing else changes.
     ///
     /// # Errors
-    /// [`Error::PasswordQueueFull`](crate::Error::PasswordQueueFull) when too many callers wait to hash a password already.
+    /// [`Error::PasswordQueueFull`] when too many callers wait to hash a password already.
     pub async fn hash_passwords(self) -> Result<Self> {
         self.settled().await
     }

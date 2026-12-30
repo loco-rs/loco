@@ -3,8 +3,8 @@
 
 use loco_orm_conformance::ar::assoc::xg::{FieldPirate, VirtualPerson};
 use loco_orm_conformance::ar::assoc::xo::LiveParrot;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]

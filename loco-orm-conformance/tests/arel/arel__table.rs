@@ -243,12 +243,7 @@ async fn arel__table__test_should_create_join_nodes() {
     let cx = Cx::arel().await;
     // `@relation.create_join "foo", "bar"`
     let q = User::query().join_as::<Users2, _, _>(loco_orm::raw::condition("bar").into());
-    check_join(
-        &cx,
-        &compiled(&cx, &q),
-        "INNER JOIN",
-        ["L13", "L14", "L15"],
-    );
+    check_join(&cx, &compiled(&cx, &q), "INNER JOIN", ["L13", "L14", "L15"]);
 }
 
 #[tokio::test]

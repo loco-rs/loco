@@ -404,7 +404,7 @@ async fn a_table_read_from_the_database_keeps_its_words() {
         Migrations::new().add(1, "items", F(items)).add(
             2,
             "note",
-            F(|s| _ = s.add_column("items", "note", |c| _ = c.text().null())),
+            F(|s| s.add_column("items", "note", |c| _ = c.text().null())),
         )
     };
     let made = "SELECT group_concat(sql, ';') FROM (SELECT sql FROM sqlite_master ORDER BY name)";

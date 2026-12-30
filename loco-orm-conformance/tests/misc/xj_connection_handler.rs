@@ -55,7 +55,9 @@ async fn connection_adapters__connection_handler__test_a_class_using_custom_pool
     };
     let klass2 = |registry: &Registry| {
         let routed = NamedKlass2::routed(registry, &Scope::new());
-        routed.expect("the model's database is registered").pool_id()
+        routed
+            .expect("the model's database is registered")
+            .pool_id()
     };
     // A name that is not registered is an error, not the parent's pool: until it has one of its own, `klass2` is
     // registered with the primary's.

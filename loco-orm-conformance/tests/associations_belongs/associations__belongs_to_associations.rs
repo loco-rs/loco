@@ -2075,7 +2075,11 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
     };
     let sponsor = load().await.unwrap().unwrap();
     let loaded = reference_to(sponsor.sponsorable());
-    check_held("L1351", &["refute_predicate"], loaded == sponsor.sponsorable);
+    check_held(
+        "L1351",
+        &["refute_predicate"],
+        loaded == sponsor.sponsorable,
+    );
     check("L1352", &sponsor.sponsorable());
     // The record in hand takes the other reference; nothing is saved.
     let sponsor = sponsor
@@ -2087,7 +2091,11 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
         )
         .unsaved()
         .unwrap();
-    check_held("L1356", &["assert_predicate"], loaded != sponsor.sponsorable);
+    check_held(
+        "L1356",
+        &["assert_predicate"],
+        loaded != sponsor.sponsorable,
+    );
     let read = Preloader::on(vec![sponsor])
         .includes(AgSponsorMf::sponsorable)
         .run()
@@ -2114,7 +2122,11 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
     };
     let sponsor = load().await.unwrap().unwrap();
     let loaded = reference_to(sponsor.sponsorable());
-    check_held("L1366", &["refute_predicate"], loaded == sponsor.sponsorable);
+    check_held(
+        "L1366",
+        &["refute_predicate"],
+        loaded == sponsor.sponsorable,
+    );
     check("L1367", &sponsor.sponsorable());
     // The record in hand takes the other reference; nothing is saved.
     let sponsor = sponsor
@@ -2126,7 +2138,11 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
         )
         .unsaved()
         .unwrap();
-    check_held("L1371", &["assert_predicate"], loaded != sponsor.sponsorable);
+    check_held(
+        "L1371",
+        &["assert_predicate"],
+        loaded != sponsor.sponsorable,
+    );
     let read = Preloader::on(vec![sponsor])
         .includes(AgSponsorMf::sponsorable)
         .run()

@@ -14,7 +14,8 @@ use crate::types::{
     AttributeInput, Bind, Decimal, EnumLabels, LogicalType, NotNull, Nullable, SqlType,
 };
 use crate::validate::{
-    ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT, FLOATED, TEXTUAL, UNKNOWN,
+    ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT, FLOATED, TEXTUAL,
+    UNKNOWN,
 };
 use crate::write::assoc::{linked_sets, one_hop, Assoc, BelongsToOf};
 use crate::write::dirty::{
