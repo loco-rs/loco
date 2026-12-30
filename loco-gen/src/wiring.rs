@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use proc_macro2::{Span, TokenStream, TokenTree};
+use proc_macro2::{Delimiter, Span, TokenStream, TokenTree};
 use serde::{Deserialize, Deserializer};
 use syn::{
     spanned::Spanned, FnArg, ImplItem, Item, ItemFn, ItemImpl, ItemStruct, Macro, Pat, Signature,
@@ -585,15 +585,43 @@ const fn is_block(expr: &syn::Expr) -> bool {
     )
 }
 
-/// The start of a line in `range` that is a comment with `marker` in it.
+/// Where to insert above the comment with `marker` in it: the start of its line, or of the
+/// statement it stands in, such as between an attribute and what that applies to.
 fn marker_line(source: &str, range: &Range<usize>, marker: &str) -> Option<usize> {
     let mut at = line_start(source, range.start);
     for line in source[at..range.end].split_inclusive('\n') {
         let comment = line.trim_start().strip_prefix("//");
         if at >= range.start && comment.is_some_and(|comment| comment.contains(marker)) {
-            return Some(at);
+            let statement = source[range.clone()]
+                .parse()
+                .ok()
+                .and_then(|tokens| cut_by(tokens, at - range.start))
+                .map(|start| line_start(source, range.start + start));
+            return Some(
+                statement
+                    .filter(|&start| start >= range.start)
+                    .unwrap_or(at),
+            );
         }
         at += line.len();
+    }
+    None
+}
+
+/// The start of the statement or list item that has tokens on both sides of `at`.
+fn cut_by(tokens: TokenStream, at: usize) -> Option<usize> {
+    let mut start = None;
+    for token in tokens {
+        let span = token.span().byte_range();
+        if span.start >= at {
+            return start;
+        }
+        match token {
+            TokenTree::Group(group) if span.end > at => return cut_by(group.stream(), at),
+            TokenTree::Group(group) if group.delimiter() == Delimiter::Brace => start = None,
+            TokenTree::Punct(punct) if matches!(punct.as_char(), ',' | ';') => start = None,
+            _ => start = start.or(Some(span.start)),
+        }
     }
     None
 }
@@ -792,6 +820,22 @@ mod tests {
     #[case::marker(
         "    fn jobs(jobs: &mut Jobs) {\n        // jobs-inject (do not remove)\n        log();\n    }\n",
         "    fn jobs(jobs: &mut Jobs) {\n        jobs.register::<B>();\n        // jobs-inject (do not remove)\n        log();\n    }\n"
+    )]
+    #[case::marker_under_an_attribute(
+        "    fn jobs(jobs: &mut Jobs) {\n        log();\n        #[cfg(a)]\n        // jobs-inject (do not remove)\n        jobs.register::<A>();\n    }\n",
+        "    fn jobs(jobs: &mut Jobs) {\n        log();\n        jobs.register::<B>();\n        #[cfg(a)]\n        // jobs-inject (do not remove)\n        jobs.register::<A>();\n    }\n"
+    )]
+    #[case::marker_under_an_attribute_in_a_block(
+        "    fn jobs(jobs: &mut Jobs) {\n        if a() {\n            #[cfg(a)]\n            // jobs-inject\n            jobs.register::<A>();\n        }\n    }\n",
+        "    fn jobs(jobs: &mut Jobs) {\n        if a() {\n        jobs.register::<B>();\n            #[cfg(a)]\n            // jobs-inject\n            jobs.register::<A>();\n        }\n    }\n"
+    )]
+    #[case::marker_in_a_chain(
+        "    fn jobs(jobs: &mut Jobs) {\n        jobs.register::<A>()\n            // jobs-inject\n            .register::<C>();\n    }\n",
+        "    fn jobs(jobs: &mut Jobs) {\n        jobs.register::<B>();\n        jobs.register::<A>()\n            // jobs-inject\n            .register::<C>();\n    }\n"
+    )]
+    #[case::marker_after_a_tail(
+        "    fn jobs(jobs: &mut Jobs) {\n        more::jobs(jobs)\n        // jobs-inject\n    }\n",
+        "    fn jobs(jobs: &mut Jobs) {\n        more::jobs(jobs);\n        jobs.register::<B>();\n        // jobs-inject\n    }\n"
     )]
     #[case::missing(
         "    fn app_name() {}\n",
