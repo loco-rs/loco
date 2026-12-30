@@ -1857,6 +1857,72 @@ mod tests {
         assert_eq!(name(40, 17), (39, 17));
         assert_eq!(name(17, 40), (17, 39));
         assert_eq!(name(63, 63), (28, 28));
+        // Of two of one length the column is cut.
+        assert_eq!(name(29, 28), (28, 28));
+        assert_eq!(name(29, 29), (28, 28));
+        assert_eq!(super::column_check_name("a", "b"), "a_b_check");
+    }
+
+    #[test]
+    fn a_label_has_its_type_on_postgres() {
+        let label = super::Bind::Enum("mood", "it's".into());
+        let of = |d| super::literal(&label, d).ok().unwrap();
+        assert_eq!(of(Dialect::Sqlite), "'it''s'");
+        assert_eq!(of(Dialect::Postgres), "'it''s'::\"mood\"");
+    }
+
+    /// The name of an index taken from its columns may hold a dot; one that is given may name a schema.
+    #[test]
+    fn a_dropped_index_is_in_the_schema_of_its_table() {
+        let index = |name: &str, columns: &[&str], named| IndexDef {
+            name: name.to_owned(),
+            table: "s.posts".to_owned(),
+            columns: columns.iter().map(|&c| c.to_owned()).collect(),
+            named,
+            ..Default::default()
+        };
+        let sql = |index: &IndexDef| super::drop_index(index, Dialect::Postgres);
+        assert_eq!(
+            sql(&index("s.on_a.b", &["a.b"], false)),
+            r#"DROP INDEX "s"."s.on_a.b""#
+        );
+        for given in [index("s.ix", &["a"], true), index("s.ix", &[], false)] {
+            assert_eq!(sql(&given), r#"DROP INDEX "s"."ix""#);
+        }
+    }
+
+    /// SQLite's row number has a name of its own unless an integer key is the row number.
+    #[test]
+    fn a_table_with_an_integer_key_has_no_hidden_row_number() {
+        let hidden = |ty: ColType, inline: bool, key: &[&str]| {
+            let mut id = ColumnDef::new("id", ty);
+            id.primary_key = inline;
+            let def = TableDef {
+                name: "t".to_owned(),
+                columns: vec![id],
+                primary_key: key.iter().map(|&k| k.to_owned()).collect(),
+                ..Default::default()
+            };
+            super::hidden_rowid(&def, Dialect::Sqlite).unwrap()
+        };
+        assert_eq!(hidden(ColType::Integer, true, &[]), None);
+        assert_eq!(hidden(ColType::Integer, false, &["id"]), None);
+        assert_eq!(hidden(ColType::Integer, false, &[]), Some("_rowid_"));
+        assert_eq!(hidden(ColType::Text, true, &[]), Some("_rowid_"));
+    }
+
+    /// A column that had a list of values, or has one now, loses the old check.
+    #[test]
+    fn a_changed_column_loses_the_check_of_its_list() {
+        let status = |ty: ColType| ColumnDef::new("status", ty);
+        let dropped = |column: &ColumnDef, had_list| {
+            super::change_column("t", column, None, had_list, Dialect::Postgres)
+                .unwrap()
+                .iter()
+                .any(|sql| sql.contains(r#"DROP CONSTRAINT IF EXISTS "t_status_check""#))
+        };
+        assert!(dropped(&status(ColType::Text), true));
+        assert!(!dropped(&status(ColType::Text), false));
     }
 
     use super::{quote_table, render};

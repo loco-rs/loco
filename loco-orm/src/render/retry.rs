@@ -104,3 +104,44 @@ pub fn select(ast: &SelectAst) -> bool {
         && ast.ctes.iter().all(|c| select(&c.query))
         && ast.set_ops.iter().all(|(_, s)| select(s))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ast::{BinOp, GroupingKind};
+
+    /// A raw text is not known to be safe to send twice, wherever it stands.
+    #[test]
+    fn a_raw_text_anywhere_is_not_retried() {
+        let raw = |retryable| Node::Fragment {
+            text: "now()".to_owned(),
+            binds: Vec::new(),
+            retryable,
+        };
+        for retryable in [true, false] {
+            let id = || Node::Column {
+                table: "posts",
+                column: "id",
+            };
+            let long = (0..300).fold(raw(retryable), |all, _| all.joined(BinOp::And, id()));
+            assert!(matches!(long, Node::Logic(_)), "{long:?}");
+            for part in [
+                long,
+                Node::Not(Box::new(raw(retryable))),
+                Node::Row(vec![id(), raw(retryable)]),
+                Node::Grouping(GroupingKind::Cube, vec![raw(retryable)]),
+            ] {
+                assert_eq!(node(&part), retryable, "{part:?}");
+            }
+            let mut ordered = SelectAst::new("posts", vec![id()]);
+            assert!(select(&ordered));
+            ordered.order.push(OrderAst {
+                expr: raw(retryable),
+                desc: false,
+                nulls: None,
+                bare: false,
+            });
+            assert_eq!(select(&ordered), retryable);
+        }
+    }
+}

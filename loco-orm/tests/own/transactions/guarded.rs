@@ -35,7 +35,7 @@ impl Callbacks for Member {
     }
 }
 
-async fn tables(db: &Db) {
+pub(super) async fn tables(db: &Db) {
     let (key, at) = if db.dialect() == loco_orm::Dialect::Postgres {
         ("bigserial PRIMARY KEY", "timestamptz")
     } else {

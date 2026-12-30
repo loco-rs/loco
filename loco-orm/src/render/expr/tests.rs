@@ -1110,3 +1110,84 @@ fn a_not_inside_another_expression_is_wrapped() {
         pinned(node, want, want);
     }
 }
+
+/// The text of a big insert is kept: the next one with as many rows of the same columns has the very same text.
+#[test]
+fn the_text_of_a_big_insert_is_used_again() {
+    let insert = |rows: usize, returning: &[&'static str], value: Bind| InsertAst {
+        table: "kept_shapes",
+        columns: vec!["a", "b"],
+        rows: std::iter::repeat_n(vec![Bind::I64(1), value], rows).collect(),
+        conflict: None,
+        returning: returning.to_vec(),
+        returning_exprs: vec![],
+    };
+    let text = || Bind::Text("x".into());
+    let sql = |ast: InsertAst, d| dml::insert_owned(ast, d).ok().unwrap().sql;
+    // Other tests may hold the cache or push a text out of it, so look more than once.
+    let kept = |make: &dyn Fn() -> InsertAst, d| {
+        (0..1000).any(|_| {
+            let first = sql(make(), d);
+            std::ptr::eq(first.as_str(), sql(make(), d).as_str())
+        })
+    };
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        assert!(kept(&|| insert(16, &["a"], text()), d));
+        assert!(!kept(&|| insert(15, &["a"], text()), d));
+        // Each shape has its own text.
+        for (rows, returning) in [(16, &["a"][..]), (16, &["b"]), (16, &[]), (17, &["a"])] {
+            for _ in 0..2 {
+                let ast = insert(rows, returning, text());
+                let plain = dml::insert(&ast, d).ok().unwrap().sql;
+                assert_eq!(sql(ast, d), plain);
+            }
+        }
+    }
+    // A value whose placeholder says its type does not share the text of plain values.
+    let d = Dialect::Postgres;
+    let mood = || insert(16, &["a"], Bind::Enum("mood", "ok".into()));
+    assert!(!kept(&mood, d));
+    let plain = dml::insert(&mood(), d).ok().unwrap().sql;
+    assert_ne!(plain, sql(insert(16, &["a"], text()), d));
+    assert_eq!(sql(mood(), d), plain);
+}
+
+/// SQLite reads an `ON` after a `FROM` as a join's: a compound select is read as a table first.
+#[test]
+fn an_ignoring_insert_from_a_select_is_closed_on_sqlite() {
+    let posts = || crate::ast::SelectAst::new("posts", vec![column_of("posts", "id")]);
+    let mut union = posts();
+    union.set_ops.push((crate::ast::SetOp::Union, posts()));
+    let sql = |select: &crate::ast::SelectAst, d| {
+        let statement = crate::render::insert_select_ignore("t", &["id"], select, d);
+        String::from(statement.ok().unwrap().sql)
+    };
+    assert_eq!(
+        sql(&posts(), Dialect::Sqlite),
+        r#"INSERT INTO "t" ("id") SELECT "posts"."id" FROM "posts" WHERE 1 ON CONFLICT DO NOTHING"#
+    );
+    assert_eq!(
+        sql(&union, Dialect::Sqlite),
+        r#"INSERT INTO "t" ("id") SELECT * FROM (SELECT "posts"."id" FROM "posts" UNION SELECT "posts"."id" FROM "posts") WHERE 1 ON CONFLICT DO NOTHING"#
+    );
+    assert_eq!(
+        sql(&union, Dialect::Postgres),
+        r#"INSERT INTO "t" ("id") SELECT "posts"."id" FROM "posts" UNION (SELECT "posts"."id" FROM "posts") ON CONFLICT DO NOTHING"#
+    );
+}
+
+/// Only the lists of a statement past the driver's limit are literals: a value after one is a bind.
+#[test]
+fn the_values_after_a_literal_list_are_binds() {
+    let list = Node::In {
+        expr: Box::new(col("a")),
+        list: vec![Node::Bind(Bind::I64(1)), Node::Bind(Bind::I64(2))],
+        negated: false,
+    };
+    let mut out = SqlBuf::<Postgres>::inlining();
+    expr::<Postgres, _>(&list, &mut out).ok().unwrap();
+    expr::<Postgres, _>(&Node::Bind(Bind::I64(3)), &mut out)
+        .ok()
+        .unwrap();
+    assert_eq!(out.finish().sql.as_str(), r#""t"."a" IN (1, 2)$1"#);
+}

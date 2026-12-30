@@ -33,6 +33,7 @@ mod refused;
 mod reported;
 mod routed;
 mod routes;
+mod scopes;
 mod single;
 mod state;
 mod undone;

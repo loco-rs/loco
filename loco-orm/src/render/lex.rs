@@ -358,11 +358,15 @@ mod tests {
             ("E'a'\n '\\' $9' $1", &[1]),
             ("E'a' -- b\n '\\' $9' $1", &[1]),
             ("E'a' '\\' $1", &[1]),
+            ("E'a'\n'b' $1", &[1]),
+            ("E'a'\n -'\\'$1'", &[1]),
+            ("1 / $1", &[1]),
             ("U&'\\' $1", &[1]),
             ("\"$9\"\"$9\" $1", &[1]),
             ("$$ $9 $$ $1 $a$ $9 $$ $9 $b$ $a$ $2", &[1, 2]),
             ("$é$ $9 $é$ $1", &[1]),
             ("$a$ $9", &[]),
+            ("$a$a$ $9", &[]),
             ("a$9 a$$9 é$9 _$9 $1", &[1]),
             ("a ? ?1 ?| $1", &[1]),
             ("[$1:$2] `$3", &[1, 2, 3]),
@@ -370,6 +374,42 @@ mod tests {
         ] {
             assert_eq!(binds(sql, Dialect::Postgres), want, "{sql}");
         }
+    }
+
+    /// The pieces between the blanks, each with its kind.
+    fn pieces<'a>(lexer: Lexer<'a>) -> Vec<(Kind, &'a str)> {
+        lexer.filter(|(_, piece)| *piece != " ").collect()
+    }
+
+    #[test]
+    fn a_name_of_sqlite_may_have_the_suffixes_of_tcl() {
+        use Kind::{Name, Named, Other, Word};
+        for (sql, want) in [
+            (":a::b x", &[(Named, ":a::b"), (Word, "x")][..]),
+            (":a:b", &[(Named, ":a"), (Named, ":b")]),
+            (":a::b(c) x", &[(Named, ":a::b(c)"), (Word, "x")]),
+            (":a(b c", &[(Named, ":a(b"), (Word, "c")]),
+            (":(x", &[(Other, ":"), (Other, "("), (Word, "x")]),
+            ("@ x", &[(Other, "@"), (Word, "x")]),
+            ("[a?][b]", &[(Name, "[a?]"), (Name, "[b]")]),
+        ] {
+            assert_eq!(pieces(Lexer::new(sql, Dialect::Sqlite)), want, "{sql}");
+        }
+    }
+
+    #[test]
+    fn a_fragment_has_no_names_of_sqlite() {
+        use Kind::{Bind, Other, Word};
+        assert_eq!(
+            pieces(Lexer::fragment(":a(?)", Dialect::Sqlite)),
+            [
+                (Other, ":"),
+                (Word, "a"),
+                (Other, "("),
+                (Bind(1), "?"),
+                (Other, ")")
+            ]
+        );
     }
 
     #[test]

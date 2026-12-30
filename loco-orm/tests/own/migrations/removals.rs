@@ -295,6 +295,16 @@ async fn a_table_the_migrations_did_not_make_is_read() {
         .unwrap();
         assert_eq!(keys(&db, "astronauts").await, [ONE], "{:?}", db.dialect());
         assert!(indexes(&db, "astronauts").await.is_empty());
+        run(&db, "CREATE INDEX odd ON astronauts (rocket_id)").await;
+        up(&db, 3, |s| {
+            s.change_table_bulk("astronauts", |t| {
+                t.text("name").null();
+                t.remove_index("rocket_id");
+            });
+        })
+        .await
+        .unwrap();
+        assert!(indexes(&db, "astronauts").await.is_empty());
     }
 }
 

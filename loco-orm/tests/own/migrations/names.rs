@@ -210,6 +210,14 @@ fn a_name_is_not_empty() {
     assert!(said.contains("an empty name"), "{said}");
 }
 
+/// The logger hides the values of these columns before any model is used.
+#[test]
+fn of_the_encrypted_columns() {
+    let of = |all: Migrations| all.__encrypted_columns(&["email", "notes"]);
+    assert!(Migrations::new().__encrypted().is_empty());
+    assert_eq!(of(Migrations::new()).__encrypted(), ["email", "notes"]);
+}
+
 /// `describe` names a column's type from these, with no database.
 #[test]
 fn of_the_types_the_columns_end_up_with() {

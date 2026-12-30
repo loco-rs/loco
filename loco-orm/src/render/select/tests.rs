@@ -928,3 +928,48 @@ fn annotated_shapes_are_pinned_on_both_dialects() {
         );
     }
 }
+
+/// A select around a compound is left out only when it adds nothing to it.
+#[test]
+fn a_wrapper_that_adds_something_is_kept() {
+    let posts = || SelectAst::new("posts", vec![col("posts", "id")]);
+    let one = || Node::Bind(Bind::I64(1));
+    let mut compound = posts();
+    compound.set_ops.push((SetOp::Union, posts()));
+    let wrap = |change: &dyn Fn(&mut SelectAst)| {
+        let mut ast = posts();
+        ast.from = Some(Box::new(compound.clone()));
+        change(&mut ast);
+        redundant_wrapper_with(&ast, false).is_some()
+    };
+    assert!(wrap(&|_| ()));
+    let adding: [&dyn Fn(&mut SelectAst); 14] = [
+        &|a| a.joins.push(plain_join("tags", one())),
+        &|a| a.raw_joins.push("JOIN tags".to_owned()),
+        &|a| a.filter = Some(one()),
+        &|a| a.group_by.push(one()),
+        &|a| a.having = Some(one()),
+        &|a| a.order.push(order_by(one(), false, None)),
+        &|a| a.limit = Some(1),
+        &|a| a.offset = Some(1),
+        &|a| a.distinct = true,
+        &|a| {
+            a.lock = Some(LockAst {
+                strength: LockStrength::Update,
+                wait: LockWait::Wait,
+            });
+        },
+        &|a| a.ctes.push(cte_of("c", vec![], posts(), false)),
+        &|a| a.set_ops.push((SetOp::Union, posts())),
+        &|a| a.columns = vec![one()],
+        &|a| a.table = "tags",
+    ];
+    for (n, change) in adding.into_iter().enumerate() {
+        assert!(!wrap(change), "{n}");
+    }
+    // An arm with other columns.
+    compound.set_ops[0].1.columns = vec![one()];
+    let mut ast = posts();
+    ast.from = Some(Box::new(compound));
+    assert!(redundant_wrapper_with(&ast, false).is_none());
+}

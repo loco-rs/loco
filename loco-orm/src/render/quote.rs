@@ -275,6 +275,12 @@ mod tests {
     }
 
     #[test]
+    fn a_name_has_no_zero_byte() {
+        assert!(check_name_path("name", "\"a b\"").is_ok());
+        assert!(check_name_path("name", "\"a\0b\"").is_err());
+    }
+
+    #[test]
     fn a_comment_ends_where_it_should() {
         assert_eq!(block_comment("app:Blog"), "/*app:Blog*/");
         assert_eq!(block_comment("path:/posts/"), "/*path:/posts/ */");

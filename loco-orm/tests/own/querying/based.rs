@@ -89,6 +89,13 @@ async fn a_subtype_may_be_its_own_base_class() {
             .await;
         assert_eq!(read(&of_apart).await, Some(apart));
         assert_eq!(read(&of_based).await, None);
+        // Other verifiers read none of the old ids, on every handle.
+        let handle = db.clone();
+        db.set_message_verifiers(MessageVerifiers::new("another").unwrap());
+        assert_eq!(
+            Apart::find_signed(&of_apart).on(&handle).await.unwrap(),
+            None
+        );
         db.close().await;
     }
 }

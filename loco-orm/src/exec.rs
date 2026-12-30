@@ -7176,11 +7176,48 @@ mod redacted {
             ),
             ("me:s3cret@db/app", "me:***@db/app"),
             ("s3cret@db/app", "***@db/app"),
+            ("postgres://me:s3?a!=t@db/app", "postgres://me:***@db/app"),
             ("sqlite://app.db?mode=rwc", "sqlite://app.db?mode=rwc"),
             ("sqlite::memory:", "sqlite::memory:"),
             ("app", "app"),
         ] {
             assert_eq!(redact_url(url), shown, "{url}");
         }
+    }
+
+    #[test]
+    fn no_password_of_the_settings_shows() {
+        let set = [("sslpassword", "s3cret"), ("sslmode", "require")];
+        let set = set.map(|(k, v)| (k.to_owned(), v.to_owned()));
+        assert_eq!(
+            format!("{:?}", super::Settings(&set)),
+            r#"[("sslpassword", "***"), ("sslmode", "require")]"#
+        );
+    }
+
+    /// A login the server refuses (28) and a connection that broke (08) are lost connections; nothing was sent.
+    #[test]
+    fn a_connection_the_server_refuses_is_lost() {
+        use crate::error::{DatabaseError, Dialect, Error, Phase};
+        let lost = |code: &str| {
+            let refused = Error::Database(DatabaseError {
+                code: Some(code.to_owned()),
+                message: "no".to_owned(),
+                dialect: Dialect::Postgres,
+                statement: None,
+                connection_pool: None,
+                binds: None,
+            });
+            let error = super::connect_error(refused, "postgres://db/app");
+            matches!(
+                error,
+                Error::ConnectionLost {
+                    phase: Phase::BeforeSend
+                }
+            )
+        };
+        assert!(lost("28P01"));
+        assert!(lost("08006"));
+        assert!(!lost("53300"));
     }
 }

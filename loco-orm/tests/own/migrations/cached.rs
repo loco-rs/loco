@@ -122,9 +122,9 @@ async fn a_dump_of_another_version_is_ignored() {
         for lazy in [false, true] {
             let late = named.clone().lazily_load_schema_cache(lazy);
             let late = Db::connect_with(late).await.unwrap();
+            late.acquire().await.unwrap().verify().await.unwrap();
+            assert_eq!(late.schema_cache_loaded(), lazy);
             if lazy {
-                late.acquire().await.unwrap().verify().await.unwrap();
-                assert!(late.schema_cache_loaded());
                 assert_eq!(late.schema_cache_size(), 0);
             }
             assert_eq!(default_size(&late).await, 4);
