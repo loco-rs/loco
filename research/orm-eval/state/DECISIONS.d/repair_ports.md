@@ -16,3 +16,4 @@
 | D6480 | repair_ports | tests that did not compile in one spelling and do in another | [D6480](../decisions/D6480.md) |
 | D6475 | repair_ports | a value the types refuse, given the way loco-orm takes it; one known gap | [D6475](../decisions/D6475.md) |
 | D6485 | repair_ports | a port does not make up what it checks | [D6485](../decisions/D6485.md) |
+| D6490 | repair_ports | two rows on automatic scope inversing, a write by string name and a missing table are known gaps; an update's values are quoted by the ORM; corrects D1200, D254 and D2406 for these rows | [D6490](../decisions/D6490.md) |

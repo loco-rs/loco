@@ -430,7 +430,7 @@ ruby = "test_write_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
 status = "port"
-decision = "D254"
+decision = "D6490"
 
 [[test]]
 id = "attribute_methods__test_write_attribute_can_write_aliased_attributes_as_well"
@@ -1209,8 +1209,8 @@ area = "attributes"
 ruby = "test_attribute_method?_returns_false_if_the_table_does_not_exist"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2406"
+status = "port"
+decision = "D6490"
 
 [[test]]
 id = "attribute_methods__test_attribute_names_on_a_new_record"

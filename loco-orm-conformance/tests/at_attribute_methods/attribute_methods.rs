@@ -13,7 +13,9 @@ use loco_orm_conformance::ar::assoc::xq::YamlTopic;
 use loco_orm_conformance::ar::assoc::DevelopersProject;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{BookIdentifier, Computer};
-use loco_orm_conformance::oracle::{self, check_instants, check_passes, unchecked, Instants};
+use loco_orm_conformance::oracle::{
+    self, check_instants, check_passes, known_gap, unchecked, Dialect, Instants,
+};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser;
 use serde_json::{json, Value};
@@ -334,16 +336,21 @@ async fn attribute_methods__test_create_through_factory() {
 #[tokio::test]
 async fn attribute_methods__test_write_attribute() {
     let cx = Cx::new(FIXTURES).await;
-    // `topic.write_attribute :title, ..`, `topic[:title] = ..`, with a symbol and a string name.
+    // `topic.write_attribute :title, ..`, `topic[:title] = ..`: a column is named by its constant.
     let topic = AtTopic::new().set(AtTopic::title, "Still another topic");
     check("L415", &topic.attribute(AtTopic::title));
     let topic = topic.set(AtTopic::title, "Still another topic: part 2");
     check("L418", &topic.attribute(AtTopic::title));
-    let topic = topic.set(AtTopic::title, "Still another topic: part 3");
-    check("L421", &topic.attribute(AtTopic::title));
-    let topic = topic.set(AtTopic::title, "Still another topic: part 4");
-    check("L424", &topic.attribute(AtTopic::title));
+    // The same with the string `"title"`: a record has no writer that takes a name.
+    let _ = known_gap(Dialect::current(), "write-attribute-by-string");
     drop(cx);
+}
+
+#[tokio::test]
+async fn attribute_methods__test_attribute_method_returns_false_if_the_table_does_not_exist() {
+    let _cx = Cx::new(FIXTURES).await;
+    // A model names its attributes itself, so it has them without the table too.
+    let _ = known_gap(Dialect::current(), "attribute-names-of-missing-table");
 }
 
 #[tokio::test]

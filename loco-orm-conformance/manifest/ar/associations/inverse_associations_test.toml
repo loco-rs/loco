@@ -98,7 +98,7 @@ ruby = "test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_
 class = "AutomaticInverseFindingTests"
 kind = "def"
 status = "port"
-decision = "D1200"
+decision = "D6490"
 tags = ["was:na(R09)", "was:na(R10)"]
 
 [[test]]
@@ -109,7 +109,7 @@ ruby = "test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_s
 class = "AutomaticInverseFindingTests"
 kind = "def"
 status = "port"
-decision = "D1200"
+decision = "D6490"
 tags = ["was:na(R09)", "was:na(R10)"]
 
 [[test]]

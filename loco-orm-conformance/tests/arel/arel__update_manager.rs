@@ -202,10 +202,19 @@ async fn arel__update_manager__test_set_takes_a_list_of_lists() {
     let cx = Cx::arel().await;
     // `um.set [[table[:id], 1], [table[:name], "hello"]]`: a typed update refuses the key, the raw statement
     // takes one assignment after another.
-    let q = loco_orm::raw::update("users")
-        .set_sql("\"id\" = 1")
-        .set_sql("\"name\" = 'hello'");
-    check_sql("L98", &Sql::of(&q, cx.db().dialect()));
+    use loco_orm::raw::quoting::{quote, quote_column_name};
+    let dialect = cx.db().dialect();
+    let values = [
+        ("id", loco_orm::types::Bind::I64(1)),
+        ("name", loco_orm::types::Bind::Text("hello".into())),
+    ];
+    let q = values
+        .iter()
+        .fold(loco_orm::raw::update("users"), |q, (column, value)| {
+            let value = quote(value, dialect).unwrap();
+            q.set_sql(&format!("{} = {value}", quote_column_name(column)))
+        });
+    check_sql("L98", &Sql::of(&q, dialect));
 }
 
 #[tokio::test]

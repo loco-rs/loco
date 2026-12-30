@@ -16,7 +16,7 @@ use loco_orm_conformance::ar::assoc::i1::{
 };
 use loco_orm_conformance::ar::assoc::t1::Sponsor as T1Sponsor;
 use loco_orm_conformance::ar::cr::{CrCar, CrCarReview};
-use loco_orm_conformance::oracle::Dialect;
+use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 use super::not_shared;
@@ -790,6 +790,8 @@ async fn associations__inverse_associations__test_has_many_and_belongs_to_with_a
     check("L127", &reflection(inverse_of(Company::special_contracts)));
     // `company_reflection.inverse_of` is none, so it is not the `special_contracts` reflection.
     check("L128", &reflection(inverse_of(SpecialContract::company)));
+    // The model names the inverse. That Rails finds it by itself is the known gap.
+    let _ = known_gap(Dialect::current(), "automatic-scope-inversing");
 }
 
 #[tokio::test]
@@ -809,6 +811,8 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_with_a_
     check("L141", &reflection(inverse_of(Author::recent_post)));
     // The inverse of `Post#author` is `Author#post`, not the scoped `recent_post`.
     check("L142", &reflection(inverse_of(Post::author)));
+    // The model names the inverse. That Rails finds it by itself is the known gap.
+    let _ = known_gap(Dialect::current(), "automatic-scope-inversing");
 }
 
 /// A subscription built through `book.subscriptions` reads its book through the scoped

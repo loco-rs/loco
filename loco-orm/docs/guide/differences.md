@@ -105,7 +105,7 @@ These parts of the Rails guides on Active Record have no counterpart:
 | `new` and `create` with a block | set the values, then call `create()` |
 | `invalid?` | `valid()` returns the errors as an `Err` |
 | `automatic_scope_inversing` | name the inverse with `inverse_of` |
-| `create_table .. options: "ENGINE=.."` | MySQL is not supported; for others, `execute` in the migration |
+| `create_table .. options: "ENGINE=.."` | MySQL is not supported; for PostgreSQL, `t.options("..")` in the table |
 | the generator option `primary_key_type: :uuid` | declare the key in the migration and the model |
 | `remove_foreign_key :books` with nothing else, the first key found | name the table, `remove_foreign_key("books", "authors")`, or the column, `remove_foreign_key_on("books", "author_id")` |
 | `migrations_paths` | one list of migrations for each database, in Rust |
