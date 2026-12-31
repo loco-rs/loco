@@ -1,6 +1,6 @@
 //! Signing in from a test, Devise's `sign_in user`.
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! use loco_rs::testing::prelude::*;
 //!
 //! #[tokio::test]

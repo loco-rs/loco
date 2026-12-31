@@ -589,7 +589,7 @@ impl<E: HttpError> From<E> for Error {
 /// On a database lookup it takes the whole `orm::Result<Option<_>>`, so
 /// there is one `?`:
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// let post = Post::find_by(Post::id.eq(id)).await.or_404()?;
 /// ```
 ///

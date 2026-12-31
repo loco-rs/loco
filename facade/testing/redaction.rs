@@ -75,7 +75,7 @@ pub fn get_cleanup_mail() -> &'static Vec<(&'static str, &'static str)> {
 /// automatically generated PIDs, creation/update timestamps, and similar
 /// attributes.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// use myapp::app::App;
 /// use loco_rs::testing::prelude::*;
 ///

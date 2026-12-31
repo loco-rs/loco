@@ -4,7 +4,7 @@
 //!
 //! # Example
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! use myapp::app::App;
 //! use loco_rs::cli;
 //!
@@ -1387,7 +1387,7 @@ async fn playground_in(hooks: AnyApp) -> crate::Result<AppContext> {
 /// [`main`] is generic over the app, so it is compiled where it is named. Named in the app's
 /// library, a change to the app compiles no more than the library; the binary is only linked.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// // src/app.rs
 /// pub fn main() -> cli::Main {
 ///     Box::pin(cli::main::<App>())
@@ -1415,7 +1415,7 @@ pub type Main = std::pin::Pin<Box<dyn std::future::Future<Output = crate::Result
 ///
 /// # Example
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// use myapp::app::App;
 /// use loco_rs::cli;
 ///

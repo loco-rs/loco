@@ -1,4 +1,5 @@
 //! Shared by the test binaries: sample data through the models, a session and its JWT per user.
+// Each test binary uses a part of it.
 #![allow(dead_code)]
 
 use loco_rs::{

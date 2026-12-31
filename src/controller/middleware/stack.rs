@@ -4,7 +4,7 @@
 //! decides its order and holds the app's own layers. An app changes it in
 //! `Hooks::middleware`, by type:
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! fn middleware(stack: &mut MiddlewareStack) {
 //!     stack.insert_after::<RequestId>(Tenant::layer());
 //!     stack.remove::<PoweredBy>();

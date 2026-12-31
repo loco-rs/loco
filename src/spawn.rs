@@ -39,7 +39,7 @@ use crate::{
 /// that is still running when the test ends writes nothing more: its next
 /// statement is an error. Await its handle for its writes to count.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// loco_rs::spawn(async move {
 ///     // runs on the spawning handler's database
 ///     let post = Post::find(id).await?;

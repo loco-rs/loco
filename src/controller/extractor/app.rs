@@ -2,7 +2,7 @@
 //! the shared store and typed settings. The database handle needs no
 //! extractor of its own: it is `State(db): State<Db>`.
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! use loco_rs::prelude::*;
 //!
 //! async fn show(
@@ -29,7 +29,7 @@ use crate::{
 /// A service the app registered in `ctx.shared_store`, usually in
 /// [`Hooks::after_context`](crate::app::Hooks::after_context):
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// async fn after_context(ctx: AppContext) -> Result<AppContext> {
 ///     ctx.shared_store.insert(Arc::new(Pricing::new(&ctx)));
 ///     Ok(ctx)
@@ -71,7 +71,7 @@ where
 /// The config's `settings:` block as `T`, parsed once per process (see
 /// [`AppContext::settings`]) and shared as an `Arc<T>`.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// #[derive(Debug, Deserialize)]
 /// pub struct AppSettings {
 ///     pub support_email: String,

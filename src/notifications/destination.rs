@@ -10,7 +10,7 @@
 //! into the job, and the [`Destinations`] registered for the app turn it into
 //! a URL, secret and headers each time the job runs.
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! use loco_rs::notifications::{self, Destination, Destinations};
 //!
 //! struct ProjectHooks;

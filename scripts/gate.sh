@@ -22,7 +22,8 @@
 # Its role must be a superuser: the tests create databases, roles and extensions.
 #
 # Env knobs:
-#   ORM_PG_URL            the PostgreSQL server and database the tests use.
+#   ORM_PG_URL            the PostgreSQL server and database the tests use; the stages
+#                         `tests` and `conformance` make their own next to it.
 #   ORM_PG18_URL          a PostgreSQL 18 server with pg_hint_plan loaded, for the
 #                         few ported Rails tests that exist only there.
 #   GATE_WITHOUT_PG18     1 = accept that those are skipped.
@@ -160,6 +161,18 @@ INI
   pgbouncer -q -d "${as[@]}" "$dir/pgbouncer.ini" || return 1
   sleep 1
   export ORM_PGBOUNCER_URL="postgres://$user@127.0.0.1:6432/orm_pooled?sslmode=disable"
+}
+
+# A database of its own for a stage: the tests leave hundreds of schemas behind,
+# and those that dump every schema of a database then take minutes.
+fresh_database() { # fresh_database <suffix>
+  local base="${ORM_PG_URL%%\?*}" options=""
+  [[ "$ORM_PG_URL" == *\?* ]] && options="?${ORM_PG_URL#*\?}"
+  local name="${base##*/}_$1"
+  psql "$ORM_PG_URL" -Xq -v ON_ERROR_STOP=1 \
+    -c "DROP DATABASE IF EXISTS \"$name\" WITH (FORCE)" \
+    -c "CREATE DATABASE \"$name\"" || return 1
+  ORM_PG_URL="${base%/*}/$name$options"
 }
 
 need_tool() { # need_tool <binary> <crate> [extra cargo-install args]
@@ -316,7 +329,7 @@ stage_lib-tests() {
 }
 
 # The framework once more without `embedded-assets` (its on-disk view engine and static
-# files), and without a database: each compiles tests `--all-features` leaves out.
+# files), and without a database or Redis: each compiles tests `--all-features` leaves out.
 NOT_EMBEDDED=auth,cli,sqlite,postgres,compression-full,testing,testing-html,storage-s3,storage-azure,storage-gcs,redis
 NO_DATABASE=auth,cli,compression-full,testing,redis
 
@@ -325,15 +338,15 @@ NO_DATABASE=auth,cli,compression-full,testing,redis
 CONFORMANCE=(loco-orm-conformance loco-orm-conformance-core)
 
 stage_tests() {
-  run need_redis; run need_postgres; run need_pgbouncer
+  run need_redis; run need_postgres; run need_pgbouncer; run fresh_database gate_tests
   run_tests . --all-features --workspace --exclude loco-gen --exclude loco "${CONFORMANCE[@]/#/--exclude=}"
   run_tests . -p loco-core -p loco-rs --lib --features serde_json/arbitrary_precision bgworker::tests
   run_tests . -p loco-core -p loco-rs --lib --tests --no-default-features --features "$NOT_EMBEDDED"
-  run_tests . -p loco-core -p loco-rs --lib --no-default-features --features "$NO_DATABASE"
+  run_tests . -p loco-core -p loco-rs --lib --no-default-features --features "${NO_DATABASE%,redis}"
 }
 
 stage_conformance() {
-  run need_postgres; run need_pgbouncer
+  run need_postgres; run need_pgbouncer; run fresh_database gate_conformance
   ORM_DIALECT=sqlite run_tests . --all-features "${CONFORMANCE[@]/#/--package=}" -- --test-threads 1
   # The compile-error snapshots are the same for both dialects.
   ORM_UI_SKIP=1 ORM_DIALECT=postgres \
@@ -473,7 +486,7 @@ for s in "${STAGES[@]}"; do
 done
 
 {
-  echo "gate $STAMP  rev $(git rev-parse --short HEAD)$(git diff --quiet || echo '+dirty')  $((SECONDS - START_ALL))s"
+  echo "gate $STAMP  rev $(git rev-parse --short HEAD 2>/dev/null)$(git diff --quiet 2>/dev/null || echo '+dirty')  $((SECONDS - START_ALL))s"
   printf '%s\n' "${RESULTS[@]}"
 } | tee "$LOG_DIR/SUMMARY"
 

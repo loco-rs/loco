@@ -1,7 +1,7 @@
 //! Route assertions, Rails' `assert_recognizes`, `assert_generates` and
 //! `assert_routing`: they read the same [`RouteTable`] the app serves from.
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! use loco_rs::testing::prelude::*;
 //!
 //! #[test]

@@ -1,7 +1,7 @@
 //! Filling a route's `{params}`: what [`path`] accepts, and the path it
 //! builds.
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! // `posts::show` is the handler fn itself, so renaming it breaks this line
 //! // at compile time
 //! let to = path(posts::show, &post)?;                            // "/posts/42"
@@ -301,7 +301,7 @@ pub(super) fn name_matches(full: &str, name: &str) -> bool {
 
 /// The path of the route `handler` answers, with its `{params}` filled.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// let to = path(posts::show, &post)?;                          // "/posts/42"
 /// let to = path(tags::show, [("post_id", 1), ("tag", "rust")])?; // by name
 /// let to = path(posts::index, ())?;                            // no params

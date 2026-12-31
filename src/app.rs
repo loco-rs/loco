@@ -472,7 +472,7 @@ impl AppContext {
     /// provider, the cache, the shared store. Round-tripping through the
     /// builder replaces one component and keeps the rest.
     ///
-    /// ```rust,ignore
+    /// ```rust,ignore (needs an app)
     /// async fn after_context(ctx: AppContext) -> Result<AppContext> {
     ///     Ok(ctx
     ///         .into_builder()
@@ -518,7 +518,7 @@ impl AppContext {
     /// The app the running code belongs to, for code that is handed no
     /// `ctx`: a model callback that queues a job or sends mail.
     ///
-    /// ```rust,ignore
+    /// ```rust,ignore (needs an app)
     /// impl Callbacks for Comment {
     ///     async fn after_commit_in(&self, op: Op, _db: &Db) -> orm::Result<()> {
     ///         if matches!(op, Op::Create) {
@@ -610,7 +610,7 @@ impl AppContext {
     /// with the [`Settings`](crate::controller::extractor::app::Settings)
     /// extractor.
     ///
-    /// ```rust,ignore
+    /// ```rust,ignore (needs an app)
     /// async fn after_context(ctx: AppContext) -> Result<AppContext> {
     ///     ctx.settings::<AppSettings>()?;
     ///     Ok(ctx)
@@ -667,7 +667,7 @@ impl AppContext {
     /// ([`Server::full_url`](crate::config::Server::full_url), from
     /// `server.host`), then [`AppContext::path`].
     ///
-    /// ```rust,ignore
+    /// ```rust,ignore (needs an app)
     /// // server: { host: https://example.com }
     /// let link = ctx.url_for(auth::verify, token)?; // "https://example.com/verify/abc"
     /// ```
@@ -914,7 +914,7 @@ pub trait Hooks: Send + 'static {
 
     /// Draws the app's routes.
     ///
-    /// ```rust,ignore
+    /// ```rust,ignore (needs an app)
     /// fn routes(routes: &mut RouteSet) {
     ///     routes.root(home::index);
     ///     routes.resources(resources!(posts));
@@ -953,7 +953,7 @@ pub trait Hooks: Send + 'static {
     /// arrives holding the built-in middleware, outermost first; the default
     /// leaves it as is.
     ///
-    /// ```rust,ignore
+    /// ```rust,ignore (needs an app)
     /// fn middleware(stack: &mut MiddlewareStack) {
     ///     stack.insert_after::<RequestId>(Tenant::layer());
     ///     stack.remove::<PoweredBy>();
@@ -977,7 +977,7 @@ pub trait Hooks: Send + 'static {
     /// `db/schema.rb`): the `schema` function of the file `cargo loco db schema dump`
     /// writes, compiled into the app. The first dump adds this to `src/app.rs`:
     ///
-    /// ```rust,ignore
+    /// ```rust,ignore (needs an app)
     /// mod schema {
     ///     #[allow(unused_imports)]
     ///     use loco_rs::orm as loco_orm;
@@ -1016,7 +1016,7 @@ pub trait Hooks: Send + 'static {
     /// The default seeds nothing. Override it to load `db/seeds` model by model,
     /// with [`crate::db::seed`]:
     ///
-    /// ```rust,ignore
+    /// ```rust,ignore (needs an app)
     /// async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
     ///     db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
     ///     Ok(())
@@ -1039,7 +1039,7 @@ pub trait Hooks: Send + 'static {
     /// There is no default: override it to write the models you want dumped, with
     /// [`crate::db::dump`]:
     ///
-    /// ```rust,ignore
+    /// ```rust,ignore (needs an app)
     /// async fn dump(ctx: &AppContext, base: &Path) -> Result<()> {
     ///     db::dump::<User>(&ctx.db, &base.join("users.yaml")).await?;
     ///     Ok(())

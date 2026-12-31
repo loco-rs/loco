@@ -36,6 +36,11 @@ fn ui() {
         PINNED_RUSTC,
         "the snapshots are those of another rustc: run them with `cargo +1.100 test`"
     );
+    // It opens the nightly features, which macros use to mark longer spans.
+    assert!(
+        std::env::var_os("RUSTC_BOOTSTRAP").is_none(),
+        "the snapshots are those of a rustc without RUSTC_BOOTSTRAP: unset it"
+    );
     let t = trybuild::TestCases::new();
     let mut cases: Vec<_> = std::fs::read_dir("tests/ui")
         .unwrap()

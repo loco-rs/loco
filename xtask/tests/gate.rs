@@ -59,7 +59,10 @@ if [ -n "${SAY:-}" ]; then echo "$SAY"; fi
 if [ -n "${FAIL_ON:-}" ]; then case "$*" in *"$FAIL_ON"*) exit 1 ;; esac; fi"#,
         );
         scratch.stub("pg_isready", "exit 0");
-        scratch.stub("psql", "echo t");
+        scratch.stub(
+            "psql",
+            r#"case "$*" in *CREATE*) echo "$*" ;; *) echo t ;; esac"#,
+        );
         scratch.stub("redis-cli", "exit 0");
         scratch.stub("docker", "exit 1");
         scratch
@@ -213,11 +216,26 @@ fn the_postgres_half_runs() {
     let scratch = Scratch::new("postgres");
     let run = scratch.gate(&["tests", "conformance"], &[]);
     assert!(run.passed(), "{}", run.text());
-    for call in &run.calls {
+    // Each stage has a database of its own, next to the one it was given.
+    for stage in ["tests", "conformance"] {
+        let database = format!("orm_test_gate_{stage}");
         assert!(
-            call.contains("pg=postgres://orm:orm@localhost:5432/orm_test server=postgres://orm:orm@localhost:5432 "),
-            "{call}"
+            run.calls.iter().any(|c| c.contains(&format!(
+                "pg=postgres://orm:orm@localhost:5432/{database} server=postgres://orm:orm@localhost:5432 "
+            ))),
+            "{}",
+            run.text()
         );
+        assert!(
+            scratch
+                .log(stage)
+                .contains(&format!("CREATE DATABASE \"{database}\"")),
+            "{}",
+            scratch.log(stage)
+        );
+    }
+    for call in &run.calls {
+        assert!(call.contains("_gate_"), "{call}");
         assert!(call.contains("insta=no"), "{call}");
     }
     for dialect in ["sqlite", "postgres"] {

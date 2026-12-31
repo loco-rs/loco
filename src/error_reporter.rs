@@ -1,6 +1,6 @@
 //! Where errors are reported, as Rails' `Rails.error`.
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! if let Err(err) = charge(&post).await {
 //!     ctx.errors.report(&err, context!(post_id = post.id));
 //! }

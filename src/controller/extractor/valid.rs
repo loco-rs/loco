@@ -2,7 +2,7 @@
 //! before the handler does, and [`ValidWith`] also runs rules that need the
 //! database, such as "this slug is taken".
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! use loco_rs::prelude::*;
 //!
 //! #[derive(Deserialize, Validate)]
@@ -38,7 +38,7 @@
 //! handler takes the rejection instead, to flash the errors and redirect
 //! back:
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! async fn create(
 //!     State(ctx): State<AppContext>,
 //!     session: Session,
@@ -387,7 +387,7 @@ impl IntoResponse for Invalid {
 /// Extracts `E` (`Json<T>`, `Form<T>` or `Query<T>`) and runs `T`'s
 /// `validator` rules, so the handler only runs with valid params.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// #[derive(Deserialize, Validate)]
 /// pub struct CreatePost {
 ///     #[validate(length(min = 1, message = "can't be blank"))]
@@ -457,7 +457,7 @@ where
 /// Rules that need the database: "this slug is taken", "that category
 /// exists". Implement it on a params struct and extract with [`ValidWith`].
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// impl ValidateWith for CreatePost {
 ///     async fn validate_with(&self, r: &mut Rules<'_>) -> Result<()> {
 ///         r.unique("slug", Post::slug.eq(self.slug.clone())).await?;
@@ -492,7 +492,7 @@ pub trait ValidateWith: Send + Sync {
 /// [`Rules::new`] for a check the extractor cannot make, such as an update
 /// that needs the id from the path.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// let mut rules = Rules::new(&ctx.db);
 /// rules.unique_except("slug", Post::slug.eq(params.slug.clone()), Post::id.eq(id)).await?;
 /// rules.finish()?;
@@ -641,7 +641,7 @@ fn taken() -> crate::validation::ValidationError {
 /// The `validator` rules run first. The database rules only run when those
 /// pass, so malformed input costs no query.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// async fn create(
 ///     State(ctx): State<AppContext>,
 ///     ValidWith(Json(params)): ValidWith<Json<CreatePost>>,

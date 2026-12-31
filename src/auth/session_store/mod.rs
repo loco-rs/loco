@@ -398,7 +398,7 @@ impl SessionStore {
 /// Ends every session and remember-me token of `user_id`: "sign out of all
 /// devices". The user's other browsers are signed out on their next request.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// async fn sign_out_everywhere(
 ///     State(ctx): State<AppContext>,
 ///     CurrentUser(user): CurrentUser<User>,

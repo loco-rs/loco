@@ -3,7 +3,7 @@
 //!
 //! Register a sample mail per action, for example from `after_context`:
 //!
-//! ```ignore
+//! ```rust,ignore (needs an app)
 //! ctx.shared_store.insert(
 //!     MailPreviews::new().add("post_mailer/updated", |_ctx| async {
 //!         Ok(PostMailer::updated(&sample_post(), "ann@example.com"))

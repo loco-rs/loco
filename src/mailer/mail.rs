@@ -230,7 +230,7 @@ impl RenderedMail {
 /// Put one in the app's shared store, for example from `after_context`, to
 /// have mail subjects translated:
 ///
-/// ```ignore
+/// ```rust,ignore (needs an app)
 /// ctx.shared_store.insert(SubjectTranslator::new(|key, locals| {
 ///     bundle.lookup(key, locals)
 /// }));

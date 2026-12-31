@@ -441,7 +441,7 @@ impl RenderBuilder {
     /// Send `session` with the response: what the handler changed in it, and
     /// its flash.
     ///
-    /// ```rust,ignore
+    /// ```rust,ignore (needs an app)
     /// let session = session.flash("notice", "Signed out.")?;
     /// format::render().session(session)?.redirect("/")
     /// ```

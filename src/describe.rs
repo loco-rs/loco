@@ -19,7 +19,7 @@ use crate::{
 
 /// The app's models, as `Hooks::models` lists them.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// fn models(models: &mut Models) {
 ///     models.register::<Post>().register::<Comment>();
 /// }

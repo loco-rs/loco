@@ -91,7 +91,7 @@ fn essence(content_type: &str) -> String {
 
 /// Draws the routes that serve attached files:
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// pub fn draw(routes: &mut RouteSet) {
 ///     loco_rs::attachments::routes(routes);
 /// }
@@ -114,7 +114,7 @@ pub fn routes(routes: &mut RouteSet) {
 /// Anyone who reaches the `POST` can store files, so draw them behind the
 /// app's authentication:
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// routes.scope("/", |signed_in| {
 ///     signed_in.layer(require_user);
 ///     loco_rs::attachments::direct_upload_routes(signed_in);

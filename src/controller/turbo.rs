@@ -328,7 +328,7 @@ fn is_zero_quality(param: &str) -> bool {
 
 /// Extractor: `true` when the request accepts a Turbo Stream answer.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// async fn create(turbo: TurboStreamRequest, ...) -> Result<Response> {
 ///     if turbo.0 {
 ///         return Ok(TurboStream::prepend("posts", html).into_response());

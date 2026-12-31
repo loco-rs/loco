@@ -2,7 +2,7 @@
 //!
 //! Declare the attachment on the model:
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! #[model(crate = loco_rs::orm, timestamps)]
 //! #[has_one_attached(avatar)]
 //! #[has_many_attached(photos)]
@@ -14,7 +14,7 @@
 //!
 //! create the two tables with `cargo loco generate attachments`, and then:
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! user.avatar().attach(Upload::from_field(field).await?).await?;
 //! let src = user.avatar().url(&ctx)?;          // no query: safe in a list
 //! user.photos().attach(Upload::new("cat.png", bytes)).await?;

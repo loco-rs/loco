@@ -991,7 +991,8 @@ impl IntoResponseParts for Session {
 /// empty. Templates use the `flash()`, `old()` and `field_errors()` Tera
 /// functions instead and need no extractor.
 ///
-/// ```rust,ignore
+/// ```rust,no_run
+/// # use loco_rs::prelude::*;
 /// async fn show(flash: Flash) -> Result<Response> {
 ///     format::text(flash.get("notice").unwrap_or("no news"))
 /// }
@@ -1052,7 +1053,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Flash {
 
 /// How [`CurrentUser`] loads the signed-in user from the id in the session.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// use loco_rs::prelude::*;
 ///
 /// use super::session::Session;
@@ -1099,7 +1100,7 @@ pub trait SessionUser: Clone + Send + Sync + Sized + 'static {
     /// rest `401`. Override it to render a page, answer JSON in your own
     /// shape, or pick the sign-in page by path:
     ///
-    /// ```rust,ignore
+    /// ```rust,ignore (needs an app)
     /// async fn on_signed_out(ctx: &AppContext, parts: &Parts) -> Response {
     ///     if parts.uri.path().starts_with("/admin") {
     ///         return Redirect::to("/admin/sign_in").into_response();
@@ -1192,7 +1193,7 @@ async fn by_strategy<U: SessionUser>(
 /// It is what [`SessionUser::find_by_session_id`] was given, whether the
 /// session cookie or a token carried it. For ending the session on sign-out:
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// pub async fn destroy(SessionId(token): SessionId) -> Result<Response> {
 ///     Session::end(&token).await?;
 ///     format::render().status(StatusCode::NO_CONTENT).empty()

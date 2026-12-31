@@ -413,7 +413,8 @@ fn rustdoc_json(
             )
         })?;
 
-    let out: PathBuf = project_dir.join(format!("target/doc/{stem}.json"));
+    let target = std::env::var_os("CARGO_TARGET_DIR").unwrap_or_else(|| "target".into());
+    let out = project_dir.join(target).join(format!("doc/{stem}.json"));
     fs::read_to_string(&out).map_err(|e| {
         eyre::eyre!(
             "rustdoc reported success but {} is missing: {e}",

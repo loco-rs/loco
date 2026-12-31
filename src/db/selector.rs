@@ -29,7 +29,7 @@ const LAST_WRITE: &str = "loco_last_write";
 /// runs on the primary, and so does a body that is streamed after the handler
 /// has returned.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// async fn after_routes(router: AxumRouter, ctx: &AppContext) -> Result<AxumRouter> {
 ///     Ok(SelectDatabase::new(Duration::from_secs(2)).around(router, ctx))
 /// }

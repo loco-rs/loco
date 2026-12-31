@@ -10,7 +10,7 @@ const OPEN: &str = r#"<script data-page="app" type="application/json">"#;
 /// It holds `component`, `props`, `url`, `version` and `flash`, read from the
 /// HTML a browser visit gets or the JSON the Inertia client gets.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// let page = inertia_page(&app.request.get("/posts").await);
 /// assert_eq!(page["component"], "posts/Index");
 /// ```

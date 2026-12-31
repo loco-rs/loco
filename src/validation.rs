@@ -252,7 +252,10 @@ fn wording(error: &ValidationError) -> String {
 /// ("can't be blank", as Rails' `presence: true`). `length(min = 1)` accepts
 /// `"   "`.
 ///
-/// ```rust,ignore
+/// ```rust,no_run
+/// use loco_rs::prelude::*;
+/// use serde::Deserialize;
+///
 /// #[derive(Deserialize, Validate)]
 /// struct CreatePost {
 ///     #[validate(custom(function = "loco_rs::validation::not_blank"))]

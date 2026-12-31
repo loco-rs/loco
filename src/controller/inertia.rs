@@ -6,7 +6,7 @@
 //! alone, per the [Inertia protocol](https://inertiajs.com/the-protocol) as
 //! the version 3 client speaks it.
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! pub async fn show(inertia: Inertia, Path(id): Path<i64>) -> Result<Response> {
 //!     let post = Post::published().find(id).await?;
 //!     inertia.render("Posts/Show", PostView::new(&post))
@@ -91,7 +91,7 @@ const NOT_BUILT: &str = "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\
 /// The app's Inertia settings, registered in
 /// [`Hooks::after_context`](crate::app::Hooks::after_context):
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// ctx.shared_store.insert(InertiaConfig::from_file("frontend/dist/index.html"));
 /// ```
 #[derive(Debug, Clone)]
@@ -234,7 +234,7 @@ impl Inertia {
     /// Send `session` with the response: what the handler changed in it, and
     /// its flash.
     ///
-    /// ```rust,ignore
+    /// ```rust,ignore (needs an app)
     /// let session = session.flash("notice", "Post was created.")?;
     /// inertia.session(session)?.redirect(&path(show, &post)?)
     /// ```

@@ -4250,7 +4250,7 @@ impl<M: Model, T> Changes<M, T> {
     /// takes a value or an expression that cannot be NULL, a nullable one also `Some(..)` and
     /// `None`. A polymorphic reference takes its target (`None` clears kind and key), a decimal
     /// column a [`DecimalInput`] cast as Rails' decimal attribute.
-    /// A [`Key`](crate::write::dirty::Key) that [`writes`](crate::write::dirty::Key::writes) changes that key of the
+    /// A [`Key`] that [`writes`](crate::write::dirty::Key::writes) changes that key of the
     /// document, in the changeset of one record.
     /// The key, the lock version and a readonly column cannot be set.
     #[must_use]

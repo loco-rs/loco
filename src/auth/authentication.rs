@@ -5,7 +5,7 @@
 //! the rest ([`SessionUser::on_signed_out`]). An app protects everything and
 //! names what is open, as `allow_unauthenticated_access` does:
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! pub fn draw(routes: &mut RouteSet) {
 //!     routes.layer(RequireAuthentication);
 //!     routes.resources(resources!(controllers::posts));
@@ -17,7 +17,7 @@
 //!
 //! Who is signed in is decided by the app's user model, named once:
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! fn authentication() -> Authentication {
 //!     Authentication::by::<User>()
 //! }

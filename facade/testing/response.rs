@@ -65,7 +65,7 @@ fn named(status: StatusCode) -> String {
 /// Asserts the status of a response. Unlike `assert_status`, a failure shows
 /// where the response redirects to, or its body.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// assert_response(&app.request.get("/posts").await, Expected::Success);
 /// assert_response(&app.request.post("/posts").await, 422);
 /// ```

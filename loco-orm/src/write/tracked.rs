@@ -454,7 +454,7 @@ impl<M: Model + Clone> Tracked<M> {
 impl<M: Writable + Keyed + Clone> Tracked<M> {
     /// The changeset that writes what changed, in place or with [`set`](Self::set) (Rails `save`):
     ///
-    /// ```ignore
+    /// ```rust,ignore (needs an app)
     /// let mut topic = Tracked::new(topic);
     /// topic.content.push_str("!");
     /// let topic = topic.change().update().on(&db).await?;

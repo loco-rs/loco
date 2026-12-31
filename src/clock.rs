@@ -7,7 +7,7 @@
 //!
 //! Read the time through the clock:
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! // anywhere with a ctx
 //! if sent_at + chrono::Duration::minutes(15) < ctx.clock.now() { /* expired */ }
 //! // code without a ctx (a model method called from a handler)
@@ -16,7 +16,7 @@
 //!
 //! and move it in tests:
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! ctx.clock.travel(chrono::Duration::hours(2));
 //! ctx.clock.travel_to(Utc.with_ymd_and_hms(2030, 1, 1, 0, 0, 0).unwrap());
 //! ctx.clock.freeze();
@@ -117,7 +117,7 @@ impl Clock {
     /// The router already does this for every request. Use it in a test that
     /// calls a model or other ctx-less code directly:
     ///
-    /// ```rust,ignore
+    /// ```rust,ignore (needs an app)
     /// ctx.clock.travel(chrono::Duration::minutes(31));
     /// let found = ctx.clock.scope(User::find_by_reset_token(token)).await;
     /// ```

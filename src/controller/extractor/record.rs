@@ -4,7 +4,7 @@
 //! finds the record and answers `404` when there is none. A handler that
 //! takes it gets the record; one that does not never pays for the lookup.
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! use loco_rs::prelude::*;
 //!
 //! pub async fn update(Record(post): Record<Post>, Json(params): Json<PostParams>) -> Result<Response> {

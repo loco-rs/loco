@@ -13,7 +13,7 @@
 //! Recordings live in the context's shared store, so tests that build their
 //! own context do not see each other's deliveries.
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! use loco_rs::notifications::testing;
 //!
 //! QueuePaused { by: "ana".into() }.deliver_later(&ctx).await;

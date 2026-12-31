@@ -4,7 +4,7 @@
 //! [`OAuthHandler`] to turn an [`Identity`] into a user, and mount
 //! [`routes`]:
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! use loco_rs::{auth::oauth::{self, Identity, OAuthHandler, SignIn}, prelude::*};
 //!
 //! pub struct SignInWithOAuth;

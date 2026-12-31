@@ -202,7 +202,7 @@ impl Vars {
     /// Asks `question` before a task does what cannot be undone, and returns
     /// when the answer is yes. `--yes` answers without asking.
     ///
-    /// ```rust,ignore
+    /// ```rust,ignore (needs an app)
     /// vars.confirm(&format!("Delete {}?", user.email)).await?;
     /// user.destroy().await?;
     /// ```

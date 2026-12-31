@@ -328,7 +328,7 @@ impl TestApp {
 /// Boots the app `H` for a test. Await it for a [`TestApp`] whose database
 /// changes are rolled back when the test ends:
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// use myapp::app::App;
 /// use loco_rs::testing::prelude::*;
 ///

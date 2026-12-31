@@ -168,7 +168,7 @@ mod plain_impls;
 /// `cargo loco console` then runs `post.publish()`. Calling one that is not marked says to mark it. Without the
 /// `console` feature the block is only the methods themselves.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// #[console]
 /// impl Post {
 ///     #[console]

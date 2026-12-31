@@ -9,9 +9,10 @@
 //! channel never blocks or fails the request that triggered it, and each
 //! channel is retried on its own (a Slack outage does not re-send the email).
 //!
-//! ```rust,ignore
+//! ```rust,no_run
 //! use loco_rs::prelude::*;
 //! use loco_rs::notifications::{Channel, Message, Notifier};
+//! use serde::Serialize;
 //!
 //! #[derive(Serialize)]
 //! pub struct QueuePaused {
@@ -29,9 +30,11 @@
 //!     }
 //! }
 //!
+//! # async fn run(ctx: AppContext) {
 //! QueuePaused { by: "ana".into(), reason: "deploy freeze".into() }
 //!     .deliver_later(&ctx)
 //!     .await;
+//! # }
 //! ```
 
 mod channel;

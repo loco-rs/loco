@@ -180,7 +180,10 @@ impl Config {
     /// `serde_json::from_value(..).ok().unwrap_or_default()`, cannot tell a
     /// missing block from a typo'd one and quietly runs on defaults.
     ///
-    /// ```ignore
+    /// ```rust,no_run
+    /// use serde::Deserialize;
+    ///
+    /// # fn run(config: &loco_rs::config::Config) -> loco_rs::Result<()> {
     /// #[derive(Debug, Default, Deserialize)]
     /// #[serde(default)]
     /// struct Settings {
@@ -188,6 +191,7 @@ impl Config {
     /// }
     ///
     /// let settings: Settings = config.settings()?;
+    /// # Ok(()) }
     /// ```
     ///
     /// # Errors
@@ -230,10 +234,11 @@ impl Config {
     ///
     /// # Example
     ///
-    /// ```rust,ignore
+    /// ```rust,no_run
     /// use loco_rs::{config::Config, environment::Environment};
     ///
     /// let config = Config::new(&Environment::Development)?;
+    /// # Ok::<(), loco_rs::Error>(())
     /// ```
     pub fn new(env: &Environment) -> Result<Self> {
         let config = Self::from_folder(env, get_default_folder().as_path())?;
@@ -249,11 +254,12 @@ impl Config {
     ///
     /// # Example
     ///
-    /// ```rust,ignore
+    /// ```rust,no_run
     /// use loco_rs::{config::Config, environment::Environment};
     /// use std::path::Path;
     ///
     /// let config = Config::from_folder(&Environment::Development, Path::new("config"))?;
+    /// # Ok::<(), loco_rs::Error>(())
     /// ```
     pub fn from_folder(env: &Environment, path: &Path) -> Result<Self> {
         // `.env*` files feed `get_env` below. Every entry point (CLI,

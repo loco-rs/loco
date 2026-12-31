@@ -18,7 +18,7 @@
 //!
 //! or from code, where the whole app can reach it:
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! let password = ctx.credential("smtp.password");   // Option<String>
 //! ```
 //!

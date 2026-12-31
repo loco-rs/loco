@@ -3,15 +3,3 @@ error[E0425]: cannot find value `show` in module `posts`
    |
 15 |     let _ = path(posts::show, 1);
    |                         ^^^^ not found in `posts`
-   |
-help: consider importing one of these functions
-   |
- 4 + use loco_core::controller::jobs_dashboard::show;
-   |
- 4 + use loco_rs::controller::jobs_dashboard::show;
-   |
-help: if you import `show`, refer to it directly
-   |
-15 -     let _ = path(posts::show, 1);
-15 +     let _ = path(show, 1);
-   |

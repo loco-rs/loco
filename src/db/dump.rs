@@ -13,7 +13,7 @@ use crate::{errors::Error, Result};
 
 /// Write every row of `M` to a YAML file, which [`seed`](super::seed) loads back unchanged.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// async fn dump(ctx: &AppContext, base: &Path) -> Result<()> {
 ///     db::dump::<User>(&ctx.db, &base.join("users.yaml")).await
 /// }

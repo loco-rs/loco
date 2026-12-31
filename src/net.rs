@@ -19,13 +19,15 @@
 //!   (`http://127.0.0.1/`), which never reaches a resolver. Call it before
 //!   sending.
 //!
-//! ```rust,ignore
+//! ```rust,no_run
 //! use loco_rs::{net::OutboundGuard, Error};
 //!
+//! # async fn run(url: String, payload: String) -> loco_rs::Result<()> {
 //! let guard = OutboundGuard::default();
 //! guard.check_url(&url)?;
 //! let client = guard.apply(reqwest::Client::builder()).build().map_err(Error::wrap)?;
 //! client.post(&url).json(&payload).send().await.map_err(Error::wrap)?;
+//! # Ok(()) }
 //! ```
 //!
 //! The guarded client does not use `HTTP_PROXY`/`HTTPS_PROXY`, even for

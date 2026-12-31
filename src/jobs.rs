@@ -5,7 +5,7 @@
 //! and found again when the job runs (Rails' Global ID), so the job sees the
 //! row as it is then, not as it was when queued.
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! pub struct NotifyCommentersJob;
 //!
 //! impl Job for NotifyCommentersJob {
@@ -25,7 +25,7 @@
 //! [`Job::set`] changes one enqueue: when it runs, on which queue, how
 //! urgently, or at most once per key (Rails' `set`):
 //!
-//! ```rust,ignore
+//! ```rust,ignore (needs an app)
 //! NotifyCommentersJob::set()
 //!     .wait(Duration::from_secs(600))
 //!     .perform_later(&ctx, &post)
@@ -152,7 +152,7 @@ where
 /// A plain argument goes in the same `Json` a handler uses, and is queued as
 /// its JSON: a count, a string, a struct of ids.
 ///
-/// ```rust,ignore
+/// ```rust,ignore (needs an app)
 /// impl Job for ResizeJob {
 ///     type Args = Json<ResizeArgs>;
 ///     async fn perform(ctx: &AppContext, Json(args): Json<ResizeArgs>) -> Result<()> { .. }
