@@ -460,6 +460,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_writer_that_waits_with_a_connection_is_seen_until_its_turn() {
+        let queue = WriteQueue {
+            gate: Arc::new(Semaphore::new(1)),
+            seats: Arc::default(),
+            limit: Duration::from_secs(60),
+        };
+        for seated in [true, false] {
+            let turn = queue.turn(&mut Duration::default(), seated).await.unwrap();
+            assert!(!queue.is_seated());
+            let mut waited = Duration::ZERO;
+            let writer = queue.turn(&mut waited, seated);
+            let watch = async {
+                tokio::task::yield_now().await;
+                assert_eq!(queue.is_seated(), seated);
+                drop(turn);
+            };
+            let (next, ()) = tokio::join!(writer, watch);
+            assert!(!queue.is_seated());
+            drop(next.unwrap());
+        }
+    }
+
+    #[tokio::test]
     async fn a_connection_keeps_its_turn_for_a_transaction_that_writes() {
         let queue = WriteQueue {
             gate: Arc::new(Semaphore::new(1)),
