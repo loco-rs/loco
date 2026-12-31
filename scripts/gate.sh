@@ -329,7 +329,7 @@ stage_lib-tests() {
 }
 
 # The framework once more without `embedded-assets` (its on-disk view engine and static
-# files), and without a database or Redis: each compiles tests `--all-features` leaves out.
+# files) or Redis, and without a database: each compiles tests `--all-features` leaves out.
 NOT_EMBEDDED=auth,cli,sqlite,postgres,compression-full,testing,testing-html,storage-s3,storage-azure,storage-gcs,redis
 NO_DATABASE=auth,cli,compression-full,testing,redis
 
@@ -341,8 +341,8 @@ stage_tests() {
   run need_redis; run need_postgres; run need_pgbouncer; run fresh_database gate_tests
   run_tests . --all-features --workspace --exclude loco-gen --exclude loco "${CONFORMANCE[@]/#/--exclude=}"
   run_tests . -p loco-core -p loco-rs --lib --features serde_json/arbitrary_precision bgworker::tests
-  run_tests . -p loco-core -p loco-rs --lib --tests --no-default-features --features "$NOT_EMBEDDED"
-  run_tests . -p loco-core -p loco-rs --lib --no-default-features --features "${NO_DATABASE%,redis}"
+  run_tests . -p loco-core -p loco-rs --lib --tests --no-default-features --features "${NOT_EMBEDDED%,redis}"
+  run_tests . -p loco-core -p loco-rs --lib --no-default-features --features "$NO_DATABASE"
 }
 
 stage_conformance() {
