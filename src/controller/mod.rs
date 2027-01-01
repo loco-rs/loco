@@ -241,7 +241,7 @@ fn validation_error_response(
                 error: None,
                 description: None,
                 errors: Some(Box::new(
-                    serde_json::to_value(&errors.errors).unwrap_or_default(),
+                    serde_json::to_value(without_secrets(errors)).unwrap_or_default(),
                 )),
             },
         ),
@@ -256,6 +256,31 @@ fn validation_error_response(
             },
         ),
     }
+}
+
+/// The failures by field for the `400` body, whose `params` hold what was sent:
+/// not for the names in `logger.filter_parameters`, nor for two fields that had to match, as the
+/// other one may be a password.
+fn without_secrets(
+    errors: &crate::validation::ModelValidationErrors,
+) -> std::collections::BTreeMap<String, Vec<crate::validation::ValidationError>> {
+    let mut fields = errors.errors.clone();
+    crate::logger::filter::with_current(|filter| {
+        for (name, failures) in &mut fields {
+            let last = name.rsplit('.').next().unwrap_or(name);
+            let secret = filter.matches(name) || filter.matches(last);
+            for failure in failures {
+                if secret || failure.code == "must_match" {
+                    for sent in ["value", "other"] {
+                        if let Some(value) = failure.params.get_mut(sent) {
+                            *value = "[FILTERED]".into();
+                        }
+                    }
+                }
+            }
+        }
+    });
+    fields
 }
 
 /// The body of a `422` for loco-orm's validation errors: an [`ErrorDetail`] whose `errors`
@@ -716,6 +741,46 @@ mod tests {
     use axum::body::to_bytes;
 
     use super::*;
+
+    #[tokio::test]
+    async fn the_legacy_body_leaves_out_secrets() {
+        let failure = |code: &str| crate::validation::ValidationError {
+            code: code.to_string(),
+            message: None,
+            params: [("min", 12), ("value", 7), ("other", 7)]
+                .map(|(name, value)| (name.to_string(), value.into()))
+                .into(),
+        };
+        let errors = crate::validation::ModelValidationErrors {
+            errors: [
+                ("name", "length"),
+                ("password", "length"),
+                ("account.secret", "length"),
+                ("again", "must_match"),
+            ]
+            .map(|(name, code)| (name.to_string(), vec![failure(code)]))
+            .into(),
+        };
+        let scope = std::sync::Arc::new(scope::Scope {
+            errors: Some(std::sync::Arc::new(crate::config::Errors {
+                validation_response: ValidationResponse::Legacy,
+                ..crate::config::Errors::default()
+            })),
+            ..scope::Scope::default()
+        });
+        let (status, detail) = scope
+            .run(async { validation_error_response(&errors) })
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let body = detail.errors.unwrap();
+        assert_eq!(body["name"][0]["params"]["value"], 7);
+        for name in ["password", "account.secret", "again"] {
+            let params = &body[name][0]["params"];
+            assert_eq!(params["min"], 12, "{name}");
+            assert_eq!(params["value"], "[FILTERED]", "{name}");
+            assert_eq!(params["other"], "[FILTERED]", "{name}");
+        }
+    }
 
     /// A command prints its result on stdout, so the backtrace of an error
     /// answered in-process goes to stderr. Run in a process of its own, whose

@@ -188,10 +188,6 @@ async fn body(user: User) -> Result<Post> {
 Ok(post)
 }
 === recipes/model-and-migration.md: counter_cache
-use crate::models::{tag::Tag, user::User};
-#[model(crate = loco_rs::orm)]
-#[belongs_to(post: Post)]
-pub struct Comment { pub id: Id<Comment> }
 #[model(crate = loco_rs::orm)]
 pub struct Attachment {
     pub id: Id<Attachment>,

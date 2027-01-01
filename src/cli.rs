@@ -1155,10 +1155,20 @@ fn typed() -> Vec<String> {
 }
 
 /// Record an allowed production write, with the code it runs, once the config
-/// says which parameters to filter. Nothing of the command has run yet.
-fn record(audit: Option<&Audit>, config: &Config, code: Option<&str>) -> Result<(), CliError> {
+/// says which parameters to filter, and the app which columns it encrypts.
+/// Nothing of the command has run yet.
+fn record(
+    audit: Option<&Audit>,
+    hooks: AnyApp,
+    config: &Config,
+    code: Option<&str>,
+) -> Result<(), CliError> {
     let Some(audit) = audit else { return Ok(()) };
     logger::filter::install(config.logger.filter_parameters.as_deref());
+    #[cfg(loco_db)]
+    logger::filter::add_encrypted_columns(hooks);
+    #[cfg(not(loco_db))]
+    let _ = hooks;
     audit.record(code)?;
     audit.announce();
     Ok(())
@@ -2089,7 +2099,7 @@ async fn run_command(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
         audit = gate_on(&mut cli, &environment, target.as_ref(), typed())?;
     }
     let code = code_to_run(&cli.command)?;
-    record(audit.as_ref(), &config, code.as_deref())?;
+    record(audit.as_ref(), hooks, &config, code.as_deref())?;
 
     if let Some(reply) =
         database_before_boot(hooks, &cli.command, &environment, &config, audit.as_ref()).await?
@@ -2829,7 +2839,7 @@ async fn main_with(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
     if writes_log(&cli.command) {
         crate::say::write_json_log(&config.logger);
     }
-    record(audit.as_ref(), &config, None)?;
+    record(audit.as_ref(), hooks, &config, None)?;
     let unsafe_config = check_production_config(&cli.command, &environment, &config)?;
     let app_context = create_context_of(hooks, &environment, config)
         .await
@@ -4042,6 +4052,57 @@ mod tests {
             start_mode_from_flags(all, server_and_worker, worker, scheduler),
             expected
         );
+    }
+
+    /// The record is written before the app starts, which is what reads the
+    /// names of its encrypted columns otherwise. In a process of its own, for
+    /// the environment and the output.
+    #[cfg(loco_db)]
+    #[test]
+    fn an_encrypted_column_is_not_in_the_audit_record() {
+        const CHILD: &str = "LOCO_TEST_RECORDS_A_WRITE";
+        struct App;
+        impl Hooks for App {
+            fn app_name() -> &'static str {
+                "encrypted_column"
+            }
+            fn migrations() -> crate::orm::migrate::Migrations {
+                crate::orm::migrate::Migrations::new().__encrypted_columns(&["diary"])
+            }
+            fn routes(_routes: &mut crate::controller::RouteSet) {}
+        }
+        if std::env::var_os(CHILD).is_some() {
+            let config = crate::tests_cfg::config::test_config();
+            let hooks = crate::app::object::hooks_of::<App>();
+            let code = "sql(\"UPDATE patients SET diary = 'canary'\")";
+            for (command, code) in [
+                ("task patient:create diary:canary", None),
+                ("eval", Some(code)),
+            ] {
+                let audit = require_write(command, true, &Environment::Production).unwrap();
+                record(audit.as_ref(), hooks, &config, code).unwrap();
+            }
+            return;
+        }
+        let dir = tree_fs::TreeBuilder::default().create().unwrap();
+        let file = dir.root.join("audit.jsonl");
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "--nocapture"])
+            .arg("cli::tests::an_encrypted_column_is_not_in_the_audit_record")
+            .env(CHILD, "1")
+            .env(crate::env_vars::ACTOR, "ada")
+            .env(crate::env_vars::AUDIT_LOG, &file)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{stderr}");
+        let records = std::fs::read_to_string(&file).unwrap();
+        assert_eq!(records.lines().count(), 2, "{records}");
+        assert_eq!(records.matches("[FILTERED]").count(), 2, "{records}");
+        assert!(stderr.contains("audit: actor="), "{stderr}");
+        for said in [records.as_str(), &stderr] {
+            assert!(!said.contains("canary"), "{said}");
+        }
     }
 
     #[cfg(loco_db)]

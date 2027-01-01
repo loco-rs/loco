@@ -595,6 +595,8 @@ into `Error` automatically, so a model call is just `.await?`.
 Return typed errors so the right status comes out:
 
 ```rust
+use axum::http::HeaderMap;
+
 #[debug_handler]
 pub async fn show(Path(title): Path<String>, headers: HeaderMap) -> Result<Response> {
     if title.len() > 100 {
