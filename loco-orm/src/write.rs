@@ -2317,14 +2317,15 @@ where
     touch_rows_with::<P, E>(filter, &[], None, None, db).await
 }
 
-/// `later`: the parent's key, for a touch that Rails queues with `touch_later`: inside a
-/// transaction, for a parent with no callbacks to run, the `UPDATE` waits for the end of the
-/// transaction and one `UPDATE` covers repeated touches of the same parent.
 /// Whether a touched row of `P` has callbacks to run (so its touch cannot be queued).
 const fn listens_for<P: Model>() -> bool {
     P::HOOKED || P::TOUCHES
 }
 
+/// `later`: the parent's key, for a touch that Rails queues with `touch_later`: inside a
+/// transaction, for a parent with no callbacks to run, the `UPDATE` waits for the end of the
+/// transaction and one `UPDATE` covers repeated touches of the same parent.
+#[allow(clippy::too_many_lines)]
 async fn touch_rows_with<P, E>(
     filter: Node,
     extra: &[&'static str],

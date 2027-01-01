@@ -51,7 +51,7 @@ use crate::config::Timeouts;
 const BACKLOG: u32 = 65_535;
 
 /// `TcpListener::bind`, which has a queue of 1024, with one of [`BACKLOG`].
-pub(crate) async fn listen(address: &str) -> std::io::Result<TcpListener> {
+pub async fn listen(address: &str) -> std::io::Result<TcpListener> {
     let mut failed = None;
     for address in tokio::net::lookup_host(address).await? {
         let bound = if address.is_ipv4() {

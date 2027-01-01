@@ -2889,7 +2889,7 @@ const fn no_owner(dialect: crate::error::Dialect) -> Error {
     }
 }
 
-/// The number of rows a has_many relation reaches from each parent, loaded next to the parents
+/// The number of rows a `has_many` relation reaches from each parent, loaded next to the parents
 /// by [`Query::with_count`]: one statement per chunk of parents, whatever the
 /// number of parents, and a parent with no related row counts `0`.
 ///

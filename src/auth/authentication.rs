@@ -302,7 +302,7 @@ async fn permit<U: SessionUser>(parts: &mut Parts, may: fn(&U) -> bool) -> Resul
 }
 
 /// Whether the layer of this type name asks for a sign-in.
-pub(crate) fn asks_for_sign_in(layer: &str) -> bool {
+pub fn asks_for_sign_in(layer: &str) -> bool {
     let of_user = std::any::type_name::<RequireUser<()>>();
     let of_user = of_user.trim_end_matches("()>");
     layer == std::any::type_name::<RequireAuthentication>() || layer.starts_with(of_user)

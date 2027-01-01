@@ -901,7 +901,7 @@ pub(crate) fn assigned(
     }
 }
 
-fn is_number(cast: &crate::types::Bind) -> bool {
+const fn is_number(cast: &crate::types::Bind) -> bool {
     use crate::types::Bind;
     matches!(
         cast,
