@@ -11,7 +11,7 @@ use std::sync::{Arc, OnceLock};
 #[cfg(loco_db)]
 use loco_orm::{Db, Protection};
 
-#[cfg(any(feature = "redis", test))]
+#[cfg(feature = "redis")]
 use crate::cache::Cache;
 use crate::{
     bgworker::Queue,
@@ -154,7 +154,7 @@ impl Held {
     }
 
     /// `cache`, for reads.
-    #[cfg(any(feature = "redis", test))]
+    #[cfg(feature = "redis")]
     pub fn cache(&self, cache: Arc<Cache>) -> Arc<Cache> {
         match &self.refusals {
             Some(refusals) => Arc::new(contain::read_only_cache(cache, refusals)),

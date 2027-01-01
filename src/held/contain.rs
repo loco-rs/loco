@@ -34,7 +34,7 @@ use crate::{
     },
     Error, Result,
 };
-#[cfg(any(feature = "redis", test, all(feature = "console", loco_db)))]
+#[cfg(any(feature = "redis", all(feature = "console", loco_db)))]
 use crate::{
     cache::{drivers::CacheDriver, Cache, CacheError, CacheResult},
     clock::Clock,
@@ -176,7 +176,7 @@ pub fn read_only_queue(inner: Option<Arc<Queue>>, refusals: &Refusals) -> Queue 
     }))
 }
 
-#[cfg(any(feature = "redis", test, all(feature = "console", loco_db)))]
+#[cfg(any(feature = "redis", all(feature = "console", loco_db)))]
 pub fn read_only_cache(inner: Arc<Cache>, refusals: &Refusals) -> Cache {
     Cache::new(Box::new(ReadOnlyCache {
         inner,
@@ -522,13 +522,13 @@ impl StoreDriver for ReadOnlyStore {
     }
 }
 
-#[cfg(any(feature = "redis", test, all(feature = "console", loco_db)))]
+#[cfg(any(feature = "redis", all(feature = "console", loco_db)))]
 struct ReadOnlyCache {
     inner: Arc<Cache>,
     refusals: Refusals,
 }
 
-#[cfg(any(feature = "redis", test, all(feature = "console", loco_db)))]
+#[cfg(any(feature = "redis", all(feature = "console", loco_db)))]
 impl ReadOnlyCache {
     fn refuse<T>(&self, what: &str, key: &str) -> CacheResult<T> {
         let message = self
@@ -538,7 +538,7 @@ impl ReadOnlyCache {
     }
 }
 
-#[cfg(any(feature = "redis", test, all(feature = "console", loco_db)))]
+#[cfg(any(feature = "redis", all(feature = "console", loco_db)))]
 #[async_trait]
 impl CacheDriver for ReadOnlyCache {
     async fn ping(&self) -> CacheResult<()> {
