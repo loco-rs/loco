@@ -895,37 +895,34 @@ impl SqlType for i128 {
     }
 }
 
-/// Write `value` for a `jsonb` column. `jsonb` keeps numbers as decimals, so a float too large to
-/// have a fraction would read back as an integer: it is written with one.
-pub(crate) fn write_jsonb(
+/// Write `value` as Rails does: a float in Ruby's form (`1.0e+20`, `1.0e-05`). `jsonb` keeps the
+/// digits it is given, and a JSON column of SQLite the text.
+pub(crate) fn write_json(
     out: impl std::io::Write,
     value: &serde_json::Value,
 ) -> serde_json::Result<()> {
-    struct WholeFloats;
-    impl serde_json::ser::Formatter for WholeFloats {
+    struct RubyFloats;
+    impl serde_json::ser::Formatter for RubyFloats {
         fn write_f64<W: ?Sized + std::io::Write>(
             &mut self,
             out: &mut W,
             v: f64,
         ) -> std::io::Result<()> {
-            if v.abs() >= 1e16 {
-                write!(out, "{v:.1}")
-            } else {
+            if v == 0.0 || (1e-4..1e16).contains(&v.abs()) {
                 serde_json::ser::CompactFormatter.write_f64(out, v)
+            } else {
+                out.write_all(ruby_float_text(v).as_bytes())
             }
         }
     }
-    value.serialize(&mut serde_json::Serializer::with_formatter(
-        out,
-        WholeFloats,
-    ))
+    value.serialize(&mut serde_json::Serializer::with_formatter(out, RubyFloats))
 }
 
-/// [`write_jsonb`] into a string.
-pub(crate) fn jsonb_text(value: &serde_json::Value) -> String {
+/// [`write_json`] into a string.
+pub(crate) fn json_text(value: &serde_json::Value) -> String {
     let mut out = Vec::new();
     // Writing to a `Vec` cannot fail, and JSON text is UTF-8.
-    let _ = write_jsonb(&mut out, value);
+    let _ = write_json(&mut out, value);
     String::from_utf8(out).unwrap_or_default()
 }
 
@@ -2129,6 +2126,22 @@ attribute_input_from!(
     // `30.minutes.to_i`.
     chrono::Duration => Int(|v: chrono::Duration| v.num_seconds()),
 );
+impl AttributeInput {
+    /// What Ruby has for it: a JSON null, boolean, number or string is the plain value.
+    pub(crate) fn ruby_value(self) -> Self {
+        use serde_json::Value;
+        match self {
+            Self::Json(Value::Null) => Self::Nil,
+            Self::Json(Value::Bool(b)) => Self::Bool(b),
+            Self::Json(Value::Number(n)) => n
+                .as_i64()
+                .map_or_else(|| Self::Float(n.as_f64().unwrap_or(0.0)), Self::Int),
+            Self::Json(Value::String(s)) => Self::Text(s),
+            other => other,
+        }
+    }
+}
+
 impl<T: Into<Self>> From<Option<T>> for AttributeInput {
     fn from(v: Option<T>) -> Self {
         v.map_or(Self::Nil, Into::into)
@@ -2648,16 +2661,7 @@ where
                 .collect(),
             AttributeInput::Json(serde_json::Value::Array(a)) => a
                 .into_iter()
-                .map(|v| match v {
-                    serde_json::Value::Null => AttributeInput::Nil,
-                    serde_json::Value::Bool(b) => AttributeInput::Bool(b),
-                    serde_json::Value::Number(n) => n.as_i64().map_or_else(
-                        || AttributeInput::Float(n.as_f64().unwrap_or(0.0)),
-                        AttributeInput::Int,
-                    ),
-                    serde_json::Value::String(s) => AttributeInput::Text(s),
-                    other => AttributeInput::Json(other),
-                })
+                .map(|v| AttributeInput::Json(v).ruby_value())
                 .collect(),
             _ => Vec::new(),
         };

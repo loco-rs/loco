@@ -255,7 +255,7 @@ fn array_element(out: &mut String, element: Element, item: &Bind) -> Option<()> 
         (Element::Double, Bind::F64(v)) => float(out, *v),
         (Element::Uuid, Bind::Uuid(v)) => write!(out, "{}", v.hyphenated()).ok()?,
         (Element::Json, Bind::Json(v)) => {
-            let text = v.to_string();
+            let text = crate::types::json_text(v);
             if text.contains('\0') {
                 return None;
             }

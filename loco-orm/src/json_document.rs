@@ -27,7 +27,7 @@ pub fn of<T: Serialize + DeserializeOwned + 'static>(value: &T) -> Result<Value,
 pub fn text_of<T: Serialize + DeserializeOwned + 'static>(value: &T) -> Result<String, String> {
     let document = of(value)?;
     match too_deep(&document) {
-        None => Ok(document.to_string()),
+        None => Ok(crate::types::json_text(&document)),
         Some(message) => Err(message),
     }
 }

@@ -396,8 +396,7 @@ impl sqlx::Encode<'_, sqlx::Postgres> for Untyped<'_> {
 type Query =
     sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>;
 
-/// A JSON document sent as `jsonb`. A whole float keeps a fraction digit (`1e16` goes out as
-/// `10000000000000000.0`): `jsonb` stores numbers as `numeric` and would hand it back as an integer.
+/// A JSON document sent as `jsonb`.
 struct Document<'a>(&'a serde_json::Value);
 
 impl sqlx::Type<sqlx::Postgres> for Document<'_> {
@@ -419,7 +418,7 @@ impl sqlx::Encode<'_, sqlx::Postgres> for Document<'_> {
     ) -> std::result::Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
         // The version byte of `jsonb`'s binary form.
         buf.push(1);
-        crate::types::write_jsonb(&mut **buf, self.0)?;
+        crate::types::write_json(&mut **buf, self.0)?;
         Ok(sqlx::encode::IsNull::No)
     }
 }

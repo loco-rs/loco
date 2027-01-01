@@ -164,6 +164,28 @@ async fn an_assigned_value_is_cast_and_kept_as_given() {
 }
 
 #[tokio::test]
+async fn a_json_scalar_is_assigned_as_the_plain_value() {
+    use serde_json::json;
+    for db in posts("own_ui_json_scalar").await {
+        let new = Post::new()
+            .assign(Post::title, json!("Red"))
+            .and_then(|p| p.assign(Post::views, json!("7")))
+            .and_then(|p| p.assign(Post::state, json!("live")))
+            .and_then(|p| p.assign(Post::shown, json!(true)))
+            .and_then(|p| p.assign(Post::day, json!("2026-01-02")))
+            .and_then(|p| p.assign(Post::city, json!(null)))
+            .unwrap();
+        let post = new.create().on(&db).await.unwrap();
+        assert_eq!(
+            (post.title.as_deref(), post.views, post.state, post.shown),
+            (Some("Red"), Some(7), Some(State::Live), Some(Shown::On))
+        );
+        assert_eq!(post.day, Date::from_ymd_opt(2026, 1, 2));
+        assert_eq!(post.city, None);
+    }
+}
+
+#[tokio::test]
 async fn an_assigned_time_keeps_its_day_until_it_is_stored() {
     let parts = [("clock(4i)", "16"), ("clock(5i)", "24")];
     let utc = |clock: Option<Attr<ZonedTimeOfDayAttr>>| clock.unwrap().0.utc().to_rfc3339();

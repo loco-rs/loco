@@ -309,7 +309,8 @@ fn assigned<M: Model, C: Column<Model = M>>(bind: &Bind) -> Option<C::Type> {
 /// say: `numeric(10, 2)` rounds a decimal with more places, `varchar(5)` drops trailing spaces
 /// past its limit, `char(4)` pads. The update reads its row back, so the record holds what is
 /// stored. A field that casts for itself (`#[column(decimal(P, S))]`) already holds that. A JSON
-/// column of SQLite keeps the document `1.0` as the number 1.
+/// column of SQLite keeps the document `1.0` as the number 1, and `jsonb` keeps `1.0e+16` as an
+/// integer.
 fn recast_by_the_column(
     sets: &[(&'static str, Node)],
     dialect: Dialect,
@@ -317,7 +318,8 @@ fn recast_by_the_column(
 ) -> bool {
     let postgres = dialect == Dialect::Postgres;
     sets.iter().any(|(name, node)| match node {
-        Node::Bind(Bind::Json(serde_json::Value::Number(v))) => !postgres && v.is_f64(),
+        Node::Bind(Bind::Json(document)) if postgres => holds_a_large_float(document),
+        Node::Bind(Bind::Json(serde_json::Value::Number(v))) => v.is_f64(),
         Node::Bind(Bind::Decimal(value)) if postgres && value.scale() > 0 => {
             let fine = Bind::Decimal(rust_decimal::Decimal::new(1, 28));
             normalize.is_none_or(|normalize| normalize(name, fine.clone()) == fine)
@@ -329,6 +331,17 @@ fn recast_by_the_column(
         }
         _ => false,
     })
+}
+
+/// Whether the JSON document has a float that is written with a positive exponent.
+fn holds_a_large_float(document: &serde_json::Value) -> bool {
+    use serde_json::Value;
+    match document {
+        Value::Number(n) => n.is_f64() && n.as_f64().is_some_and(|f| f.abs() >= 1e16),
+        Value::Array(items) => items.iter().any(holds_a_large_float),
+        Value::Object(fields) => fields.values().any(holds_a_large_float),
+        _ => false,
+    }
 }
 
 /// A value the server stores in another form than it was sent: a PostgreSQL range is

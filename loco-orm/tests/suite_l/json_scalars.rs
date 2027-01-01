@@ -100,3 +100,44 @@ async fn a_bare_number_keeps_every_digit() {
         }
     }
 }
+
+/// The text Rails 8.1 leaves in the column for the same documents.
+#[tokio::test]
+async fn a_float_is_stored_with_the_digits_rails_stores() {
+    let floats = json!([1e15, 1e16, 1e20, 1e23, 1.1e25, -1.5e22, 1e-4, 1e-5, 1.5e-7, 0.0, 2.0]);
+    let sqlite_text = "[1000000000000000.0,1.0e+16,1.0e+20,1.0e+23,1.1e+25,-1.5e+22,0.0001,\
+                       1.0e-05,1.5e-07,0.0,2.0]";
+    let pg_text = "[1000000000000000.0, 10000000000000000, 100000000000000000000, \
+                   100000000000000000000000, 11000000000000000000000000, \
+                   -15000000000000000000000, 0.0001, 0.000010, 0.00000015, 0.0, 2.0]";
+    let mut all = vec![(sqlite().await, "doc", sqlite_text)];
+    if let Some(db) = pg("json_float_digits").await {
+        all.push((db, "doc::text", pg_text));
+    }
+    for (db, column, text) in &all {
+        Migrator::new(
+            db,
+            Migrations::new().add(20_240_101_000_001, "create", CreateJsonScalars),
+        )
+        .up()
+        .await
+        .unwrap();
+        // One row goes by INSERT, many by COPY where the server has it.
+        JsonScalar::new()
+            .set(JsonScalar::doc, floats.clone())
+            .create()
+            .on(db)
+            .await
+            .unwrap();
+        let many = (0..300).map(|_| JsonScalar::new().set(JsonScalar::doc, floats.clone()));
+        JsonScalar::insert_all(many).run().on(db).await.unwrap();
+        let other = JsonScalar::filter(raw::condition(&format!("{column} <> '{text}'")))
+            .count()
+            .on(db)
+            .await
+            .unwrap();
+        assert_eq!((other, JsonScalar::count().on(db).await.unwrap()), (0, 301));
+        let found = JsonScalar::filter(JsonScalar::doc.eq(floats.clone())).count();
+        assert_eq!(found.on(db).await.unwrap(), 301);
+    }
+}

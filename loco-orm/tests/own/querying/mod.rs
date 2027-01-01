@@ -69,6 +69,7 @@ mod taken_off;
 mod tallied;
 mod text;
 mod typed;
+mod unique_and_deleted;
 mod unlinked;
 mod unprepared;
 mod untyped_input;

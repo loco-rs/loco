@@ -367,7 +367,7 @@ fn exact_literal(bind: &Bind, dialect: Dialect, under_cast: bool) -> Option<Stri
         Bind::F64(v) => (format!("{v:?}"), "double precision"),
         Bind::Decimal(v) => (v.to_string(), "numeric"),
         Bind::Numeric(v) => (v.clone(), "numeric"),
-        Bind::Json(v) => (crate::types::jsonb_text(v), "jsonb"),
+        Bind::Json(v) => (crate::types::json_text(v), "jsonb"),
         Bind::Uuid(v) => (v.hyphenated().to_string(), "uuid"),
         Bind::Date(v) => (v.format("%Y-%m-%d").to_string(), "date"),
         Bind::Time(v) => (v.format("%H:%M:%S%.6f").to_string(), "time"),
@@ -773,7 +773,7 @@ fn array_element(out: &mut String, item: &Bind) -> Result<()> {
             Ok(())
         }
         Bind::Json(v) => {
-            quoted_element(out, &crate::types::jsonb_text(v));
+            quoted_element(out, &crate::types::json_text(v));
             Ok(())
         }
         Bind::Text(v) | Bind::Enum(_, v) => {

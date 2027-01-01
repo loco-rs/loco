@@ -687,6 +687,8 @@ async fn check_wide(db: &Db, log: &mut Log) {
     // A JSON column of SQLite holds a document that is only a number as a number: `1.0` reads `1`.
     let whole = |v: Value| match v.as_f64() {
         Some(f) if !postgres && v.is_f64() && f.fract() == 0.0 && f.abs() < 9e18 => json!(f as i64),
+        // `jsonb` writes `1.0e+16` out as an integer, as it does for Rails.
+        Some(f) if postgres && v.is_f64() && (1e16..9e18).contains(&f.abs()) => json!(f as i64),
         _ => v,
     };
     check!(log, db, Wide, wides, a_json, eq, values.clone(), whole);

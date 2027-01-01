@@ -37,7 +37,7 @@ macro_rules! cast_as {
     ($($t:ty => $attr:ty),* $(,)?) => {$(
         impl CastInput for $t {
             fn cast_input(input: AttributeInput) -> Result<Option<Self>> {
-                <$attr>::cast(input)
+                <$attr>::cast(input.ruby_value())
             }
         }
     )*};
@@ -57,7 +57,7 @@ macro_rules! cast_small_integer {
     ($($t:ty),*) => {$(
         impl CastInput for $t {
             fn cast_input(input: AttributeInput) -> Result<Option<Self>> {
-                let Some(value) = IntegerAttr::<Self>::cast(input)? else {
+                let Some(value) = IntegerAttr::<Self>::cast(input.ruby_value())? else {
                     return Ok(None);
                 };
                 IntegerAttr::<Self>::try_serialize(&value)
@@ -77,7 +77,7 @@ impl CastInput for Timestamp {
 
 impl CastInput for Uuid {
     fn cast_input(input: AttributeInput) -> Result<Option<Self>> {
-        UuidAttr::cast(input)
+        UuidAttr::cast(input.ruby_value())
     }
 }
 
@@ -100,6 +100,7 @@ impl<T: AttributeType> CastInput for Attr<T> {
 /// [`Error::UnstorableValue`] for anything else (Rails' `ArgumentError`).
 #[doc(hidden)]
 pub fn cast_enum<E: EnumLabels + SqlType>(input: AttributeInput) -> Result<Option<E>> {
+    let input = input.ruby_value();
     if let AttributeInput::Text(label) = &input
         && let Some(found) = E::from_label(label)
     {

@@ -159,8 +159,8 @@ impl ParamText for Option<String> {
     }
 }
 
-/// Rails' `ActiveSupport::Inflector.transliterate` for the Latin letters: other non-ASCII
-/// characters become `?`.
+/// Rails' `ActiveSupport::Inflector.transliterate` with the table of the `i18n` gem: a character
+/// that is not in it becomes `?`.
 fn transliterate(c: char) -> &'static str {
     upper_latin(c).or_else(|| lower_latin(c)).unwrap_or("?")
 }
@@ -168,33 +168,65 @@ fn transliterate(c: char) -> &'static str {
 /// The ASCII form of a capital Latin letter with a diacritic.
 const fn upper_latin(c: char) -> Option<&'static str> {
     Some(match c {
-        'À'..='Å' => "A",
+        'À' | 'Á' | 'Â' | 'Ã' | 'Ä' | 'Å' | 'Ā' | 'Ă' | 'Ą' => "A",
         'Æ' => "AE",
-        'Ç' => "C",
-        'È'..='Ë' => "E",
-        'Ì'..='Ï' => "I",
-        'Ð' => "D",
-        'Ñ' => "N",
-        'Ò'..='Ö' | 'Ø' => "O",
-        'Ù'..='Ü' => "U",
-        'Ý' => "Y",
+        'Ç' | 'Ć' | 'Ĉ' | 'Ċ' | 'Č' => "C",
+        'È' | 'É' | 'Ê' | 'Ë' | 'Ē' | 'Ĕ' | 'Ė' | 'Ę' | 'Ě' => "E",
+        'Ì' | 'Í' | 'Î' | 'Ï' | 'Ĩ' | 'Ī' | 'Ĭ' | 'Į' | 'İ' => "I",
+        'Ð' | 'Ď' | 'Đ' => "D",
+        'Ñ' | 'Ń' | 'Ņ' | 'Ň' => "N",
+        'Ò' | 'Ó' | 'Ô' | 'Õ' | 'Ö' | 'Ø' | 'Ō' | 'Ŏ' | 'Ő' | 'Ǫ' | 'Ǭ' => "O",
+        'Ù' | 'Ú' | 'Û' | 'Ü' | 'Ũ' | 'Ū' | 'Ŭ' | 'Ů' | 'Ű' | 'Ų' => "U",
+        'Ý' | 'Ŷ' | 'Ÿ' => "Y",
+        'Þ' => "Th",
+        'ẞ' => "SS",
+        'Ĝ' | 'Ğ' | 'Ġ' | 'Ģ' => "G",
+        'Ĥ' | 'Ħ' => "H",
+        'Ĳ' => "IJ",
+        'Ĵ' => "J",
+        'Ķ' => "K",
+        'Ĺ' | 'Ļ' | 'Ľ' | 'Ŀ' | 'Ł' => "L",
+        'Ŋ' => "NG",
+        'Œ' => "OE",
+        'Ŕ' | 'Ŗ' | 'Ř' => "R",
+        'Ś' | 'Ŝ' | 'Ş' | 'Š' => "S",
+        'Ţ' | 'Ť' | 'Ŧ' => "T",
+        'Ŵ' => "W",
+        'Ź' | 'Ż' | 'Ž' => "Z",
         _ => return None,
     })
 }
 
-/// The ASCII form of a small Latin letter with a diacritic (and `ß`).
+/// The ASCII form of a small Latin letter with a diacritic (and of `×`).
 const fn lower_latin(c: char) -> Option<&'static str> {
     Some(match c {
+        '×' => "x",
         'ß' => "ss",
-        'à'..='å' => "a",
+        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => "a",
         'æ' => "ae",
-        'ç' => "c",
-        'è'..='ë' => "e",
-        'ì'..='ï' => "i",
-        'ñ' => "n",
-        'ò'..='ö' | 'ø' => "o",
-        'ù'..='ü' => "u",
-        'ý' | 'ÿ' => "y",
+        'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => "c",
+        'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' => "e",
+        'ì' | 'í' | 'î' | 'ï' | 'ĩ' | 'ī' | 'ĭ' | 'į' | 'ı' => "i",
+        'ð' | 'ď' | 'đ' => "d",
+        'ñ' | 'ń' | 'ņ' | 'ň' => "n",
+        'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' | 'ŏ' | 'ő' | 'ǫ' | 'ǭ' => "o",
+        'ù' | 'ú' | 'û' | 'ü' | 'ũ' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' => "u",
+        'ý' | 'ÿ' | 'ŷ' => "y",
+        'þ' => "th",
+        'ĝ' | 'ğ' | 'ġ' | 'ģ' => "g",
+        'ĥ' | 'ħ' => "h",
+        'ĳ' => "ij",
+        'ĵ' => "j",
+        'ķ' | 'ĸ' => "k",
+        'ĺ' | 'ļ' | 'ľ' | 'ŀ' | 'ł' => "l",
+        'ŉ' => "'n",
+        'ŋ' => "ng",
+        'œ' => "oe",
+        'ŕ' | 'ŗ' | 'ř' => "r",
+        'ś' | 'ŝ' | 'ş' | 'š' => "s",
+        'ţ' | 'ť' | 'ŧ' => "t",
+        'ŵ' => "w",
+        'ź' | 'ż' | 'ž' => "z",
         _ => return None,
     })
 }
@@ -207,6 +239,10 @@ pub fn parameterize(text: &str) -> String {
     for c in text.chars() {
         if c.is_ascii() {
             ascii.push(c);
+        } else if matches!(c, '\u{300}'..='\u{36f}')
+            && ascii.ends_with(|l: char| l.is_ascii_alphabetic())
+        {
+            // `é` written as `e` and an accent of its own; Rails joins the two first.
         } else {
             ascii.push_str(transliterate(c));
         }

@@ -442,7 +442,7 @@ fn texts_of(value: &Value, out: &mut Vec<String>) {
         Value::NaiveDateTime(t) => out.push(crate::types::quoted_date(t)),
         Value::Timestamp(t) => out.push(crate::types::quoted_date(&t.naive_utc())),
         Value::Json(json) => {
-            out.push(json.to_string());
+            out.push(crate::types::json_text(json));
             json_texts(json, out);
         }
         Value::Array(items) => {

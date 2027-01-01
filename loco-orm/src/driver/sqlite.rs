@@ -639,7 +639,7 @@ fn prepare(mut statement: Statement, answer: Answer) -> Result<(Query, Kept)> {
                     None => query.bind(v.to_string()),
                 },
             },
-            Bind::Json(v) => query.bind(v.to_string()),
+            Bind::Json(v) => query.bind(crate::types::json_text(&v)),
             Bind::Enum(_, label) => query.bind(label),
             Bind::Array(..) => return Err(NO_ARRAYS),
             Bind::Pg(kind, _) => {
@@ -1806,7 +1806,7 @@ pub(super) fn direct_params(binds: &[Bind]) -> Option<Vec<Param<'_>>> {
                 None => sqlite_decimal::as_real(v)
                     .map_or_else(|| Param::Text(Cow::Owned(v.to_string())), Param::Real),
             },
-            Bind::Json(v) => Param::Text(Cow::Owned(v.to_string())),
+            Bind::Json(v) => Param::Text(Cow::Owned(crate::types::json_text(v))),
             Bind::Enum(_, label) => Param::Text(Cow::Borrowed(label.as_str())),
             // `Numeric` and the rest: left to the sqlx path, which owns their encoding.
             _ => return None,
