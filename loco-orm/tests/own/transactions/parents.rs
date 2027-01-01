@@ -453,3 +453,23 @@ async fn a_transaction_moves_the_lock_version_of_a_touched_parent_once() {
         assert_eq!(state(&db).await, (4, 1, 4));
     }
 }
+
+/// In the transaction of a test, each transaction of the code under test counts for itself.
+#[tokio::test]
+async fn a_block_in_the_transaction_of_a_test_moves_the_lock_version_again() {
+    for db in worlds("own_pr_fixture").await {
+        let tx = db.begin().await.unwrap();
+        tx.__fixture();
+        for version in 1..4 {
+            let point = tx.begin_savepoint().await.unwrap();
+            for _ in 0..2 {
+                let new = Quiet::new().set(Quiet::mid_id, Id::new(1));
+                new.create().on(&point).await.unwrap();
+            }
+            point.commit().await.unwrap();
+            let mid = Mid::find(1).on(&tx).await.unwrap();
+            assert_eq!(mid.lock_version, version);
+        }
+        tx.rollback().await.unwrap();
+    }
+}

@@ -255,6 +255,27 @@ async fn every_failure_is_the_same_on_both_threads() {
         .any(|line| line.starts_with("commit Err(ForeignKeyViolation")));
 }
 
+/// A text of several statements can end the transaction after its first word. What comes next is refused, or the
+/// rollback would leave it stored.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nothing_is_written_after_a_text_that_ended_the_transaction() {
+    on_both!(worker => {
+        for end in ["COMMIT", "ROLLBACK"] {
+            let (db, _file) = table(&format!("ended-{end}-{worker}"), 1).await;
+            put!(&db, "a").unwrap();
+            let tx = db.begin().await.unwrap();
+            put!(&tx, "b").unwrap();
+            exec!(&tx, &format!("INSERT INTO t (v) VALUES ('c'); {end}")).unwrap();
+            let after = put!(&tx, "d");
+            assert!(after.is_err(), "{end} {worker}: {after:?}");
+            drop(tx.rollback().await);
+            let kept = if end == "COMMIT" { 3 } else { 1 };
+            assert_eq!(count(&db).await, kept, "{end} {worker}");
+            assert_eq!(exec!(&db, "UPDATE t SET id = id WHERE v = 'd'").unwrap(), 0);
+        }
+    });
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_transaction_dropped_anywhere_leaves_nothing() {
     on_both!(worker => {
@@ -568,7 +589,7 @@ async fn transactions_that_move_between_threads() {
 
 /// The disk refuses to take a `COMMIT`: SQLite rolls back, the caller hears why, and nothing is stored by
 /// a second try. In a process of its own, whose files may not grow past a size.
-#[cfg(target_os = "linux")]
+#[cfg(target_os = "linux")] // needs `ulimit -f`
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_commit_the_disk_refuses() {
     const CHILD: &str = "LOCO_ORM_TEST_SMALL_FILES";
