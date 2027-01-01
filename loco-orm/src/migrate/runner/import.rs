@@ -300,6 +300,8 @@ impl Session {
             .fetch(
                 "SELECT t.name, c.name, c.type FROM sqlite_master t, pragma_table_info(t.name) c \
                  WHERE t.type = 'table' AND t.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' \
+                 AND t.name NOT IN (SELECT name FROM pragma_table_list \
+                     WHERE schema = 'main' AND type = 'shadow') \
                  ORDER BY t.name, c.cid",
                 Vec::new(),
             )

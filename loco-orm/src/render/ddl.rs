@@ -2258,9 +2258,8 @@ mod tests {
 }
 
 /// Golden transcript of the DDL writer: every operation, type and literal on both
-/// dialects, one line each, so a mutated branch of this file changes the text. The lines
-/// are today's output, which the conformance suites pin against Rails; this is the
-/// unit-level pin that `--lib` mutation runs can see.
+/// dialects, one line each, so a changed branch of this file changes the text. The lines
+/// are today's output, which other suites compare with Rails.
 #[cfg(test)]
 #[allow(clippy::format_push_string, reason = "DDL built once, not hot")]
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]

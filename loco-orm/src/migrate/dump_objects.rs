@@ -249,12 +249,15 @@ impl SchemaReader<'_> {
         .collect()
     }
 
-    /// Every SQLite table and index as it was written: `(type, table, name, statement)`.
+    /// Every SQLite table and index as it was written, without the tables a virtual table keeps:
+    /// `(type, table, name, statement)`.
     #[boxed]
     pub(super) async fn sqlite_statements(&self) -> Result<Vec<(String, String, String, String)>> {
         self.schema_text(
             "SELECT type, tbl_name, name, sql FROM sqlite_master \
-             WHERE type IN ('table', 'index') AND sql IS NOT NULL ORDER BY type DESC, rowid"
+             WHERE type IN ('table', 'index') AND sql IS NOT NULL AND tbl_name NOT IN \
+             (SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'shadow') \
+             ORDER BY type DESC, rowid"
                 .to_owned(),
         )
         .await?

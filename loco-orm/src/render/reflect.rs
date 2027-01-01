@@ -393,11 +393,7 @@ const fn sqlite_catalog(what: Reflect) -> Option<&'static str> {
                  UNION ALL SELECT type, name, sql FROM sqlite_temp_master WHERE ?1 IS NOT NULL) t \
              WHERE type = 'table' \
              AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND (?1 IS NULL OR name = ?1) \
-             AND sql NOT LIKE 'CREATE VIRTUAL TABLE%' \
-             AND NOT EXISTS (SELECT 1 FROM sqlite_master v \
-                 WHERE v.sql LIKE 'CREATE VIRTUAL TABLE%' \
-                   AND t.name IN (v.name || '_data', v.name || '_idx', \
-                       v.name || '_content', v.name || '_docsize', v.name || '_config')) \
+             AND name NOT IN (SELECT name FROM pragma_table_list WHERE type IN ('virtual', 'shadow')) \
              ORDER BY name"
         }
         Reflect::VirtualTables => {

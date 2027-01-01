@@ -460,7 +460,7 @@ const POSTGRES_DROPS: &[(&str, &str)] = &[
 ];
 
 /// `drop_everything` on SQLite: the views and tables, leaving SQLite's own. A trigger goes with
-/// its table.
+/// its table, and a shadow table with its virtual table.
 const SQLITE_DROPS: &[(&str, &str)] = &[
     (
         "VIEW",
@@ -469,7 +469,8 @@ const SQLITE_DROPS: &[(&str, &str)] = &[
     (
         "TABLE",
         "SELECT '\"' || replace(name, '\"', '\"\"') || '\"' FROM sqlite_master \
-         WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
+         WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT IN \
+         (SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'shadow')",
     ),
 ];
 
@@ -482,7 +483,8 @@ const POSTGRES_TABLES: &str = concat!(
     " ORDER BY 1"
 );
 const SQLITE_TABLES: &str = "SELECT name FROM sqlite_master \
-     WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name";
+     WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT IN \
+     (SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'shadow') ORDER BY name";
 
 /// The ledger table's `CREATE TABLE IF NOT EXISTS`.
 fn ledger_ddl(ledger: &str, dialect: Dialect) -> String {

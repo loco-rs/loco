@@ -246,7 +246,9 @@ pub async fn dump(url: &str, path: &Path, options: &StructureDump) -> Result<()>
             let db = Db::connect(url).await.map_err(failed)?;
             let rows = raw::query::<(String, String)>(
                 "SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL \
-                 AND name NOT LIKE 'sqlite_%' ORDER BY rowid",
+                 AND name NOT LIKE 'sqlite_%' AND tbl_name NOT IN \
+                 (SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'shadow') \
+                 ORDER BY rowid",
             )
             .__in_all(&db)
             .await;
