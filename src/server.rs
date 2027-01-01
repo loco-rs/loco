@@ -37,13 +37,46 @@ use hyper_util::{
 };
 use tokio::{
     io::{AsyncRead, AsyncWrite, ReadBuf},
-    net::{TcpListener, TcpStream},
+    net::{TcpListener, TcpSocket, TcpStream},
     sync::{watch, OwnedSemaphorePermit, Semaphore},
     time::{sleep_until, Instant, Sleep},
 };
 use tower::Service;
 
 use crate::config::Timeouts;
+
+/// How many connections may wait to be accepted. The system lowers it to its
+/// own limit, `net.core.somaxconn` on Linux. A connection that finds the queue
+/// full is tried again by its client after a second.
+const BACKLOG: u32 = 65_535;
+
+/// `TcpListener::bind`, which has a queue of 1024, with one of [`BACKLOG`].
+pub(crate) async fn listen(address: &str) -> std::io::Result<TcpListener> {
+    let mut failed = None;
+    for address in tokio::net::lookup_host(address).await? {
+        let bound = if address.is_ipv4() {
+            TcpSocket::new_v4()
+        } else {
+            TcpSocket::new_v6()
+        }
+        .and_then(|socket| {
+            #[cfg(unix)]
+            socket.set_reuseaddr(true)?;
+            socket.bind(address)?;
+            socket.listen(BACKLOG)
+        });
+        match bound {
+            Ok(listener) => return Ok(listener),
+            Err(err) => failed = Some(err),
+        }
+    }
+    Err(failed.unwrap_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "could not resolve to any address",
+        )
+    }))
+}
 
 /// How long a request may wait for more of its body once the server is
 /// stopping. An upload that still makes progress has until the shutdown limit.
@@ -786,7 +819,7 @@ pub(crate) mod tests {
 
     impl TestServer {
         async fn start(limits: Limits) -> Self {
-            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let listener = listen("127.0.0.1:0").await.unwrap();
             let address = listener.local_addr().unwrap();
             let (signal, signalled) = oneshot::channel::<()>();
             let running = tokio::spawn(serve(

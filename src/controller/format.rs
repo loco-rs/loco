@@ -754,6 +754,7 @@ mod tests {
         assert_eq!(response_body_to_string(response).await, String::new());
     }
 
+    // Reads views from disk, which an `embedded-assets` build does not; the gate runs it without.
     #[cfg(not(feature = "embedded-assets"))]
     #[tokio::test]
     async fn view_response() {
@@ -847,6 +848,7 @@ mod tests {
         assert_eq!(response_body_to_string(response).await, String::new());
     }
 
+    // Reads views from disk, which an `embedded-assets` build does not; the gate runs it without.
     #[cfg(not(feature = "embedded-assets"))]
     #[tokio::test]
     async fn builder_view_response() {
@@ -1004,6 +1006,7 @@ mod tests {
         );
     }
 
+    // Reads views from disk, which an `embedded-assets` build does not; the gate runs it without.
     #[cfg(not(feature = "embedded-assets"))]
     #[tokio::test]
     async fn free_and_builder_agree_on_view() {

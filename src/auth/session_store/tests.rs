@@ -1034,6 +1034,7 @@ mod in_a_transaction_block {
     }
 }
 
+// Needs a build without Redis; the gate's `tests` stage has one.
 #[cfg(not(feature = "redis"))]
 #[tokio::test]
 async fn a_store_this_build_lacks_is_refused_at_boot() {

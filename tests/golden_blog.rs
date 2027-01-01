@@ -6,7 +6,7 @@
 use std::{path::Path, process::Command};
 
 #[test]
-#[ignore = "golden"]
+#[ignore = "builds a whole app, which takes minutes; the gate's `examples` stage tests that app"]
 fn golden_blog_builds_and_passes() {
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/golden_blog/check.sh");
     let output = Command::new("bash")

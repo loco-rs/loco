@@ -362,6 +362,7 @@ async fn raw_sql_on_sqlite() {
 #[tokio::test]
 async fn raw_sql_on_postgres() {
     let Ok(base) = std::env::var("ORM_PG_URL") else {
+        eprintln!("skipped: ORM_PG_URL is not set");
         return;
     };
     // A database of its own, dropped afterwards.

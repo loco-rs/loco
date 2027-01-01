@@ -4,6 +4,7 @@ pub mod engine_embedded;
 #[cfg(feature = "embedded-assets")]
 pub use engine_embedded as engines;
 
+// Its tests are compiled only without `embedded-assets`; the gate's `tests` stage has such a build.
 #[cfg(not(feature = "embedded-assets"))]
 pub mod engine;
 #[cfg(not(feature = "embedded-assets"))]

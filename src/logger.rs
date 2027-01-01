@@ -876,6 +876,7 @@ mod tests {
     #[test]
     fn the_log_file_has_a_level_of_its_own() {
         if std::env::var_os("RUST_LOG").is_some() {
+            eprintln!("skipped: RUST_LOG is set, and it replaces the levels under test");
             return;
         }
         let errors = vec!["an error", "an audit"];

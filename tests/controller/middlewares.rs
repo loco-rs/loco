@@ -360,6 +360,7 @@ async fn limit_payload(#[case] limit: middleware::limit_payload::DefaultBodyLimi
     handle.abort();
 }
 
+// Serves files from disk, which an `embedded-assets` build does not; the gate runs it without.
 #[cfg(not(feature = "embedded-assets"))]
 #[tokio::test]
 async fn static_assets() {
@@ -451,6 +452,7 @@ async fn static_assets() {
 
 /// `static` with an `index.html` fallback serves a single-page app: its
 /// client routes are pages, a file that is not there is still missing.
+// Serves files from disk, which an `embedded-assets` build does not; the gate runs it without.
 #[cfg(not(feature = "embedded-assets"))]
 #[tokio::test]
 async fn static_assets_with_an_index_fallback() {

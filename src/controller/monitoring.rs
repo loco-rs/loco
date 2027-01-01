@@ -260,6 +260,7 @@ mod tests {
         assert_eq!(res_json["ok"], true);
     }
 
+    // Needs a build without a database; the gate's `tests` stage has one.
     #[cfg(not(loco_db))]
     #[tokio::test]
     async fn readiness_no_features() {
