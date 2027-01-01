@@ -271,6 +271,17 @@ impl Catalog {
             .unwrap_or(Outcome::Ran)
     }
 
+    /// The outcome the undo step `op` goes by. As in Rails, undoing a `drop_enum` makes the type,
+    /// also when there was none to drop.
+    fn undone(&mut self, object: &str, op: &DdlOp) -> Outcome {
+        let outcome = self.pop(object);
+        if matches!(op, DdlOp::CreateEnum { .. }) {
+            Outcome::Ran
+        } else {
+            outcome
+        }
+    }
+
     /// Replay one step of `op`, of a migration that ran.
     pub(in crate::migrate) fn replay(&mut self, op: &Op, step: &DdlOp, dialect: Dialect) {
         let undo = conditional(step).is_some_and(|c| c.undo);
@@ -305,7 +316,7 @@ impl Catalog {
             return true;
         };
         if c.undo {
-            return self.pop(&c.object) == Outcome::Ran;
+            return self.undone(&c.object, op) == Outcome::Ran;
         }
         let outcome = match self.next_recorded(&c.object) {
             Some(acted) => {
@@ -340,7 +351,7 @@ impl Catalog {
             return Decided::Run;
         };
         if c.undo {
-            return match self.pop(&c.object) {
+            return match self.undone(&c.object, op) {
                 Outcome::Ran => Decided::Run,
                 Outcome::Skipped => Decided::Skip,
                 Outcome::Unknown if self.offline => Decided::Unsure(c.object),

@@ -3510,6 +3510,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **MigrationFinished** — A migration ran (Rails' `migrated` / `reverted` banner)
 - `variant` **MigrationStarted** — A migration is about to run (Rails' `== 20240101 CreatePosts: migrating` banner)
 - `variant` **MigrationUnknown** — `schema_migrations` records a migration the code does not have: the database is ahead of the code
+- `variant` **ObjectLeft** — A migration that is rolled back leaves an object in place
 - `variant` **OperationFinished** — One operation ran: `statements` is how many SQL statements it sent (Rails' `assert_queries_count`…
 - `variant` **OperationStarted** — One operation of a migration is about to run (Rails' `-- create_table(:posts)` line)
 

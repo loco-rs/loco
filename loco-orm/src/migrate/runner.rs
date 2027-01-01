@@ -1824,22 +1824,30 @@ impl<'a> Migrator<'a> {
     /// starts with a `-- <version> <name>` line.
     pub fn plan(&self, direction: Direction, dialect: Dialect) -> Result<Vec<String>> {
         let mut entries = self.entries()?;
+        if direction == Direction::Down {
+            entries.reverse();
+        }
+        let recorded = (entries.iter())
+            .map(|entry| entry.ops(direction, Some(dialect)))
+            .collect::<Result<Vec<_>>>()?;
         let all = |records| (self.migrations).catalog_before(i64::MAX, true, dialect, records);
         let mut catalog = Catalog::default();
         if direction == Direction::Down {
             if dialect == Dialect::Sqlite {
                 catalog = all(&Records::new())?;
-            } else if let Ok(all) = all(&Records::new()) {
+            } else if recorded
+                .iter()
+                .flatten()
+                .flat_map(|op| &op.steps)
+                .any(super::catalog::undoes)
+                && let Ok(all) = all(&Records::new())
+            {
                 catalog.outcomes_of(all);
             }
         }
         catalog.offline();
-        if direction == Direction::Down {
-            entries.reverse();
-        }
         let mut out = Vec::new();
-        for entry in entries {
-            let ops = entry.ops(direction, Some(dialect))?;
+        for (entry, ops) in entries.into_iter().zip(recorded) {
             let mut header = format!("-- {} {}", entry.version, entry.name);
             if !entry.transactional(&ops, dialect) {
                 header.push_str(" (outside a transaction)");

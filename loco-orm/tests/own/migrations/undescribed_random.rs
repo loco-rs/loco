@@ -176,7 +176,12 @@ const TABLES: [(&str, &str); 4] = [
 ];
 
 /// A step that is possible on `tables` after `steps` of the same migration, done to them.
-fn step(r: &mut Random, steps: &[Step], tables: &mut BTreeMap<String, Has>) -> Option<Step> {
+fn step(
+    r: &mut Random,
+    steps: &[Step],
+    tables: &mut BTreeMap<String, Has>,
+    types: &mut BTreeSet<&'static str>,
+) -> Option<Step> {
     let kind = r.below(22);
     let extra = if tables.contains_key("more") {
         "more"
@@ -196,8 +201,16 @@ fn step(r: &mut Random, steps: &[Step], tables: &mut BTreeMap<String, Has>) -> O
             tables.remove(&extra);
             return Some(Step::Drop(extra));
         }
-        2 => return Some(Step::Enum(r.pick(&["tint", "mood"]).to_owned())),
-        3 => return Some(Step::DropEnum(r.pick(&["tint", "mood"]).to_owned())),
+        2 => {
+            let name = r.pick(&["tint", "mood"]);
+            types.insert(name);
+            return Some(Step::Enum(name.to_owned()));
+        }
+        3 => {
+            // Undoing the drop of a type that is not there makes it, as in Rails.
+            let name = r.pick(&["tint", "mood"]);
+            return types.remove(name).then(|| Step::DropEnum(name.to_owned()));
+        }
         _ => {}
     }
     let names: Vec<_> = tables.keys().cloned().collect();
@@ -336,12 +349,13 @@ async fn one(db: &Db, seed: u64) -> Result<(), String> {
         .map(|t| (t.to_owned(), Has::base()))
         .into();
     let mut migrations = Vec::new();
+    let mut types = BTreeSet::new();
     let mut said = vec![tables.clone()];
     for _ in 0..=r.below(5) {
         let wanted = 1 + r.below(6);
         let mut steps = Vec::new();
         while steps.len() < wanted {
-            let next = step(&mut r, &steps, &mut tables);
+            let next = step(&mut r, &steps, &mut tables, &mut types);
             steps.extend(next);
         }
         migrations.push(Steps(steps, r.below(3) > 0));

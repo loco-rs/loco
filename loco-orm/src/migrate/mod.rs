@@ -672,6 +672,23 @@ impl Planned {
     }
 }
 
+/// Whether `step` is a conditional `create_schema` or `drop_schema` on the way up. Its statement
+/// says `IF [NOT] EXISTS`, and is sent also when it has nothing to do, as in Rails.
+const fn guarded_schema(step: &DdlOp) -> bool {
+    matches!(
+        step,
+        DdlOp::CreateSchema {
+            if_not_exists: true,
+            undo: false,
+            ..
+        } | DdlOp::DropSchema {
+            if_exists: true,
+            undo: false,
+            ..
+        }
+    )
+}
+
 /// Resolve and render one migration's operations against the catalog.
 ///
 /// `before` is the catalog from before the migration when it is run down: a foreign key a
@@ -720,7 +737,7 @@ fn plan_entry(
                 Decided::Skip => false,
                 Decided::Recorded(object, acts) => {
                     planned.outcomes.push((object, acts));
-                    acts
+                    acts || guarded_schema(step)
                 }
                 Decided::Leave(object) => {
                     planned.left.push(object);

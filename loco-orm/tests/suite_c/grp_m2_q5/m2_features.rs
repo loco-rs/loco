@@ -412,11 +412,13 @@ async fn guide_extensions_and_schemas() {
     let Some(db) = common::pg("m2_extensions").await else {
         return;
     };
-    raw::execute("DROP SCHEMA IF EXISTS m2_schema CASCADE")
-        .run()
-        .on(&db)
-        .await
-        .unwrap();
+    // An extension that is there before the migration would stay after its `down`.
+    for sql in [
+        "DROP SCHEMA IF EXISTS m2_schema CASCADE",
+        "DROP EXTENSION IF EXISTS citext CASCADE",
+    ] {
+        raw::execute(sql).run().on(&db).await.unwrap();
+    }
     Migrator::new(
         &db,
         Migrations::new().add(

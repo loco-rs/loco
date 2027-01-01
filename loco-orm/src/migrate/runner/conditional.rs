@@ -242,8 +242,9 @@ impl Session {
         }
         let added = self
             .execute(format!(
-                "ALTER TABLE {} ADD COLUMN {COLUMN} text",
-                quote(&self.table)
+                "ALTER TABLE {} ADD COLUMN {} text",
+                quote(&self.table),
+                quote(COLUMN)
             ))
             .await;
         // Another run may have been first.
@@ -257,7 +258,8 @@ impl Session {
 /// A table or view of SQLite by its name, which has no case there.
 fn sqlite_object(master: &str, name: &str) -> String {
     format!(
-        "SELECT 1 FROM {master} WHERE type IN ('table', 'view') AND name = {} COLLATE NOCASE",
+        "SELECT 1 FROM {} WHERE type IN ('table', 'view') AND name = {} COLLATE NOCASE",
+        quote(master),
         text(name)
     )
 }
