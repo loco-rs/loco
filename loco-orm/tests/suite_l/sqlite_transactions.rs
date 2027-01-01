@@ -332,6 +332,36 @@ async fn nothing_is_stored_alone_after_a_statement_was_given_up() {
     });
 }
 
+/// The same where the write that was given up ends the transaction at its last row: what follows
+/// waits for that before it asks whether the transaction is still open.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nothing_is_stored_alone_after_a_given_up_statement_rolled_back() {
+    on_both!(worker => {
+        let (db, file) = table(&format!("given-up-rollback-{worker}"), 1).await;
+        put!(&db, "taken").unwrap();
+        let mut refused = 0;
+        for wait in [0, 1, 5, 20] {
+            let db = open(&file.url(), 1).await;
+            let tx = db.begin().await.unwrap();
+            put!(&tx, "before").unwrap();
+            let long = raw::execute(
+                "INSERT OR ROLLBACK INTO t (v) WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 \
+                 FROM k WHERE i < 100000) SELECT 'title ' || i FROM k UNION ALL SELECT 'taken'",
+            )
+            .run()
+            .on(&tx);
+            let _ = tokio::time::timeout(Duration::from_millis(wait), long).await;
+            let after = put!(&tx, "after");
+            let end = tx.commit().await;
+            let left = exec!(&db, "DELETE FROM t WHERE v <> 'taken'").unwrap();
+            let stored = if end.is_ok() { 1 + u64::from(after.is_ok()) } else { 0 };
+            assert_eq!(left, stored, "{wait} ms: {after:?} {end:?}");
+            refused += u8::from(end.is_err());
+        }
+        assert!(refused > 0, "no statement ended its transaction");
+    });
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn savepoints_and_callbacks() {
     on_both!(worker => {
