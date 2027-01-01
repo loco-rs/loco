@@ -370,6 +370,50 @@ async fn a_block_knows_the_checks_it_changed() {
     }
 }
 
+/// Of several indexes the one named is renamed, and a change to one table is not taken for one to another.
+#[tokio::test]
+async fn a_migration_knows_which_table_and_index_it_changed() {
+    for db in dbs("own_mg_schema_others").await {
+        up(&db, 1, |s| {
+            library(s);
+            s.create_table("films", |t| {
+                t.id();
+                t.integer("pages").null();
+                t.references("author_id", "authors").foreign_key(true);
+                t.check_constraint("some_pages", "pages > 0");
+            });
+            s.add_column("books", "pages", |c| _ = c.integer().null());
+            s.add_check_constraint("books", "some_pages_of_it", "pages > 0");
+        })
+        .await
+        .unwrap();
+        up(&db, 2, |s| {
+            s.rename_index("books", "index_books_on_title_and_author_id", "both");
+            s.remove_check_constraint("films", "some_pages", "pages > 0");
+            s.remove_foreign_key("films", "authors");
+            let named = |columns: &[&str], name: &'static str| {
+                s.index_exists_with("books", columns.to_vec(), move |i| i.name == name)
+            };
+            let mut seen = vec![
+                ("renamed", named(&["title", "author_id"], "both")),
+                ("not another", named(&["title"], "index_books_on_title")),
+            ];
+            s.change_table("books", |t| {
+                seen.push(("its check", t.check_constraint_exists("some_pages_of_it")));
+                seen.push(("its key", t.foreign_key_exists("authors")));
+            });
+            s.change_table("films", |t| {
+                seen.push(("no check", !t.check_constraint_exists("some_pages")));
+                seen.push(("no key", !t.foreign_key_exists("authors")));
+            });
+            SEEN.set(seen);
+        })
+        .await
+        .unwrap();
+        assert_eq!(wrong(), [""; 0], "{:?}", db.dialect());
+    }
+}
+
 /// `s.column_exists` and `s.index_exists` count what the migration did above.
 #[tokio::test]
 async fn a_migration_knows_what_it_did() {

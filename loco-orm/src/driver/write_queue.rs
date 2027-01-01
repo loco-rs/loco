@@ -446,6 +446,7 @@ mod tests {
             ("PRAGMA foreign_keys = ON", Effect::Nothing),
         ] {
             assert_eq!(effect(sql), expected, "{sql}");
+            assert_eq!(writes(sql), expected == Effect::Writes, "{sql}");
         }
     }
 

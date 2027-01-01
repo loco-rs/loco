@@ -11,7 +11,7 @@ use loco_orm::{
 
 use super::blocks::{Note, Post};
 use super::connections::Line;
-use super::{common, count, dbs, run, targets, Dialect, File, Log};
+use super::{common, count, dbs, run, statements, targets, Dialect, File, Log};
 
 /// Callbacks of an update that say in `log` what ran.
 fn told(log: &Log) -> Deferred {
@@ -229,18 +229,22 @@ async fn deferred_transactions_write_in_the_order_they_asked() {
     };
     let first = db.begin_with(deferred()).await.unwrap();
     write(&first, 0).await;
+    let sent = statements(&db);
     let mut waiting = tokio::task::JoinSet::new();
     for id in 1_u32..9 {
         let (db, log) = (db.clone(), log.clone());
         waiting.spawn(async move {
-            tokio::time::sleep(30 * Duration::from_millis(u64::from(id))).await;
             let tx = db.begin_with(deferred()).await.unwrap();
             write(&tx, id).await;
             log.push(id.to_string());
             tx.commit().await.unwrap();
         });
+        // Its transaction is open once its write is all it waits for.
+        while sent.count("BEGIN") < id as usize {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
     }
-    tokio::time::sleep(Duration::from_millis(400)).await;
     assert_eq!(log.all(), [""; 0]);
     first.commit().await.unwrap();
     while let Some(done) = waiting.join_next().await {

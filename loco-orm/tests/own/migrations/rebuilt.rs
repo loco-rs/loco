@@ -397,6 +397,23 @@ fn items(s: &mut Schema) {
     s.execute("CREATE TRIGGER quiet AFTER INSERT ON items BEGIN SELECT 1; END");
 }
 
+/// SQLite lets a key that is not the row id hold NULL: one read for a rebuild still may after it.
+#[tokio::test]
+async fn a_key_that_may_hold_null_still_may_after_a_rebuild() {
+    let db = sqlite().await;
+    run(&db, "CREATE TABLE words (word varchar PRIMARY KEY, n integer)").await;
+    run(&db, "INSERT INTO words VALUES (NULL, 1), ('a', 2)").await;
+    up(&db, 1, |s| _ = s.change_column_null("words", "n", false))
+        .await
+        .unwrap();
+    let strict = "SELECT group_concat(name) FROM pragma_table_info('words') WHERE \"notnull\"";
+    assert_eq!(text(&db, strict).await.as_deref(), Some("n"));
+    assert_eq!(
+        number(&db, "SELECT n FROM words WHERE word IS NULL").await,
+        1
+    );
+}
+
 /// A table that `execute` touched is read from the database for a rebuild, which changes none of its words.
 #[tokio::test]
 async fn a_table_read_from_the_database_keeps_its_words() {
