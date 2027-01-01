@@ -574,9 +574,10 @@ records operations for one dialect only.
 
 What such a statement creates is in the schema dump too: for sequences, functions, triggers,
 composite types, domains and range types the dump writes the
-database's own SQL as `s.execute(..)`. What it cannot write (a base type, an
-aggregate, an object in another PostgreSQL schema) is in `SchemaDump::not_dumped`, and
-`cargo loco db schema` prints each by name.
+database's own SQL as `s.execute(..)`. So it does for what the DSL has no word for on a table: a
+deferrable primary key, the settings of a column, rules, statistics and comments on them. What it
+cannot write (a base type, an aggregate, an object in another PostgreSQL schema, privileges, an
+inherited column that differs from its parent's) is in `SchemaDump::not_dumped`, and `cargo loco db schema` prints each by name.
 
 ### 3.11 Messages
 

@@ -19,17 +19,21 @@ pub fn schema(s: &mut Schema) {
         20260101000009,
         20260101000010,
         20260101000011,
+        20260101000012,
     ]);
 
     // Custom types defined in this database.
     // Note that some types may not work with other database engines. Be careful if changing database.
     s.create_enum("mood", ["happy", "sad", "it's", "angry"]);
+    s.execute("CREATE TYPE \"nothing\" AS ENUM ()");
     s.create_enum("unused", ["a", "b"]);
 
     s.execute("CREATE TYPE address AS (street text, zip integer)");
     s.execute("CREATE DOMAIN custom_money AS numeric(8,2)");
     s.execute("CREATE TYPE floatrange AS RANGE (subtype = double precision, subtype_diff = float8mi, multirange_type_name = floatmultirange)");
+    s.execute("CREATE TYPE pair AS (one integer, two integer)");
     s.execute("CREATE DOMAIN positive AS integer DEFAULT 1 CONSTRAINT positive_check CHECK ((VALUE > 0))");
+    s.execute("CREATE SEQUENCE before_id_seq");
     s.execute("CREATE SEQUENCE invoice_no INCREMENT BY 5 START WITH 1000");
     s.execute("SET LOCAL check_function_bodies = off");
     s.execute(r#"CREATE OR REPLACE FUNCTION next_code(prefix text)
@@ -60,6 +64,11 @@ END $function$
     });
     s.add_check_constraint_not_valid("authors", "bio_len", "length(bio::text) < 1000");
     s.execute("ALTER TABLE \"authors\" ADD CONSTRAINT \"authors_email_key\" UNIQUE (\"email\")");
+
+    s.create_table("behind", |t| {
+        t.bigint("id").primary_key().default_sql("nextval('before_id_seq'::regclass)");
+        t.bigint("k").identity();
+    });
 
     s.create_table("books", |t| {
         t.id();
@@ -130,6 +139,17 @@ END $function$
     });
     s.execute("ALTER TABLE \"countries\" ADD CONSTRAINT \"countries_name_key\" UNIQUE (\"name\")");
 
+    s.create_table("\"dot.ted\"", |t| {
+        t.bigint("id").primary_key();
+        t.integer("n").null();
+        t.bigint("late_id").null();
+        t.index("n").name("dot_n");
+    });
+
+    s.create_table("engines", |t| {
+        t.integer("power").null();
+    });
+
     s.create_table("forced", |t| {
         t.id();
     });
@@ -142,6 +162,11 @@ END $function$
         t.composite("moods", "mood[]").null().default_sql("'{sad}'");
         t.composite("amount", "positive").null();
         t.timestamp("at").precision(None).default_sql("now()");
+    });
+
+    s.create_table("late", |t| {
+        t.bigint("id").primary_key();
+        t.bigint("packed_id").null();
     });
 
     s.create_table("leases", |t| {
@@ -170,6 +195,20 @@ END $function$
         t.index("caption").name("index_new_name_on_caption");
         t.index("slug").name("index_new_name_on_slug").unique();
         t.check_constraint("slug_ok", "slug::text <> ''::text");
+    });
+
+    s.create_table("packed", |t| {
+        t.bigint("id").primary_key();
+        t.text("note").null();
+        t.integer("code").null();
+        t.composite("n", "numeric(4,-2)").null();
+        t.integer("price").null();
+        t.index(Vec::<&str>::new()).expression("(price * 2)").name("packed_twice");
+    });
+
+    s.create_table("pairs", |t| {
+        t.integer("one").null();
+        t.integer("two").null();
     });
 
     s.create_table("pg_things", |t| {
@@ -251,9 +290,29 @@ END $function$
         t.primary_key(["region_id", "id"]);
     });
 
+    s.create_table("vehicles", |t| {
+        t.id();
+        t.text("name").default("x");
+        t.integer("wheels").null();
+        t.check_constraint("some_wheels", "wheels > 0");
+    });
+
+    s.create_table("trains", |t| {
+        t.options("INHERITS (vehicles, engines)");
+        t.integer("power").null();
+        t.integer("cars").null();
+        t.index("name").name("trains_by_name");
+    });
+
+    s.execute("ALTER TABLE late DROP CONSTRAINT late_pkey, ADD CONSTRAINT late_id PRIMARY KEY (id) DEFERRABLE INITIALLY DEFERRED");
+    s.execute("ALTER TABLE packed DROP CONSTRAINT packed_pkey, ADD CONSTRAINT packed_pkey PRIMARY KEY (id) INCLUDE (note)");
+    s.execute("ALTER TABLE packed ADD CONSTRAINT packed_code UNIQUE (code) INCLUDE (note)");
+
     s.add_foreign_key("books", "authors").column("author_id").on_delete(OnDelete::Cascade).on_update(OnDelete::Restrict);
     s.add_foreign_key("books", "authors").column("editor_id").name("books_editor_fk").on_delete(OnDelete::SetNull).on_update(OnDelete::Cascade).deferrable();
     s.add_foreign_key("books", "publishers").column("publisher_id").deferrable_immediate();
+    s.add_foreign_key("\"dot.ted\"", "packed").column("late_id").primary_key("code").name("dot.ted_late_id_fkey");
+    s.add_foreign_key("late", "packed").column("packed_id").name("late_packed").on_delete(OnDelete::Cascade);
     s.add_foreign_key("leases", "authors").column("author_id").on_delete(OnDelete::SetDefault);
     s.add_foreign_key("leases", "tenants").column(["tenant_region_id", "tenant_id"]).primary_key(["region_id", "id"]);
     s.add_foreign_key("reviews", "books").column("book_id").on_delete(OnDelete::Cascade);
@@ -263,5 +322,24 @@ END $function$
     s.create_view("z_base", "SELECT id AS book,\n    title AS \"as\",\n    author_id\n   FROM books\n  WHERE ((status)::text = 'published'::text)");
     s.create_view("b_on_z", "SELECT book AS b,\n    'x as y'::text AS label\n   FROM z_base");
     s.create_materialized_view("book_counts", "SELECT author_id,\n    count(*) AS n\n   FROM books\n  GROUP BY author_id");
+    s.create_view("cheap", "SELECT id,\n    price\n   FROM packed");
+    s.execute("ALTER SEQUENCE before_id_seq OWNED BY \"behind\".\"id\"");
+    s.execute("ALTER SEQUENCE behind_k_seq RENAME TO \"before_k_seq\"");
+    s.execute("ALTER TABLE behind RENAME CONSTRAINT behind_pkey TO before_pkey");
+    s.execute("ALTER TABLE behind ALTER COLUMN k SET GENERATED ALWAYS");
+    s.execute("ALTER TABLE packed ALTER COLUMN note SET COMPRESSION pglz");
+    s.execute("ALTER TABLE packed ALTER COLUMN price SET (n_distinct = '7')");
+    s.execute("ALTER VIEW cheap ALTER COLUMN price SET DEFAULT 5");
+    s.execute("ALTER TABLE pairs OF pair");
+    s.execute("ALTER TABLE packed SET (toast.autovacuum_enabled = 'false')");
+    s.execute("ALTER INDEX packed_twice ALTER COLUMN 1 SET STATISTICS 50");
+    s.execute("CREATE STATISTICS packed_xy ON code, price FROM packed");
+    s.execute(r#"CREATE RULE keep AS
+    ON DELETE TO late DO INSTEAD NOTHING"#);
     s.execute("CREATE TRIGGER invoices_touch BEFORE UPDATE ON invoices FOR EACH ROW EXECUTE FUNCTION touch()");
+    s.execute("COMMENT ON COLUMN pair.two IS 'attribute'");
+    s.execute("COMMENT ON CONSTRAINT late_packed on late IS 'fk'");
+    s.execute("COMMENT ON RULE keep on late IS 'rule'");
+    s.execute("COMMENT ON SEQUENCE before_id_seq IS 'sequence'");
+    s.execute("COMMENT ON STATISTICS packed_xy IS 'statistics'");
 }

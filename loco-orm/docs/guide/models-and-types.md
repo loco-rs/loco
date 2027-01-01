@@ -1598,7 +1598,7 @@ assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
 `Model::attribute_names()` (on a model with `#[transient]` fields) is the column names, then the attributes no column backs (`#[transient]`), as Rails'
 `attribute_names`. Casting follows Rails: `IntegerAttr` truncates floats and makes `NaN` / infinity nil; a number its column cannot hold fails the
 write. `StringAttr` prints a float the way Ruby does (`1.0`). `DateTimeAttr` and `TimeAttr` read
-`"2020-01-01 10:00:00"`, `"Wed, 04 Sep 2013 03:00:00 EAT"` and `"06:07:08+09:00"`, and apply the offset. `DecimalAttr`
+`"2020-01-01 10:00:00"`, `"Mon, 06 May 2019 07:30:00 EAT"` and `"06:07:08+09:00"`, and apply the offset. `DecimalAttr`
 rounds a float to the scale, then to the precision. `BigIntegerAttr` holds a whole number past 64 bits in a `numeric`
 column. `AttributeInput` also carries a date, a fraction, JSON and bytes for custom types.
 

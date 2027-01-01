@@ -1145,8 +1145,8 @@ fn drop_table(name: &str, if_exists: bool) -> String {
 /// `ALTER TABLE a RENAME TO b`; both names are one identifier each, so a dotted
 /// name is not split.
 /// What Rails' PostgreSQL `rename_table` does besides `ALTER TABLE .. RENAME`: the primary key
-/// index follows the table name, and so does each sequence the table owns when it is named
-/// after the table and the column (`<table>_<column>_seq`, a serial or identity key).
+/// index follows the table name, and so does each sequence the table owns when it has
+/// the name PostgreSQL gives a serial or identity key (`<table>_<column>_seq`).
 /// The sequence is addressed through its own schema, so a schema-qualified table renames too.
 fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
     // Rails renames the new name's table part inside the old table's schema.

@@ -27,5 +27,7 @@ tabled = "0.21"
 # Parses the ```rust blocks in the docs tree (see `docs_syntax`). `full` is
 # required — snippets are whole items and statements, not just expressions.
 syn = { version = "2", features = ["full", "parsing"] }
+# The lines a module takes in its source (see `agent_skill::names::Modules`).
+proc-macro2 = { version = "1.0.95", features = ["span-locations"] }
 
 [dev-dependencies]

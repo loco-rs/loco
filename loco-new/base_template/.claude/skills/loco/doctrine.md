@@ -176,11 +176,14 @@ possible and Loco took another one.
 | `posts_controller.rb`, `PostsController` | `src/controllers/posts.rs`, a module of functions with no suffix | Choice of name; there is no class to name |
 | `config/routes.rb` | `src/routes.rs` | Choice: routes are Rust code, so they live with the rest of it |
 | the first route drawn wins | the most specific one wins; `cargo loco routes` warns where the order would matter | axum: its router does not try routes one by one |
-| `db/migrate/20240101000000_create_posts.rb` | `src/migrations/m20240101_000000_create_posts.rs` | Rust: migrations are compiled in, and a module name cannot start with a digit. The place is a choice |
+| `db/migrate/20240101000000_create_posts.rb` | `src/migrations/m20240101_000000_create_posts.rs` | Choice: migrations are compiled in, and a module name cannot start with a digit; `#[path = ".."]` could have kept Rails' file name |
+| `public/` | `assets/static/` | Choice: all assets are in one folder |
 | `app/views/posts/show.html.erb` | `assets/views/posts/show.html` (Tera); `src/views/` holds the response structs | Choice |
+| `app/views/layouts/application.html.erb` around every page | none: each page that `generate scaffold` or `generate controller` writes is a whole HTML document. Mails do have a layout, `assets/views/layouts/mailer.html.tera` | Choice: Tera has `{% extends %}`, so you can add a layout of your own |
 | `g controller Posts index` draws `get "posts/index"`; a JSON app has no `/api` | `index`, `show`, `create`, .. have the path of a resource, `GET /posts`; JSON is under `/api` and the plural | Choice: the routes are those a scaffold draws |
 | `lib/tasks/posts.rake`, `rails posts:publish` | `src/tasks/`, `cargo loco task posts:publish` | Choice |
-| `test/controllers`, `test/models` | `tests/requests`, `tests/models` | `tests/` is Cargo's default; `requests` is a choice (RSpec's name) |
+| `test/controllers`, `test/models` | `tests/requests`, `tests/models` | Choice: `tests/` is where Cargo looks by default; a `path` in `Cargo.toml` could say `test/`. `requests` is RSpec's name |
+| `test/fixtures/posts.yml` | `tests/fixtures/posts.yml` | Choice: the fixtures lie beside the tests that use them; Cargo asks nothing of them |
 | `db/seeds.rb` | `Hooks::seed`, which loads `db/seeds/*.yaml` | Choice |
 | `config/environments/*.rb` and initializers in Ruby | one typed `config/<env>.yaml`; code in `src/initializers/` | Rust has no script to evaluate at boot; YAML is a choice |
 | `RAILS_MASTER_KEY`, `config/credentials.yml.enc` | `LOCO_MASTER_KEY`, a credentials file per environment | Choice |
@@ -195,12 +198,13 @@ possible and Loco took another one.
 | `post.title = ..; post.save` | `post.change().set(Post::title, ..).update()` | Choice: a record is a plain value, so a changed field cannot be mistaken for a saved one |
 | `save` answers `false`, `save!` raises | `create`/`update`/`destroy` return `Result`; `try_destroy` answers `Ok(false)` when a `restrict_with_error` relation refuses | Rust: no `!` in a method name, and no exceptions |
 | `first` / `first!` | `first()` / `first_or_fail()` | Rust: the same |
-| `where(age: 18..)`, `in: [..]` | `User::filter(User::age.ge(18))`, `.in_list(..)`; in a rule, `in_range` and `when` for `in:` and `if:` | Rust: `where`, `in` and `if` are keywords |
+| `where(age: 18..)`, `in: [..]` | `User::filter(User::age.ge(18))`, `.in_list(..)`; in a rule, `in_range` and `when` for `in:` and `if:` | `where` is a Rust keyword. `in_range` and `when` are a choice: `in` and `if` are keywords too, but our macro could have read them |
 | `validates :password, confirmation: true` | `#[validate(confirmation)]` on the field and a `#[transient]` field `<name>_confirmation` | The same |
 | `after_create_commit` | `after_commit_on` | Choice |
 | `eager_load(:items).order("items.id").many?` looks at the first two joined rows, and may say `false` when `count` is 4 | `many` and `exactly_one` always agree with `count` | Choice |
 | `transaction { }` inside a transaction joins it; `requires_new: true` | the same for `transaction(..)`; the savepoint is `tx.transaction(..)` | The nesting is Rails'; the spelling is a choice |
 | **Controllers and views** | | |
+| `/posts/:id` | `/posts/{id}`; a `:id` in a route is an error at boot | Choice: the syntax of axum, the router underneath, with no second one on top |
 | `ApplicationController`, `before_action` | layers on routes and extractors in the handler's arguments | Rust: no inheritance |
 | `before_action :set_post` | `Record(post): Record<Post>` | The same idea as an extractor |
 | `params.require(:post).permit(..)` | a params struct with the fields a client may send | Rust: a body has a type |
@@ -211,6 +215,8 @@ possible and Loco took another one.
 | `rails db:migrate`, `rails server`, `rails g`, `rails d` | `cargo loco db migrate`, `start`, `generate`, `destroy`; the Rails spellings are accepted | Choice |
 | `rails dbconsole`, `rails db` | `cargo loco dbconsole`; in production only with `--write` | Choice: `db` is the group of `db` commands |
 | `rails test test/models` | `cargo loco test models::`, which is `cargo test` | Rust: a test is chosen by its name, not its file |
+| `rails routes -E`, `rails routes --unused` | `cargo loco routes --expanded`, with no short form; nothing for unused routes | `-E` is a choice. There are no unused routes to find: a route names its handler, and one that does not exist does not compile |
+| `db:schema:cache:dump`, `db:schema:cache:clear` | none | There is no cache file to write or clear: the columns are the fields of the `#[model]` struct, compiled in |
 | `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `SECRET_KEY_BASE` | the first two are read; `SESSION_SECRET` for the third, and `doctor` says so | Choice |
 | `RAILS_ENV` | `LOCO_ENV`; `RAILS_ENV` is read when it is not set | Choice of name |
 | `belongs_to :author` refuses a missing author | `#[belongs_to(author: Author)]` leaves that to the foreign key; add `required` for Rails' check and message | Choice: a foreign key in the database refuses such a row already |
@@ -227,6 +233,9 @@ possible and Loco took another one.
 | the development SQLite file is in `storage/` | it is in the app's folder, as `database.uri` says | Choice of place |
 | `g migration CreateJoinTable..` writes its indexes as comments | it writes a unique index on the two columns | Choice: a pair is joined once, and the database keeps it so |
 | `db:encryption:init`, `log:clear`, `tmp:clear` | none | Choice: not built |
+| `db:test:prepare`, `zeitwerk:check`, `rails -T`, `encrypted:edit` | not by these names: `boot_test` prepares the test database; `cargo loco doctor --wiring` finds files that are not declared or registered; `cargo loco task` lists the tasks and `cargo loco help` the commands; `cargo loco credentials edit` is for the credentials only | Choice |
+| `dev:cache`, `db:system:change`, `restart`, `assets:precompile`, `plugin new` | none. Set `cache:` in `config/development.yaml`; change `database.uri` and the `sqlite` or `postgres` feature of `loco-rs`; restart the process, which `cargo loco watch` does after an edit; build the frontend with its own bundler; make a crate with `cargo new --lib` | Choice: a setting or another tool does it |
+| `initializers`, `db:environment:set`, `credentials:diff` | none | Choice: not built |
 | `date_time` does not exist | Loco's `date_time` has no time zone; Rails' `datetime` becomes `tstz` | Choice |
 | generators `resource`, `helper`, `channel`, `mailbox`, `system_test`, `integration_test`, `jbuilder`, `scaffold_controller`, `script`, `benchmark`, `generator`, `application_record` | none | Choice: not built |
 | `test/models/post_test.rb` | `tests/models/post.rs` | Choice: everything in `tests/` is a test, so the name does not say it again |

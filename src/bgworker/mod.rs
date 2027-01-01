@@ -1628,8 +1628,8 @@ pub async fn converge(queue: &Queue, config: &QueueConfig) -> Result<()> {
 #[allow(clippy::missing_panics_doc)]
 pub async fn create_queue_provider(config: &Config) -> Result<Option<Arc<Queue>>> {
     let queue = build_queue_provider(config).await?;
-    #[cfg(all(feature = "console", loco_db))]
-    if let Some(held) = crate::console::held() {
+    #[cfg(feature = "cli")]
+    if let Some(held) = crate::held::held() {
         return Ok(queue.map(|queue| held.queue(queue)));
     }
     Ok(queue)

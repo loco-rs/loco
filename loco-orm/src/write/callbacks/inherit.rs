@@ -295,7 +295,7 @@ impl<M: Model> Chain<M> {
         self
     }
 
-    /// The `after_initialize` and `after_find` callbacks of the base.
+    /// Take over what the base runs on a read: `after_initialize` and `after_find`.
     fn inherit_reads<B: Model>(&mut self, base: &'static ChainCore) {
         for i in 0..base.after_initialize.len() {
             let flag = self.core.flag(

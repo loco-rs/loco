@@ -7,7 +7,10 @@
 //! the crate the way a `use` does: from the root, through public modules and
 //! public re-exports (named, renamed and glob).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque},
+    path::{Path, PathBuf},
+};
 
 use serde_json::{Map, Value};
 
@@ -38,11 +41,28 @@ impl Needs {
                 needs.0.extend(cfg_groups(cfgs));
             }
         }
-        needs
-            .0
+        needs.without(always)
+    }
+
+    /// What the `#[cfg]`s among the source attributes `attrs` need.
+    fn of_source(attrs: &[syn::Attribute], always: &[&str]) -> Self {
+        Self(
+            attrs
+                .iter()
+                .filter(|attr| attr.path().is_ident("cfg"))
+                .filter_map(|attr| attr.parse_args::<syn::Meta>().ok())
+                .flat_map(|predicate| cfg_groups(&printed(&predicate)))
+                .collect(),
+        )
+        .without(always)
+    }
+
+    /// Leave out the groups the features in `always` meet.
+    fn without(mut self, always: &[&str]) -> Self {
+        self.0
             .retain(|group| !group.iter().any(|f| always.contains(&f.as_str())));
-        needs.simplify();
-        needs
+        self.simplify();
+        self
     }
 
     /// Both sets of requirements together.
@@ -51,6 +71,19 @@ impl Needs {
         all.0.extend(other.0.iter().cloned());
         all.simplify();
         all
+    }
+
+    /// What something needs that can be had either way: every group of one
+    /// side joined with every group of the other.
+    pub fn or(&self, other: &Self) -> Self {
+        let mut any = Self(
+            self.0
+                .iter()
+                .flat_map(|a| other.0.iter().map(move |b| a | b))
+                .collect(),
+        );
+        any.simplify();
+        any
     }
 
     /// The requirements both have.
@@ -200,11 +233,18 @@ impl Name {
     }
 }
 
+/// A public module.
+pub struct PublicModule {
+    /// Its rustdoc id.
+    pub id: String,
+    pub needs: Needs,
+}
+
 /// The best importable name of every item that has one, by rustdoc id.
 pub struct Names {
     names: HashMap<String, Name>,
-    /// Every public module: path, rustdoc id.
-    pub modules: BTreeMap<String, String>,
+    /// Every public module, by path.
+    pub modules: BTreeMap<String, PublicModule>,
 }
 
 impl Names {
@@ -237,8 +277,8 @@ impl Names {
             if walk.modules.contains_key(&path) || path.matches("::").count() > MAX_DEPTH {
                 continue;
             }
-            walk.modules.insert(path.clone(), id.clone());
             walk.members(&id, &path, &needs, &mut HashSet::new());
+            walk.modules.insert(path, PublicModule { id, needs });
         }
 
         let paths = object("paths")?;
@@ -266,11 +306,189 @@ impl Names {
     }
 }
 
+/// What the modules of a crate need, by the lines they take in its source.
+///
+/// rustdoc lists an `impl` under its type and leaves private modules out, so
+/// its JSON does not show that a block stands in a `#[cfg(..)] mod client`.
+/// The source does.
+#[derive(Default)]
+pub struct Modules(Vec<Module>);
+
+struct Module {
+    file: PathBuf,
+    first_line: usize,
+    last_line: usize,
+    depth: usize,
+    /// Its own needs and those of the modules around it.
+    needs: Needs,
+}
+
+/// Reads a source file by the path rustdoc gives it.
+pub type Load<'a> = &'a dyn Fn(&Path) -> std::io::Result<String>;
+
+impl Modules {
+    /// Read the modules of the crate whose rustdoc JSON is `doc`.
+    ///
+    /// # Errors
+    ///
+    /// When a file of the crate is missing or does not parse.
+    pub fn of(doc: &Value, load: Load<'_>, always: &[&str]) -> eyre::Result<Self> {
+        let root = doc
+            .get("root")
+            .and_then(Value::as_u64)
+            .and_then(|root| doc.get("index")?.get(root.to_string()))
+            .and_then(|root| root.pointer("/span/filename")?.as_str())
+            .ok_or_else(|| eyre::eyre!("rustdoc JSON does not say where the crate root is"))?;
+        let mut modules = Self::default();
+        let file = Path::new(root);
+        modules.file(file, &folder(file), 0, &Needs::default(), load, always)?;
+        Ok(modules)
+    }
+
+    /// Read `file`, whose own file modules are in `dir`.
+    fn file(
+        &mut self,
+        file: &Path,
+        dir: &Path,
+        depth: usize,
+        needs: &Needs,
+        load: Load<'_>,
+        always: &[&str],
+    ) -> eyre::Result<()> {
+        let text = load(file).map_err(|e| eyre::eyre!("{}: {e}", file.display()))?;
+        let source = syn::parse_file(&text).map_err(|e| eyre::eyre!("{}: {e}", file.display()))?;
+        self.0.push(Module {
+            file: file.to_path_buf(),
+            first_line: 1,
+            last_line: usize::MAX,
+            depth,
+            needs: needs.clone(),
+        });
+        self.items(&source.items, file, dir, depth, needs, load, always)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn items(
+        &mut self,
+        items: &[syn::Item],
+        file: &Path,
+        dir: &Path,
+        depth: usize,
+        around: &Needs,
+        load: Load<'_>,
+        always: &[&str],
+    ) -> eyre::Result<()> {
+        for item in items {
+            let syn::Item::Mod(module) = item else {
+                continue;
+            };
+            let depth = depth + 1;
+            let needs = around.and(&Needs::of_source(&module.attrs, always));
+            let name = module.ident.to_string();
+            if let Some((brace, items)) = &module.content {
+                self.0.push(Module {
+                    file: file.to_path_buf(),
+                    first_line: module.mod_token.span.start().line,
+                    last_line: brace.span.close().end().line,
+                    depth,
+                    needs: needs.clone(),
+                });
+                self.items(items, file, &dir.join(name), depth, &needs, load, always)?;
+            } else if let Some(path) = path_attribute(&module.attrs) {
+                let path = folder(file).join(path);
+                self.file(&path, &folder(&path), depth, &needs, load, always)?;
+            } else {
+                let dir = dir.join(&name);
+                let flat = dir.with_extension("rs");
+                let path = if load(&flat).is_ok() {
+                    flat
+                } else {
+                    dir.join("mod.rs")
+                };
+                self.file(&path, &dir, depth, &needs, load, always)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// What the module that the rustdoc item `entry` is written in needs.
+    pub fn around(&self, entry: &Value) -> Needs {
+        let line = |at: &str| usize::try_from(entry.pointer(at)?.as_u64()?).ok();
+        let (Some(file), Some(first), Some(last)) = (
+            entry.pointer("/span/filename").and_then(Value::as_str),
+            line("/span/begin/0"),
+            line("/span/end/0"),
+        ) else {
+            return Needs::default();
+        };
+        self.0
+            .iter()
+            .filter(|m| m.file == Path::new(file) && m.first_line <= first && last <= m.last_line)
+            .max_by_key(|m| m.depth)
+            .map(|m| m.needs.clone())
+            .unwrap_or_default()
+    }
+}
+
+/// The directory `file` is in.
+fn folder(file: &Path) -> PathBuf {
+    file.parent().unwrap_or(file).to_path_buf()
+}
+
+/// The value of a `#[path = ".."]`.
+fn path_attribute(attrs: &[syn::Attribute]) -> Option<String> {
+    attrs.iter().find_map(|attr| match &attr.meta {
+        syn::Meta::NameValue(pair) if pair.path.is_ident("path") => literal(&pair.value),
+        _ => None,
+    })
+}
+
+fn literal(value: &syn::Expr) -> Option<String> {
+    match value {
+        syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(text),
+            ..
+        }) => Some(text.value()),
+        _ => None,
+    }
+}
+
+/// A `#[cfg]` predicate from source, printed the way rustdoc prints it, so
+/// [`cfg_groups`] reads both.
+fn printed(predicate: &syn::Meta) -> String {
+    let name = |path: &syn::Path| {
+        path.get_ident()
+            .map(ToString::to_string)
+            .unwrap_or_default()
+    };
+    match predicate {
+        syn::Meta::Path(path) => format!("NameValue {{ name: \"{}\", value: None }}", name(path)),
+        syn::Meta::NameValue(pair) => format!(
+            "NameValue {{ name: \"{}\", value: {:?} }}",
+            name(&pair.path),
+            literal(&pair.value)
+        ),
+        syn::Meta::List(list) => {
+            let parts = list
+                .parse_args_with(
+                    syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated,
+                )
+                .map(|parts| parts.iter().map(printed).collect::<Vec<_>>().join(", "))
+                .unwrap_or_default();
+            match name(&list.path).as_str() {
+                "all" => format!("All([{parts}])"),
+                "any" => format!("Any([{parts}])"),
+                _ => format!("Not({parts})"),
+            }
+        }
+    }
+}
+
 struct Walk<'a> {
     index: &'a Map<String, Value>,
     always: &'a [&'a str],
     found: HashMap<String, Vec<Name>>,
-    modules: BTreeMap<String, String>,
+    modules: BTreeMap<String, PublicModule>,
     queue: VecDeque<(String, String, Needs)>,
 }
 
@@ -373,6 +591,49 @@ mod tests {
         let both = text(&format!("All([{REDIS}, {DB}], a.rs:1:1)"));
         assert_eq!(Needs::parse(&both.text()), both);
         assert!(both.met_by(&["redis", "sqlite"]) && !both.met_by(&["redis"]));
+        assert_eq!(both.or(&text(DB)), text(DB));
+        assert!(both.or(&Needs::default()).is_empty());
+        assert_eq!(
+            text(REDIS).or(&text(&REDIS.replace("redis", "s3"))).text(),
+            "needs feature `redis` or `s3`"
+        );
+    }
+
+    #[test]
+    fn an_impl_needs_what_the_modules_around_it_need() {
+        let load = |path: &Path| {
+            let text = match path.to_str().unwrap_or_default() {
+                "src/lib.rs" => {
+                    "#[cfg(feature = \"redis\")]\nmod cache;\n\
+                     #[path = \"../extra/other.rs\"]\n#[cfg(loco_db)]\nmod renamed;\n"
+                }
+                "src/cache/mod.rs" => {
+                    "impl A {}\n\
+                     #[cfg(any(feature = \"s3\", feature = \"gcs\"))]\nmod client {\n\
+                     impl A {}\n}\nimpl A {}\n#[cfg(not(feature = \"s3\"))]\nmod off { impl A {} }\n"
+                }
+                "src/../extra/other.rs" => "impl A {}\n",
+                _ => return Err(std::io::ErrorKind::NotFound.into()),
+            };
+            Ok(text.to_string())
+        };
+        let doc = json!({"root": 0, "index": {"0": {"span": {"filename": "src/lib.rs"}}}});
+        let modules = Modules::of(&doc, &load, &[]).unwrap();
+        let needs = |file: &str, line: u64| {
+            modules
+                .around(&json!({"span": {"filename": file, "begin": [line, 1], "end": [line, 9]}}))
+                .text()
+        };
+        for (file, line, expected) in [
+            ("src/cache/mod.rs", 1, "`redis`"),
+            ("src/cache/mod.rs", 4, "`gcs` or `s3`, and `redis`"),
+            ("src/cache/mod.rs", 6, "`redis`"),
+            ("src/cache/mod.rs", 8, "`redis`"),
+            ("src/../extra/other.rs", 1, "`postgres` or `sqlite`"),
+        ] {
+            assert_eq!(needs(file, line), format!("needs feature {expected}"));
+        }
+        assert!(modules.around(&json!({"span": null})).is_empty());
     }
 
     #[test]

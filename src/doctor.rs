@@ -522,8 +522,7 @@ async fn check_database(
     app_context: &crate::app::AppContext,
     checks: &mut BTreeMap<Resource, Check>,
 ) -> bool {
-    let (config, db) = (&app_context.config.database, &app_context.db);
-    let connection = check_db(config).await;
+    let connection = check_db(&app_context.config.database).await;
     let missing = connection.message.contains(PREPARE);
     let connected = connection.message != NO_CONNECTION;
     checks.insert(Resource::Database, connection);
@@ -531,6 +530,8 @@ async fn check_database(
     if missing || !connected {
         return !missing;
     }
+    let asked = crate::db::to_ask(app_context).await;
+    let db = asked.as_ref().unwrap_or(&app_context.db);
     if crate::db::is_unprepared(hooks, db).await {
         let check = Check {
             status: CheckStatus::NotOk,
@@ -997,7 +998,7 @@ pub async fn check_db(config: &crate::config::Database) -> Check {
     if crate::db::refuse_missing_file(&config.uri).await.is_err() {
         return missing_database(&config.uri);
     }
-    let outcome = match crate::db::connect(config, &crate::clock::Clock::system()).await {
+    let outcome = match crate::db::connect_to_ask(config, &crate::clock::Clock::system()).await {
         Ok(db) => match db.ping().await {
             Ok(()) => crate::db::unconverted_values(&db).await,
             Err(err) => Err(err.into()),

@@ -215,7 +215,7 @@ This limits the app, not the client: how long the server waits for headers, a bo
 |---|---|---|
 | `enable` | `bool` | `true` |
 | `mode` | `header` \| `token` | `header` |
-| `exempt` | `Vec<String>` | `[]` — path prefixes never checked (webhooks, a bearer-token API) |
+| `exempt` | `Vec<String>` | `[]` — path prefixes never checked (webhooks, a bearer-token API). An entry that is empty, is only `/`, or does not start with `/` is refused at boot |
 | `trusted_origins` | `Vec<String>` | `[]` — extra origins allowed to post, e.g. `https://admin.example.com` (both modes) |
 | `field` | `String` | `"authenticity_token"` (token mode) |
 | `header` | `String` | `"x-csrf-token"` (token mode) |

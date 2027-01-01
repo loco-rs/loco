@@ -92,7 +92,7 @@ macro_rules! pg_columns {
             a.attnotnull::int::int8, pg_get_expr(d.adbin, d.adrelid)::text, a.attidentity::text, \
             a.attgenerated::text, col_description(c.oid, a.attnum)::text, \
             EXISTS (SELECT 1 FROM pg_index ix WHERE ix.indrelid = a.attrelid \
-                    AND ix.indisprimary AND a.attnum = ANY (ix.indkey)), \
+                    AND ix.indisprimary AND a.attnum = ANY ((ix.indkey::int2[])[0:ix.indnkeyatts - 1])), \
             CASE WHEN a.attcollation <> ty.typcollation \
                  THEN (SELECT co.collname::text FROM pg_collation co WHERE co.oid = a.attcollation) \
             END, \

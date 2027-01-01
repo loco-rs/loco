@@ -13,7 +13,7 @@ use std::fmt::Write as _;
 
 use loco_orm_macros::boxed;
 
-use super::dump_objects::{relation_key, DumpObject};
+use super::dump_objects::{relation_key, DumpObject, KEY};
 use super::reflect::{
     strip_comments, unquote, DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable,
     DbView, DbVirtualTable, Reflect as _,
@@ -466,7 +466,13 @@ impl Db {
                     all.virtual_tables.extend(part.virtual_tables);
                     all.tables.extend(part.tables);
                     all.views.extend(part.views);
-                    all.objects.extend(part.objects);
+                    // An extension is the database's: each part has its comment.
+                    let known = all.objects.len();
+                    for object in part.objects {
+                        if object.key != "extension" || !all.objects[..known].contains(&object) {
+                            all.objects.push(object);
+                        }
+                    }
                     all.dependencies.extend(part.dependencies);
                     all.unlogged.extend(part.unlogged);
                 }
@@ -477,7 +483,7 @@ impl Db {
             None => dump_on(Erased::new(self), options, &own, None).await?,
         };
         if qualify && !options.partial {
-            dump.not_dumped = self.schema().not_dumped(&names, &[]).await?;
+            dump.not_dumped = self.schema().not_dumped(&names, &[], true).await?;
         }
         dump.settle_keys();
         dump.settle_spelling();
@@ -599,12 +605,19 @@ fn pg_numeric_type(base: &str, text: &str) -> Option<DumpType> {
         "bigint" => DumpType::BigInt,
         "real" => DumpType::Real,
         "double precision" => DumpType::Float,
-        "numeric" => DumpType::Decimal(params(text).and_then(|p| {
-            let mut it = p.split(',');
-            let precision = it.next()?.trim().parse().ok()?;
-            let scale = it.next().map_or(Some(0), |v| v.trim().parse().ok())?;
-            Some((precision, scale))
-        })),
+        "numeric" => {
+            let Some(given) = params(text) else {
+                return Some(DumpType::Decimal(None));
+            };
+            let mut it = given.split(',');
+            let precision = it.next().and_then(|v| v.trim().parse().ok());
+            let scale = it.next().map_or(Some(0), |v| v.trim().parse().ok());
+            match precision.zip(scale) {
+                Some(size) => DumpType::Decimal(Some(size)),
+                // `numeric(4,-2)`: the DSL's scale is not negative.
+                None => DumpType::Other(text.to_owned()),
+            }
+        }
         _ => return None,
     })
 }
@@ -1635,6 +1648,7 @@ async fn dump_on(
     if options.partial {
         dump.drop_unneeded_objects(part);
     }
+    dump.quote_dotted_names(part);
     Ok(dump)
 }
 
@@ -1729,7 +1743,8 @@ fn sqlite_alias(text: &str) -> bool {
 }
 
 /// Whether the DSL has no way to say what a SQLite `CREATE TABLE` (without comments) does: `STRICT`,
-/// `WITHOUT ROWID`, an `ON CONFLICT` clause, a key with a `DESC` column.
+/// `WITHOUT ROWID`, an `ON CONFLICT` clause, a key with a `DESC` column, a name for a
+/// primary key or a `UNIQUE`.
 fn sqlite_only(sql: &str) -> bool {
     let after = sql.rsplit(')').next().unwrap_or_default();
     if !after.trim().is_empty() {
@@ -1743,6 +1758,19 @@ fn sqlite_only(sql: &str) -> bool {
         return true;
     }
     let words: Vec<&str> = bare.split_whitespace().collect();
+    // `CONSTRAINT <name> PRIMARY KEY` and `UNIQUE`: the DSL gives neither a name. A quoted name is
+    // no more in `bare`.
+    let named = words.iter().enumerate().any(|(i, w)| {
+        w.trim_start_matches(['(', ','])
+            .eq_ignore_ascii_case("constraint")
+            && words[i + 1..].iter().take(2).any(|w| {
+                let w = w.split('(').next().unwrap_or_default();
+                w.eq_ignore_ascii_case("primary") || w.eq_ignore_ascii_case("unique")
+            })
+    });
+    if named {
+        return true;
+    }
     words.windows(2).any(|w| {
         w[0].eq_ignore_ascii_case("on")
             && w[1].len() >= 8
@@ -1817,9 +1845,18 @@ impl SchemaDump {
                         && !found.constraints.contains(&of(n))
                 })
             });
+            // `INHERITS` brings these. Written out, they would be the table's own as well.
             table
-                .checks
-                .retain(|c| (c.name.as_ref()).is_none_or(|n| !found.constraints.contains(&of(n))));
+                .columns
+                .retain(|c| !found.inherited.contains(&of(&c.name)));
+            table.checks.retain(|c| {
+                c.name.as_ref().is_none_or(|n| {
+                    !found.constraints.contains(&of(n)) && !found.inherited.contains(&of(n))
+                })
+            });
+            table
+                .uniques
+                .retain(|u| !found.constraints.contains(&of(&u.name)));
             for index in &mut table.indexes {
                 if let Some(sql) = found.indexes.get(&of(&index.name)) {
                     key_as_written(index, sql);
@@ -1828,7 +1865,7 @@ impl SchemaDump {
         }
         if part.is_none() && !options.partial {
             let (first, rest) = schemas.split_at(schemas.len().min(1));
-            self.not_dumped = schema.not_dumped(first, rest).await?;
+            self.not_dumped = schema.not_dumped(first, rest, false).await?;
         }
         self.rekey(options, part);
         Ok(())
@@ -1966,6 +2003,64 @@ impl SchemaDump {
         for name in &mut self.unlogged {
             *name = dumped(name);
         }
+    }
+
+    /// Quote the name of a table or view that holds a dot, which the DSL reads as `schema.table`.
+    fn quote_dotted_names(&mut self, part: Option<&str>) {
+        let dotted: HashSet<String> = self
+            .tables
+            .iter()
+            .map(|t| &t.name)
+            .chain(self.views.iter().map(|v| &v.name))
+            .filter(|name| name.contains('.'))
+            .cloned()
+            .collect();
+        if dotted.is_empty() {
+            return;
+        }
+        let quoted = |name: &mut String| {
+            if dotted.contains(name.as_str()) {
+                *name = ident(name);
+            }
+        };
+        let schema = part.map(|p| format!("{p}.")).unwrap_or_default();
+        let full = |name: &mut String| {
+            if let Some(bare) = name.strip_prefix(&schema).filter(|n| dotted.contains(*n)) {
+                *name = format!("{schema}{}", ident(bare));
+            }
+        };
+        let key = |key: &mut String| {
+            if let Some(name) = key.strip_prefix(&relation_key("")) {
+                let mut name = name.to_owned();
+                full(&mut name);
+                *key = relation_key(&name);
+            }
+        };
+        for t in &mut self.tables {
+            quoted(&mut t.name);
+            t.indexes.iter_mut().for_each(|i| quoted(&mut i.table));
+            t.checks.iter_mut().for_each(|c| quoted(&mut c.table));
+            t.uniques.iter_mut().for_each(|u| quoted(&mut u.table));
+            t.exclusions.iter_mut().for_each(|e| quoted(&mut e.table));
+            for fk in &mut t.foreign_keys {
+                quoted(&mut fk.from_table);
+                quoted(&mut fk.to_table);
+            }
+        }
+        self.views.iter_mut().for_each(|v| quoted(&mut v.name));
+        self.objects.iter_mut().for_each(|o| key(&mut o.key));
+        for (dependent, needed) in &mut self.dependencies {
+            key(dependent);
+            key(needed);
+        }
+        self.unlogged.iter_mut().for_each(full);
+        self.sqlite = std::mem::take(&mut self.sqlite)
+            .into_iter()
+            .map(|(mut name, table)| {
+                quoted(&mut name);
+                (name, table)
+            })
+            .collect();
     }
 
     /// `UNLOGGED` is how one database keeps a table, so the dump leaves it out as Rails does, and
@@ -2163,7 +2258,8 @@ impl SchemaDump {
     /// Write every name with `schema.` in front (a dump of several schemas).
     fn qualify(&mut self, schema: &str) {
         let q = |name: &mut String| {
-            if !name.contains('.') {
+            // `"a.b"` is one name.
+            if !name.contains('.') || (name.starts_with('"') && !name.contains("\".")) {
                 *name = format!("{schema}.{name}");
             }
         };
@@ -2268,6 +2364,14 @@ impl SchemaDump {
                 }
             }
             if last_table == Some(i) {
+                let mut keys = self.objects.iter().filter(|o| o.kind == KEY).peekable();
+                let any = keys.peek().is_some();
+                for key in keys {
+                    let _ = writeln!(out, "    s.execute({});", rust_sql(&key.sql));
+                }
+                if any {
+                    out.push('\n');
+                }
                 for table in self.tables.iter().filter(|t| !self.is_verbatim(t)) {
                     // Sorted, as Rails does: SQLite lists them in no lasting order.
                     let mut keys: Vec<String> =
@@ -2280,7 +2384,7 @@ impl SchemaDump {
             }
         }
         // What is on a table or a view comes once all of them are there.
-        for object in self.objects.iter().filter(|o| o.after) {
+        for object in self.objects.iter().filter(|o| o.after && o.kind != KEY) {
             let _ = writeln!(out, "    s.execute({});", rust_sql(&object.sql));
         }
         // No blank line before the closing brace (rustfmt strips it from committed dumps).
@@ -2320,6 +2424,26 @@ impl SchemaDump {
         if !self.schemas.is_empty() {
             out.push('\n');
         }
+        // The schema of an extension that is in none of the dumped ones.
+        let mut homes: Vec<&str> = self
+            .extensions
+            .iter()
+            .filter_map(|e| e.split_once('.').map(|(schema, _)| schema))
+            .filter(|s| !matches!(*s, "public" | "pg_catalog"))
+            .filter(|s| !self.schemas.iter().any(|known| known == s))
+            .collect();
+        homes.sort_unstable();
+        homes.dedup();
+        for schema in &homes {
+            let _ = writeln!(
+                out,
+                "    s.create_schema_if_not_exists({});",
+                rust_str(schema)
+            );
+        }
+        if !homes.is_empty() {
+            out.push('\n');
+        }
         if !self.extensions.is_empty() {
             out.push_str("    // These are extensions that must be enabled in order to support this database\n");
             let mut names = self.extensions.clone();
@@ -2335,6 +2459,11 @@ impl SchemaDump {
             );
         }
         for e in &self.enums {
+            if e.values.is_empty() {
+                let sql = format!("CREATE TYPE {} AS ENUM ()", quote_table(&e.name));
+                let _ = writeln!(out, "    s.execute({});", rust_str(&sql));
+                continue;
+            }
             let _ = writeln!(
                 out,
                 "    s.create_enum({}, {});",
@@ -2365,7 +2494,7 @@ impl SchemaDump {
         let sqlite = self.sqlite.get(&table.name).unwrap_or(&own);
         if !sqlite.verbatim.is_empty() {
             if self.force_cascade {
-                let drop = format!("DROP TABLE IF EXISTS {}", ident(&table.name));
+                let drop = format!("DROP TABLE IF EXISTS {}", quote_table(&table.name));
                 let _ = writeln!(out, "    s.execute({});", rust_str(&drop));
             }
             for sql in &sqlite.verbatim {
@@ -2478,7 +2607,11 @@ impl SchemaDump {
                 text.uniques.insert(one);
                 continue;
             }
-            let mut name = format!("index_{}_on_{}", table.name, columns.join("_and_"));
+            let mut name = format!(
+                "index_{}_on_{}",
+                unquote(&table.name),
+                columns.join("_and_")
+            );
             while table.indexes.iter().any(|i| i.name == name)
                 || text.unique_indexes.iter().any(|(n, _)| *n == name)
             {

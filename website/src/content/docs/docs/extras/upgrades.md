@@ -1478,8 +1478,10 @@ This is the state of crates.io in December 2026:
 | `fhir-loco`, `openehr-loco` | loco-rs 1.x | none built in |
 | `opensearch-client`, `rustbasic-passport` | loco-rs 1.4 or older, only for their optional Loco support | use them without it |
 | `loco_ransack`, `reefadmin`, `rust_llm_loco` | SeaORM entities | none built in |
+| `rust_llm_cli` | an app on 1.x: it writes code with SeaORM, `Routes::new()` and `BackgroundWorker` | none built in |
+| `loco-generate-via-sql` | the flags `--htmx`, `--html` and `--api` of `generate scaffold`, which are gone | run it with `--kind none`, which adds no flag |
 
-A crate that depends on neither `loco-rs` nor SeaORM (`loco_rqrcode`,
+A crate that neither depends on `loco-rs` or SeaORM nor writes Loco code (`loco_rqrcode`,
 `vld-web`, `fluent-templates` 0.15, `axum-extra` 0.10) keeps working. An
 extension can move to 2.0 with the steps on this page.
 
@@ -1524,7 +1526,7 @@ The starters are part of `loco new`, which writes 2.0 apps.
 
 ## Production writes need `--write`
 
-In production, these now exit with status 3 unless given `--write`: `cargo loco db` commands that change the database, `jobs` commands that change the queue, `credentials edit`, `task <name>`, `runner` and `scheduler --config <file>`. Change your deploy scripts, cron entries and CI:
+In production, these now exit with status 3 unless given `--write`: `cargo loco db` commands that change the database, `jobs` commands that change the queue, `credentials edit`, `task <name>`, `runner`, `scheduler --config <file>` and `cargo playground` (`cargo playground -- --write`). Commands that only read, such as `db status` or `doctor`, start the app read-only there, and exit with status 3 when `Hooks::after_context` writes something. Change your deploy scripts, cron entries and CI:
 
 - Add `--write`, including in `bin/docker-entrypoint` (`db prepare --write`).
 - Set `LOCO_ACTOR` to the name of whoever or whatever runs the command. Without it the command exits with status 3 too. The scheduler and the generated entrypoint set their own.
@@ -1619,7 +1621,7 @@ HSTS and a Content-Security-Policy are not among them, as in Rails. The `config/
 
 `secure_headers: { enable: false }` sends none. A block without `enable` used to be off and is now on, with the `github` preset unless it names another.
 
-**Cross-site posts are refused in an app with `auth.session`.** `forgery_protection` is on there without being configured, and a `forgery_protection` block is on unless it says `enable: false`. Webhooks and scripts are not affected, as they send no browser headers. If a front end on another origin posts to the app, list it in [`trusted_origins`](/docs/how-to/forgery-protection#2-exempt-what-is-not-a-browser-form).
+**Cross-site posts are refused in an app with `auth.session`.** `forgery_protection` is on there without being configured, and a `forgery_protection` block is on unless it says `enable: false`. Webhooks and scripts are not affected, as they send no browser headers. If a front end on another origin posts to the app, list it in [`trusted_origins`](/docs/how-to/forgery-protection#2-exempt-what-is-not-a-browser-form). An `exempt` entry that is empty, is only `/`, or does not start with `/` is refused, and the app does not start.
 
 **Route mistakes stop the boot.** A `.constraint(..)` on a parameter the path does not have, and a handler whose `Path<..>` or `Record<..>` the path cannot fill, were a warning or a `500` per request.
 
@@ -1655,7 +1657,7 @@ auth:
 
 **CORS has no default origin.** `cors: { enable: true }` without `allow_origins` allowed every site. It is now an error. List the origins, or write `allow_origins: ["*"]`.
 
-**`config show` and `doctor --config` hide more.** Every value under `settings:` that came from an environment variable or a credential prints as `[secret]`. Errors about the config no longer quote such values either.
+**`config show` and `doctor --config` hide more.** Every value under `settings:` that came from an environment variable or a credential prints as `[secret]`. So does any other text from a variable, unless it is a setting known to be plain, such as `host`, `level` or `bucket`. Errors about the config no longer quote such values either.
 
 **Production's request line has no SQL.** At level `info` outside development and tests, the line has the count and time of the statements, `queries` and `db_ms`, and no `sql` with their text and bound values. To log the statements there too, set `logger.level: debug` or start the app with `RUST_LOG=info,loco_rs::sql=debug`.
 

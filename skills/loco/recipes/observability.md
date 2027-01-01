@@ -77,8 +77,8 @@ development 500.
 ## Production writes
 
 In production, a command that changes something (`db`, `jobs`, `task <name>`,
-`credentials edit`, `runner`, `scheduler --config <file>`, and `eval`/`console`
-that are to write) needs `--write` and `LOCO_ACTOR=<who runs it>`; without them it exits 3. It is first
+`credentials edit`, `runner`, `scheduler --config <file>`, `cargo playground -- --write`,
+and `eval`/`console` that are to write) needs `--write` and `LOCO_ACTOR=<who runs it>`; without them it exits 3. It is first
 recorded in `log/audit.jsonl` (or the file in `LOCO_AUDIT_LOG`), and does not run
 if that fails. Never add `--write` to a command the user has not asked you to run
 against production. A `start` that applies migrations (`database.auto_migrate`)
@@ -93,3 +93,9 @@ yourself. It is for a restored copy: `db migrate` with it marks the copy as deve
 `app` sends only GET, HEAD and OPTIONS, and mail, jobs, `ctx.storage` and
 `ctx.cache` are left alone, and so is what the app opens with `db::connect` or
 `create_queue_provider`. Code that goes around Loco (`sqlx`, a file, a process) is not contained.
+
+In production the commands that only read (`db status`, `doctor`, `jobs list`, `middleware`,
+`task` without a name) start the app in the same read-only session. Exit status 3 with
+`while the app started, ..` means that `Hooks::after_context` tried to write something,
+also when it caught the error: move that write to a task or a job. `db fixtures load --write`
+deletes the rows of each table that has a fixture file before it loads them.

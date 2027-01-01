@@ -221,6 +221,7 @@ fn wire(
         })),
         cancel_limit: limit,
         lost: config.client_timeout.map(|_| lost),
+        file: false,
     }
 }
 

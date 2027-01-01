@@ -291,8 +291,8 @@ impl EmailSender {
     async fn send(&self, msg: lettre::Message) -> Result<()> {
         match &self.transport {
             EmailTransport::Smtp(xp) => {
-                #[cfg(all(feature = "console", loco_db))]
-                if let Some(refused) = crate::console::held().and_then(crate::console::Held::mail) {
+                #[cfg(feature = "cli")]
+                if let Some(refused) = crate::held::held().and_then(crate::held::Held::mail) {
                     return Err(refused);
                 }
                 let raw = msg.formatted();

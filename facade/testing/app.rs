@@ -1,7 +1,7 @@
 //! The app a test runs against: [`boot_test`].
 //!
-//! As in Rails, each test runs inside a database transaction that is rolled
-//! back when the test ends (`use_transactional_tests`). The test database is
+//! As in Rails (`use_transactional_tests`), what a test writes is gone when it
+//! ends, because its transaction is never committed. The test database is
 //! prepared (migrated) once per test binary; each test then boots the app with
 //! `ctx.db` pinned to one connection inside a `BEGIN` that is never committed.
 //! The test, the handlers its requests reach and the jobs they run inline all

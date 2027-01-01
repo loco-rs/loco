@@ -355,7 +355,7 @@ part_of_context! {
 #[derive(Clone)]
 #[non_exhaustive]
 pub struct Components {
-    /// The environment in which the application is running.
+    /// The environment the app was started in.
     pub environment: Environment,
     /// The database handle (loco-orm): a cloneable pool, also available to
     /// handlers as `State<Db>`.

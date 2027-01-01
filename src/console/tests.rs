@@ -10,7 +10,8 @@ use serde_json::{json, Value};
 use super::{
     console_mode, on_console_thread,
     repl::{read_lines, End, Input},
-    session::{Mode, Prepared, Session},
+    session::{Prepared, Session},
+    Mode,
 };
 use crate::{
     app::{AppContext, Hooks},
@@ -1198,8 +1199,8 @@ async fn what_the_app_opens_is_held_like_the_session() {
         opened.push((config, db));
     }
 
-    super::hold(Mode::ReadOnly, false);
-    let held = super::held().unwrap();
+    crate::held::hold(Mode::ReadOnly, false);
+    let held = crate::held::held().unwrap();
     for (config, free) in opened {
         let provider = crate::bgworker::create_queue_provider(&config)
             .await

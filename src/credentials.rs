@@ -233,12 +233,13 @@ fn mask_sourced(
     use serde_json::Value;
 
     if let Some(source) = sources.covering(path) {
-        // Loco knows what its own settings hold, `server.port` for one, so
-        // only the app's are all masked.
+        // A number or a flag of Loco's own settings, `server.port` for one, is no secret, and
+        // neither is a text it knows. Any other text may hold one: a scheduled command does.
         let app_owned = path
             .first()
             .is_some_and(|section| section == "settings" || section == "initializers")
-            || path.iter().rev().skip(1).any(|key| key == "headers");
+            || path.iter().rev().skip(1).any(|key| key == "headers")
+            || (value.is_string() && !plain_setting(path));
         let secret = source.variables.iter().any(|variable| match variable {
             crate::tera::Variable::Env(name) => secret_key(name),
             crate::tera::Variable::Credential(_) => true,
@@ -266,6 +267,87 @@ fn mask_sourced(
         }
         _ => {}
     }
+}
+
+/// Whether the text at `path`, a setting of Loco's own, is never a secret as a whole. A password
+/// inside a URI is masked on its own.
+fn plain_setting(path: &[String]) -> bool {
+    const PLAIN: [&str; 24] = [
+        "host",
+        "hosts",
+        "binding",
+        "level",
+        "format",
+        "kind",
+        "mode",
+        "environment",
+        "uri",
+        "url",
+        "endpoint",
+        "bucket",
+        "region",
+        "root",
+        "path",
+        "dir",
+        "filename_prefix",
+        "schema",
+        "domain",
+        "client_id",
+        "allow_origins",
+        "trusted_origins",
+        "trusted_proxies",
+        "body_limit",
+    ];
+    let name = path
+        .iter()
+        .rev()
+        .find(|key| key.parse::<usize>().is_err())
+        .map_or("", String::as_str);
+    path.first().is_none_or(|section| section != "scheduler") && PLAIN.contains(&name)
+}
+
+/// Whether `s` is one word of the kind a generator makes, or starts as the keys of well-known
+/// services do: `sk_live_4eC39HqLyjWDarjt`, `AKIAIOSFODNN7EXAMPLE`.
+fn looks_generated(s: &str) -> bool {
+    let word = |c: char| c.is_ascii_alphanumeric() || "_-+/=.".contains(c);
+    if s.contains("-----BEGIN") && s.contains("PRIVATE KEY") {
+        return true;
+    }
+    if !s.chars().all(word) || s.starts_with(['/', '.']) {
+        return false;
+    }
+    let of_a_service = [
+        "sk_",
+        "sk-",
+        "rk_",
+        "ghp_",
+        "gho_",
+        "ghs_",
+        "github_pat_",
+        "glpat-",
+        "xoxb-",
+        "xoxp-",
+        "AKIA",
+        "AIza",
+        "whsec_",
+    ];
+    if s.len() >= 12 && of_a_service.iter().any(|start| s.starts_with(start)) {
+        return true;
+    }
+    // Words change between letters, digits and capitals once or twice, random text all the time.
+    let class = |c: u8| match c {
+        b'a'..=b'z' => 1,
+        b'A'..=b'Z' => 2,
+        b'0'..=b'9' => 3,
+        _ => 0,
+    };
+    let changes = s
+        .as_bytes()
+        .windows(2)
+        .map(|pair| (class(pair[0]), class(pair[1])))
+        .filter(|(a, b)| *a != 0 && *b != 0 && a != b)
+        .count();
+    s.len() >= 16 && changes >= 5
 }
 
 /// `Debug` of a section of the configuration, with its secrets masked as [`mask`] does.
@@ -306,7 +388,7 @@ pub fn secret_key(key: &str) -> bool {
     let last = key.rsplit('_').next().unwrap_or_default();
     if (last.ends_with("key")
         || last.ends_with("keys")
-        || matches!(last, "salt" | "pwd" | "pw" | "pass" | "pin"))
+        || matches!(last, "salt" | "pwd" | "pw" | "pass" | "pin" | "sk"))
         && !key.contains("public")
         && !key.contains("publishable")
     {
@@ -356,7 +438,7 @@ fn walk(value: &mut serde_json::Value, secret_parent: bool, key: Option<&str>, k
             if s.is_empty() {
                 return;
             }
-            if secret || known.contains(s) {
+            if secret || known.contains(s) || looks_generated(s) {
                 *s = MASKED.to_string();
                 return;
             }

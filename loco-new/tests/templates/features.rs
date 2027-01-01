@@ -71,8 +71,8 @@ fn test_cargo_toml_without_features() {
 }
 
 /// Generated apps test with `testing`. `testing-html` pulls in
-/// `scraper`, and the first `cargo test` then recompiles sea-orm, sqlx and url
-/// with different features than `cargo build` used.
+/// `scraper`, and the first `cargo test` then recompiles sqlx, url and
+/// what depends on them with different features than `cargo build` used.
 #[test]
 fn test_dev_dependency_uses_testing() {
     let generator = run_generator(true, &[]);

@@ -15,9 +15,11 @@ directly. The guide is in
 - `encryption`: encrypted columns.
 - `fixtures`: test data from YAML files.
 - `console`: the scripting engine behind `cargo loco console`.
-- `guide`: the guide's code samples as doctests, for work on this crate.
 
-All but `console` and `guide` are on by default. MySQL is not supported.
+All but `console` are on by default. MySQL is not supported.
+
+The guide's code samples are doctests. In a checkout of the repository,
+`cargo test -p loco-orm --doc --all-features` runs them.
 
 ## Benchmark
 

@@ -34,6 +34,10 @@ pub struct DumpObject {
 /// Put by a catalog query in front of a name PostgreSQL always qualifies.
 const MARK: char = '\u{1}';
 
+/// The kind of a primary key or a unique constraint the DSL cannot spell. It is written before the
+/// foreign keys, which may need it.
+pub(super) const KEY: &str = "key";
+
 /// What [`SchemaReader::dump_objects`] reads.
 #[derive(Default)]
 pub(super) struct Found {
@@ -44,8 +48,11 @@ pub(super) struct Found {
     pub derived_foreign_keys: HashSet<(String, String)>,
     /// The statements of the indexes whose keys the plain reading does not tell whole.
     pub indexes: HashMap<(String, String), String>,
-    /// Checks and foreign keys among `objects`, for the DSL has no word for a part of them.
+    /// Checks, unique constraints and foreign keys among `objects`, for the DSL has no word for a
+    /// part of them.
     pub constraints: HashSet<(String, String)>,
+    /// The columns and checks a table has from the tables it inherits from, as they are there.
+    pub inherited: HashSet<(String, String)>,
     pub unlogged: Vec<String>,
 }
 
@@ -113,12 +120,15 @@ impl SchemaReader<'_> {
                 "derived foreign key" => {
                     out.derived_foreign_keys.insert((relation, name));
                 }
+                "inherited" => {
+                    out.inherited.insert((relation, name));
+                }
                 "unlogged" => out.unlogged.push(scope.full(&relation)),
                 "index" => {
                     out.indexes.insert((relation, name), sql);
                 }
                 _ => {
-                    if kind == "constraint" {
+                    if matches!(kind.as_str(), "constraint" | KEY) {
                         out.constraints.insert((relation.clone(), name.clone()));
                     }
                     out.objects.push(DumpObject {
@@ -134,7 +144,8 @@ impl SchemaReader<'_> {
         for r in self.schema_text(scope.comments_sql()).await? {
             let (relation, key) = (text(&r, 0)?, text(&r, 1)?);
             let written = if relation.is_empty() {
-                key == "enum" || out.objects.iter().any(|o| o.key == key)
+                matches!(key.as_str(), "enum" | "extension" | "schema")
+                    || out.objects.iter().any(|o| o.key == key)
             } else {
                 known.contains(relation.as_str())
             };
@@ -168,14 +179,16 @@ impl SchemaReader<'_> {
     }
 
     /// The PostgreSQL objects outside what a dump of `schemas` writes, by kind and name.
-    /// `on_path` are schemas whose tables (only) are written as well.
+    /// `on_path` are schemas whose tables (only) are written as well. `named`: the dump names its
+    /// schemas.
     #[boxed]
     pub(super) async fn not_dumped(
         &self,
         schemas: &[String],
         on_path: &[String],
+        named: bool,
     ) -> Result<Vec<String>> {
-        self.schema_text(not_dumped_sql(schemas, on_path))
+        self.schema_text(not_dumped_sql(schemas, on_path, named))
             .await?
             .iter()
             .map(|r| text(r, 0))
@@ -402,7 +415,8 @@ impl Scope<'_> {
     }
 
     /// Sequences: `(oid, name, statement, options that are not the defaults, owner table, owner
-    /// column, how it is owned)`.
+    /// column, how it is owned, the owner's name, `UNLOGGED`, the name its column gives it, if it has
+    /// another)`.
     fn sequences_sql(self) -> String {
         let dumped = self.dumped();
         let named = self.named("c.relname");
@@ -419,7 +433,8 @@ impl Scope<'_> {
                     CASE WHEN q.seqcycle THEN ' CYCLE' ELSE '' END, \
                     oc.relname::text, a.attname::text, d.deptype::text, \
                     quote_ident(ocn.nspname) || '.' || quote_ident(oc.relname), \
-                    CASE WHEN to_jsonb(c) ->> 'relpersistence' = 'u' THEN 'UNLOGGED ' ELSE '' END \
+                    CASE WHEN to_jsonb(c) ->> 'relpersistence' = 'u' THEN 'UNLOGGED ' ELSE '' END, \
+                    CASE WHEN {renamed} THEN {made} END \
              FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
              JOIN pg_sequence q ON q.seqrelid = c.oid \
              LEFT JOIN pg_depend d ON d.classid = 'pg_class'::regclass AND d.objid = c.oid \
@@ -428,6 +443,8 @@ impl Scope<'_> {
              LEFT JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid \
              WHERE {dumped} AND {own} ORDER BY c.relname",
             own = own("pg_class", "c.oid"),
+            renamed = RENAMED_SEQUENCE,
+            made = self.named("oc.relname || '_' || a.attname || '_seq'"),
         )
     }
 
@@ -463,6 +480,14 @@ impl Scope<'_> {
             let serial = table.columns.iter().any(|c| c.name == *column && c.serial);
             if identity || serial {
                 owned.insert(key.clone(), relation_key(&self.full(&table.name)));
+                let made = r.get_string(10)?;
+                let renamed = made.is_some();
+                if let Some(made) = made {
+                    out.objects.push(after(format!(
+                        "ALTER SEQUENCE {made} RENAME TO {}",
+                        quote(&name)
+                    )));
+                }
                 if options.is_empty() {
                     return Ok(());
                 }
@@ -484,7 +509,11 @@ impl Scope<'_> {
                     // `serial` names its sequence itself: `t_c_seq`, whatever number this one has
                     // behind that.
                     let made = named.trim_end_matches('"');
-                    let made = made.trim_end_matches(|c: char| c.is_ascii_digit());
+                    let made = if renamed {
+                        made
+                    } else {
+                        made.trim_end_matches(|c: char| c.is_ascii_digit())
+                    };
                     let quoted = if named.ends_with('"') { "\"" } else { "" };
                     format!("ALTER SEQUENCE {made}{quoted}{options}{restart}")
                 };
@@ -516,6 +545,10 @@ impl Scope<'_> {
         let table = self.named("c.relname");
         let options = "string_agg(quote_ident(split_part(o, '=', 1)) || ' = ' || \
                        quote_literal(substr(o, strpos(o, '=') + 1)), ', ')";
+        // `TABLE t` or `MATERIALIZED VIEW v`, both of which keep the settings of a column.
+        let kept = format!(
+            "CASE c.relkind WHEN 'm' THEN 'MATERIALIZED VIEW ' ELSE 'TABLE ' END || {table}"
+        );
         let from =
             format!("FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace AND {dumped}");
         // One `SELECT` per kind, in the order they are written.
@@ -524,6 +557,13 @@ impl Scope<'_> {
                 "'derived foreign key', k.conname::text, '' {from} \
                  JOIN pg_constraint k ON k.conrelid = c.oid AND k.contype = 'f' \
                  JOIN pg_constraint p ON p.oid = k.conparentid AND p.conrelid = k.conrelid"
+            ),
+            format!(
+                "'inherited', a.attname::text, '' {from} JOIN pg_attribute a ON a.attrelid = c.oid WHERE {INHERITED}"
+            ),
+            format!(
+                "'inherited', k.conname::text, '' {from} JOIN pg_constraint k ON k.conrelid = c.oid \
+                 WHERE c.relkind = 'r' AND NOT c.relispartition AND k.contype = 'c' AND NOT k.conislocal"
             ),
             format!(
                 "'index', i.relname::text, pg_get_indexdef(i.oid, 0, true) \
@@ -538,14 +578,32 @@ impl Scope<'_> {
                  quote_ident(k.conname) || ' ' || pg_get_constraintdef(k.oid) \
                  {from} JOIN pg_constraint k ON k.conrelid = c.oid AND k.conparentid = 0 \
                  WHERE c.relkind IN ('r', 'p') AND ((k.contype = 'c' AND k.connoinherit) OR (k.contype = 'f' AND \
-                   (k.confmatchtype = 'f' OR to_jsonb(k) ->> 'confdelsetcols' IS NOT NULL)))"
+                   (k.confmatchtype = 'f' OR to_jsonb(k) ->> 'confdelsetcols' IS NOT NULL OR {period})))",
+                period = PERIOD_KEY
+            ),
+            // `PRIMARY KEY (..) INCLUDE (..)` and `DEFERRABLE`, in the place of the key the DSL makes.
+            format!(
+                "'{KEY}', k.conname::text, 'ALTER TABLE ' || {table} || ' DROP CONSTRAINT ' || \
+                 quote_ident(left(c.relname, 58) || '_pkey') || ', ADD CONSTRAINT ' || quote_ident(k.conname) || ' ' || \
+                 pg_get_constraintdef(k.oid) \
+                 {from} JOIN pg_constraint k ON k.conrelid = c.oid AND k.contype = 'p' \
+                 JOIN pg_index x ON x.indexrelid = k.conindid \
+                 WHERE c.relkind IN ('r', 'p') AND {SPECIAL_KEY}"
+            ),
+            format!(
+                "'{KEY}', k.conname::text, 'ALTER TABLE ' || {table} || ' ADD CONSTRAINT ' || \
+                 quote_ident(k.conname) || ' ' || pg_get_constraintdef(k.oid) \
+                 {from} JOIN pg_constraint k ON k.conrelid = c.oid AND k.contype = 'u' \
+                 JOIN pg_index x ON x.indexrelid = k.conindid \
+                 WHERE c.relkind IN ('r', 'p') AND (x.indnatts <> x.indnkeyatts OR {PERIOD_KEY})"
             ),
             // The DSL names no primary key, and PostgreSQL calls it `<table>_pkey`.
             format!(
                 "'primary key', k.conname::text, 'ALTER TABLE ' || {table} || ' RENAME CONSTRAINT ' || \
                  quote_ident(c.relname || '_pkey') || ' TO ' || quote_ident(k.conname) \
                  {from} JOIN pg_constraint k ON k.conrelid = c.oid AND k.contype = 'p' \
-                 WHERE c.relkind IN ('r', 'p') AND k.conname <> c.relname || '_pkey' \
+                 JOIN pg_index x ON x.indexrelid = k.conindid \
+                 WHERE c.relkind IN ('r', 'p') AND NOT ({SPECIAL_KEY}) AND k.conname <> c.relname || '_pkey' \
                    AND octet_length(c.relname) <= 58 AND NOT EXISTS (SELECT 1 FROM pg_class o \
                      WHERE o.relnamespace = c.relnamespace AND o.relname = c.relname || '_pkey')"
             ),
@@ -558,22 +616,54 @@ impl Scope<'_> {
             ),
             format!(
                 "'column', c.relname || '.' || a.attname, \
-                 'ALTER TABLE ' || {table} || ' ALTER COLUMN ' || quote_ident(a.attname) || ' SET STORAGE ' || \
+                 'ALTER ' || {kept} || ' ALTER COLUMN ' || quote_ident(a.attname) || ' SET STORAGE ' || \
                  CASE a.attstorage WHEN 'p' THEN 'PLAIN' WHEN 'e' THEN 'EXTERNAL' WHEN 'm' THEN 'MAIN' ELSE 'EXTENDED' END \
                  {from} JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped \
-                 JOIN pg_type t ON t.oid = a.atttypid AND t.typstorage <> a.attstorage WHERE c.relkind IN ('r', 'p')"
+                 JOIN pg_type t ON t.oid = a.atttypid AND t.typstorage <> a.attstorage WHERE c.relkind IN ('r', 'p', 'm')"
             ),
             format!(
                 "'column', c.relname || '.' || a.attname, \
-                 'ALTER TABLE ' || {table} || ' ALTER COLUMN ' || quote_ident(a.attname) || ' SET STATISTICS ' || a.attstattarget \
+                 'ALTER ' || {kept} || ' ALTER COLUMN ' || quote_ident(a.attname) || ' SET COMPRESSION ' || \
+                 CASE to_jsonb(a) ->> 'attcompression' WHEN 'p' THEN 'pglz' ELSE 'lz4' END \
                  {from} JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped \
-                 AND a.attstattarget >= 0 WHERE c.relkind IN ('r', 'p')"
+                 AND to_jsonb(a) ->> 'attcompression' IN ('p', 'l') WHERE c.relkind IN ('r', 'p', 'm')"
+            ),
+            format!(
+                "'column', c.relname || '.' || a.attname, \
+                 'ALTER ' || {kept} || ' ALTER COLUMN ' || quote_ident(a.attname) || ' SET (' || \
+                 (SELECT {options} FROM unnest(a.attoptions) o WHERE {DISTINCT}) || ')' \
+                 {from} JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped \
+                 AND EXISTS (SELECT 1 FROM unnest(a.attoptions) o WHERE {DISTINCT}) WHERE c.relkind IN ('r', 'p', 'm')"
+            ),
+            format!(
+                "'column', c.relname || '.' || a.attname, \
+                 'ALTER VIEW ' || {table} || ' ALTER COLUMN ' || quote_ident(a.attname) || ' SET DEFAULT ' || \
+                 pg_get_expr(d.adbin, d.adrelid) \
+                 {from} JOIN pg_attrdef d ON d.adrelid = c.oid \
+                 JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = d.adnum WHERE c.relkind = 'v'"
+            ),
+            format!(
+                "'table of a type', c.relname::text, 'ALTER TABLE ' || {table} || ' OF ' || format_type(c.reloftype, NULL) \
+                 {from} WHERE c.reloftype <> 0"
+            ),
+            format!(
+                "'column', c.relname || '.' || a.attname, \
+                 'ALTER ' || {kept} || ' ALTER COLUMN ' || quote_ident(a.attname) || ' SET STATISTICS ' || a.attstattarget \
+                 {from} JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped \
+                 AND a.attstattarget >= 0 WHERE c.relkind IN ('r', 'p', 'm')"
             ),
             format!(
                 "'storage options', c.relname::text, 'ALTER ' || CASE c.relkind WHEN 'v' THEN 'VIEW ' \
                  WHEN 'm' THEN 'MATERIALIZED VIEW ' ELSE 'TABLE ' END || {table} || ' SET (' || \
                  (SELECT {options} FROM unnest(c.reloptions) o) || ')' \
                  {from} WHERE c.relkind IN ('r', 'p', 'v', 'm') AND cardinality(c.reloptions) > 0"
+            ),
+            format!(
+                "'storage options', c.relname::text, 'ALTER ' || {kept} || ' SET (' || \
+                 (SELECT string_agg('toast.' || quote_ident(split_part(o, '=', 1)) || ' = ' || \
+                         quote_literal(substr(o, strpos(o, '=') + 1)), ', ') FROM unnest(s.reloptions) o) || ')' \
+                 {from} JOIN pg_class s ON s.oid = c.reltoastrelid AND cardinality(s.reloptions) > 0 \
+                 WHERE c.relkind IN ('r', 'm')"
             ),
             format!(
                 "'materialized view index', i.relname::text, pg_get_indexdef(i.oid, 0, true) \
@@ -584,6 +674,14 @@ impl Scope<'_> {
                  (SELECT {options} FROM unnest(i.reloptions) o) || ')' \
                  {from} JOIN pg_index x ON x.indrelid = c.oid JOIN pg_class i ON i.oid = x.indexrelid \
                  WHERE c.relkind IN ('r', 'p') AND cardinality(i.reloptions) > 0",
+                self.named("i.relname")
+            ),
+            format!(
+                "'index column', i.relname || '.' || a.attnum, 'ALTER INDEX ' || {} || ' ALTER COLUMN ' || a.attnum || \
+                 ' SET STATISTICS ' || a.attstattarget \
+                 {from} JOIN pg_index x ON x.indrelid = c.oid JOIN pg_class i ON i.oid = x.indexrelid \
+                 JOIN pg_attribute a ON a.attrelid = i.oid AND a.attnum > 0 AND a.attstattarget >= 0 \
+                 WHERE c.relkind IN ('r', 'p', 'm')",
                 self.named("i.relname")
             ),
             format!(
@@ -654,38 +752,60 @@ impl Scope<'_> {
     /// The comments the DSL has no word for: `(relation, key, object type, identity, comment)`.
     fn comments_sql(self) -> String {
         let dumped = self.dumped();
+        // Of a schema the dump does not write, its name is not known to the one who loads it.
+        let schema = if self.qualified {
+            dumped.clone()
+        } else {
+            format!("{dumped} AND n.nspname = 'public'")
+        };
+        let joined = "JOIN pg_namespace n ON n.oid = c.relnamespace";
         format!(
-            "WITH o(relation, class, id, sub) AS ( \
-               SELECT c.relname::text, 'pg_class'::regclass::oid, c.oid, a.attnum::int FROM pg_class c \
-               JOIN pg_namespace n ON n.oid = c.relnamespace \
+            "WITH o(relation, key, class, id, sub) AS ( \
+               SELECT c.relname::text, '', 'pg_class'::regclass::oid, c.oid, a.attnum::int FROM pg_class c {joined} \
                JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped \
                WHERE {dumped} AND c.relkind IN ('v', 'm') \
-               UNION ALL SELECT c.relname::text, 'pg_class'::regclass::oid, c.oid, 0 FROM pg_class c \
-               JOIN pg_namespace n ON n.oid = c.relnamespace WHERE {dumped} AND c.relkind IN ('v', 'm') \
-               UNION ALL SELECT c.relname::text, 'pg_class'::regclass::oid, x.indexrelid, 0 FROM pg_index x \
-               JOIN pg_class c ON c.oid = x.indrelid \
-               JOIN pg_namespace n ON n.oid = c.relnamespace WHERE {dumped} AND c.relkind = 'm' \
-               UNION ALL SELECT c.relname::text, 'pg_constraint'::regclass::oid, k.oid, 0 FROM pg_constraint k \
-               JOIN pg_class c ON c.oid = k.conrelid \
-               JOIN pg_namespace n ON n.oid = c.relnamespace WHERE {dumped} AND k.contype IN ('c', 'u', 'x', 'p') \
-               UNION ALL SELECT c.relname::text, 'pg_trigger'::regclass::oid, t.oid, 0 FROM pg_trigger t \
-               JOIN pg_class c ON c.oid = t.tgrelid \
-               JOIN pg_namespace n ON n.oid = c.relnamespace WHERE {dumped} \
-               UNION ALL SELECT c.relname::text, 'pg_policy'::regclass::oid, p.oid, 0 FROM pg_policy p \
-               JOIN pg_class c ON c.oid = p.polrelid \
-               JOIN pg_namespace n ON n.oid = c.relnamespace WHERE {dumped} \
-               UNION ALL SELECT '', 'pg_class'::regclass::oid, c.oid, 0 FROM pg_class c \
-               JOIN pg_namespace n ON n.oid = c.relnamespace WHERE {dumped} AND c.relkind = 'S' \
-               UNION ALL SELECT '', 'pg_proc'::regclass::oid, p.oid, 0 FROM pg_proc p \
+               UNION ALL SELECT c.relname::text, '', 'pg_class'::regclass, c.oid, 0 FROM pg_class c {joined} \
+               WHERE {dumped} AND c.relkind IN ('v', 'm') \
+               UNION ALL SELECT c.relname::text, '', 'pg_class'::regclass, x.indexrelid, 0 FROM pg_index x \
+               JOIN pg_class c ON c.oid = x.indrelid {joined} WHERE {dumped} AND c.relkind = 'm' \
+               UNION ALL SELECT c.relname::text, '', 'pg_constraint'::regclass, k.oid, 0 FROM pg_constraint k \
+               JOIN pg_class c ON c.oid = k.conrelid {joined} \
+               WHERE {dumped} AND k.conparentid = 0 AND k.contype IN ('c', 'u', 'x', 'p', 'f') \
+               UNION ALL SELECT c.relname::text, '', 'pg_trigger'::regclass, t.oid, 0 FROM pg_trigger t \
+               JOIN pg_class c ON c.oid = t.tgrelid {joined} WHERE {dumped} \
+               UNION ALL SELECT c.relname::text, '', 'pg_policy'::regclass, p.oid, 0 FROM pg_policy p \
+               JOIN pg_class c ON c.oid = p.polrelid {joined} WHERE {dumped} \
+               UNION ALL SELECT c.relname::text, '', 'pg_rewrite'::regclass, r.oid, 0 FROM pg_rewrite r \
+               JOIN pg_class c ON c.oid = r.ev_class {joined} WHERE {dumped} AND r.rulename <> '_RETURN' \
+               UNION ALL SELECT c.relname::text, '', 'pg_statistic_ext'::regclass, e.oid, 0 FROM pg_statistic_ext e \
+               JOIN pg_class c ON c.oid = e.stxrelid {joined} WHERE {dumped} \
+               UNION ALL SELECT oc.relname::text, '', 'pg_class'::regclass, c.oid, 0 FROM pg_class c {joined} \
+               JOIN pg_depend d ON d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.refclassid = 'pg_class'::regclass \
+                    AND d.refobjsubid > 0 AND d.deptype IN ('a', 'i') JOIN pg_class oc ON oc.oid = d.refobjid \
+               JOIN pg_attribute a ON a.attrelid = oc.oid AND a.attnum = d.refobjsubid WHERE {dumped} AND c.relkind = 'S' \
+                    AND ((c.relname = oc.relname || '_' || a.attname || '_seq') OR ({RENAMED_SEQUENCE})) \
+               UNION ALL SELECT '', 'oid pg_class ' || c.oid, 'pg_class'::regclass, c.oid, 0 FROM pg_class c {joined} \
+               WHERE {dumped} AND c.relkind = 'S' AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass \
+                    AND d.objid = c.oid AND d.refclassid = 'pg_class'::regclass AND d.refobjsubid > 0 AND d.deptype IN ('a', 'i')) \
+               UNION ALL SELECT '', 'oid pg_type ' || c.reltype, 'pg_class'::regclass, c.oid, a.attnum::int FROM pg_class c {joined} \
+               JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped \
+               WHERE {dumped} AND c.relkind = 'c' \
+               UNION ALL SELECT '', 'oid pg_proc ' || p.oid, 'pg_proc'::regclass, p.oid, 0 FROM pg_proc p \
                JOIN pg_namespace n ON n.oid = p.pronamespace WHERE {dumped} \
-               UNION ALL SELECT CASE t.typtype WHEN 'e' THEN 'enum' ELSE '' END, 'pg_type'::regclass::oid, t.oid, 0 FROM pg_type t \
-               JOIN pg_namespace n ON n.oid = t.typnamespace WHERE {dumped} \
-             ) SELECT CASE o.relation WHEN 'enum' THEN '' ELSE o.relation END, \
-                      CASE o.relation WHEN 'enum' THEN 'enum' ELSE 'oid ' || o.class::regclass || ' ' || o.id END, \
+               UNION ALL SELECT '', CASE t.typtype WHEN 'e' THEN 'enum' ELSE 'oid pg_type ' || t.oid END, 'pg_type'::regclass, t.oid, 0 \
+               FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE {dumped} \
+               UNION ALL SELECT '', 'schema', 'pg_namespace'::regclass, n.oid, 0 FROM pg_namespace n WHERE {schema} \
+               UNION ALL SELECT '', 'extension', 'pg_extension'::regclass, e.oid, 0 FROM pg_extension e WHERE e.oid >= 16384 \
+             ) SELECT o.relation, o.key, \
                       upper(CASE WHEN i.type LIKE '%column' THEN 'column' WHEN i.type LIKE '% constraint' THEN 'constraint' \
-                                 WHEN i.type = 'composite type' THEN 'type' ELSE i.type END), i.identity, d.description \
+                                 WHEN i.type = 'composite type' THEN 'type' WHEN i.type = 'statistics object' THEN 'statistics' \
+                                 ELSE i.type END), i.identity, d.description \
              FROM o JOIN pg_description d ON d.classoid = o.class AND d.objoid = o.id AND d.objsubid = o.sub, \
-             LATERAL pg_identify_object(o.class, o.id, o.sub) i ORDER BY 3, 4"
+             LATERAL pg_identify_object(o.class, o.id, o.sub) i \
+             WHERE (o.key <> 'schema' OR i.identity <> 'public' OR d.description <> 'standard public schema') \
+               AND (o.key <> 'extension' OR NOT EXISTS (SELECT 1 FROM pg_extension e JOIN pg_available_extensions v ON v.name = e.extname \
+                                                        WHERE e.oid = o.id AND v.comment = d.description)) \
+             ORDER BY 3, 4"
         )
     }
 
@@ -751,9 +871,51 @@ fn split_options(options: &str) -> Vec<String> {
     out
 }
 
+/// A key with `INCLUDE`, `DEFERRABLE` or `WITHOUT OVERLAPS` (`pg_constraint k`, `pg_index x`).
+const SPECIAL_KEY: &str = "(x.indnatts <> x.indnkeyatts OR k.condeferrable \
+     OR COALESCE(to_jsonb(k) ->> 'conperiod', 'false') = 'true')";
+
+/// The options `o` of a column one can set. The server keeps one of its own beside them,
+/// `pg_attver`, and writes over what it is set to.
+const DISTINCT: &str = "split_part(o, '=', 1) IN ('n_distinct', 'n_distinct_inherited')";
+
+/// A constraint over periods, which PostgreSQL has since 18.
+const PERIOD_KEY: &str = "COALESCE(to_jsonb(k) ->> 'conperiod', 'false') = 'true'";
+
+/// A sequence `c` its column `a` of the table `oc` made, that has another name than that gives and
+/// can get it back: a table renamed by hand leaves its sequence behind.
+const RENAMED_SEQUENCE: &str = "c.relnamespace = oc.relnamespace \
+     AND c.relname <> oc.relname || '_' || a.attname || '_seq' \
+     AND octet_length(oc.relname || '_' || a.attname || '_seq') <= 63 \
+     AND NOT EXISTS (SELECT 1 FROM pg_class o WHERE o.relnamespace = c.relnamespace \
+                     AND o.relname = oc.relname || '_' || a.attname || '_seq') \
+     AND NOT EXISTS (SELECT 1 FROM pg_depend od JOIN pg_class ot ON ot.oid = od.refobjid \
+                     JOIN pg_attribute oa ON oa.attrelid = ot.oid AND oa.attnum = od.refobjsubid \
+                     WHERE od.classid = 'pg_class'::regclass AND od.refclassid = 'pg_class'::regclass \
+                     AND od.refobjsubid > 0 AND od.deptype IN ('a', 'i') AND ot.relnamespace = c.relnamespace \
+                     AND ot.relname || '_' || oa.attname || '_seq' = c.relname)";
+
+/// The test that `acl` holds other privileges than an object of its kind starts with.
+fn granted(acl: &str, kind: &str, owner: &str) -> String {
+    format!(
+        "{acl} IS NOT NULL AND NOT ({acl} @> acldefault({kind}, {owner}) AND {acl} <@ acldefault({kind}, {owner}))"
+    )
+}
+
 /// Every object outside `schemas`, and every one inside no part of the dump can write.
 /// `on_path` are further schemas whose tables, but not their views and enums, are dumped.
-fn not_dumped_sql(schemas: &[String], on_path: &[String]) -> String {
+/// Column `a` of table `c` is only inherited, and `INHERITS` alone makes it what it is.
+const INHERITED: &str = "c.relkind = 'r' AND NOT c.relispartition AND a.attnum > 0 AND NOT a.attisdropped AND NOT a.attislocal \
+     AND a.attidentity = '' AND col_description(c.oid, a.attnum) IS NULL \
+     AND NOT EXISTS (SELECT 1 FROM pg_index k WHERE k.indrelid = c.oid AND k.indisprimary AND a.attnum = ANY (k.indkey)) \
+     AND NOT EXISTS (SELECT 1 FROM pg_inherits h JOIN pg_attribute q ON q.attrelid = h.inhparent \
+       AND q.attname = a.attname AND NOT q.attisdropped \
+       LEFT JOIN pg_attrdef o ON o.adrelid = q.attrelid AND o.adnum = q.attnum \
+       LEFT JOIN pg_attrdef m ON m.adrelid = a.attrelid AND m.adnum = a.attnum \
+       WHERE h.inhrelid = c.oid AND (q.attnotnull <> a.attnotnull OR q.attgenerated <> a.attgenerated \
+         OR pg_get_expr(o.adbin, o.adrelid) IS DISTINCT FROM pg_get_expr(m.adbin, m.adrelid)))";
+
+fn not_dumped_sql(schemas: &[String], on_path: &[String], named: bool) -> String {
     let among = |names: &mut dyn Iterator<Item = &String>| {
         let names: Vec<String> = names.map(|s| lit(s)).collect();
         if names.is_empty() {
@@ -772,7 +934,12 @@ fn not_dumped_sql(schemas: &[String], on_path: &[String]) -> String {
     let space = |alias: &str| format!("JOIN pg_namespace n ON n.oid = {alias}");
     let own = |class: &str, oid: &str| own(class, oid);
     let selects = [
-        format!("'schema ' || n.nspname FROM pg_namespace n WHERE {outside} AND n.nspname <> 'public' AND {}", own("pg_namespace", "n.oid")),
+        // The schema an extension is in is made with the extension.
+        format!(
+            "'schema ' || n.nspname FROM pg_namespace n WHERE {outside} AND n.nspname <> 'public' AND {} \
+             AND NOT EXISTS (SELECT 1 FROM pg_extension e WHERE e.extnamespace = n.oid)",
+            own("pg_namespace", "n.oid")
+        ),
         format!(
             "CASE c.relkind WHEN 'v' THEN 'view ' WHEN 'm' THEN 'materialized view ' WHEN 'S' THEN 'sequence ' \
              WHEN 'f' THEN 'foreign table ' ELSE 'table ' END || {} FROM pg_class c {} \
@@ -801,10 +968,52 @@ fn not_dumped_sql(schemas: &[String], on_path: &[String]) -> String {
             name("t.typname"), space("t.typnamespace"), own("pg_type", "t.oid")
         ),
         format!(
-            "'INCLUDE columns of constraint ' || {} || '.' || k.conname FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid \
-             JOIN pg_index x ON x.indexrelid = k.conindid {} \
-             WHERE {in_dump} AND k.contype IN ('p', 'u') AND x.indnatts <> x.indnkeyatts",
+            "'inheritance of the columns of table ' || {} FROM pg_class c {} \
+             WHERE {in_dump} AND c.relkind = 'r' AND NOT c.relispartition AND EXISTS ( \
+               SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped AND NOT a.attislocal \
+               AND NOT ({INHERITED}))",
             name("c.relname"), space("c.relnamespace")
+        ),
+        format!(
+            "'privileges on ' || CASE c.relkind WHEN 'S' THEN 'sequence ' WHEN 'v' THEN 'view ' \
+             WHEN 'm' THEN 'materialized view ' ELSE 'table ' END || {} FROM pg_class c {} \
+             WHERE {in_dump} AND c.relkind IN ('r', 'p', 'v', 'm', 'S') AND {} AND {}",
+            name("c.relname"), space("c.relnamespace"), own("pg_class", "c.oid"),
+            granted("c.relacl", "CASE c.relkind WHEN 'S' THEN 's'::\"char\" ELSE 'r'::\"char\" END", "c.relowner")
+        ),
+        format!(
+            "'privileges on column ' || {} || '.' || a.attname FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid {} \
+             WHERE {in_dump} AND a.attnum > 0 AND NOT a.attisdropped AND cardinality(a.attacl) > 0 AND {}",
+            name("c.relname"), space("c.relnamespace"), own("pg_class", "c.oid")
+        ),
+        format!(
+            "'privileges on ' || CASE p.prokind WHEN 'p' THEN 'procedure ' ELSE 'function ' END || {} || \
+             '(' || pg_get_function_identity_arguments(p.oid) || ')' FROM pg_proc p {} \
+             WHERE {in_dump} AND p.prokind <> 'a' AND {} AND {}",
+            name("p.proname"), space("p.pronamespace"), own("pg_proc", "p.oid"),
+            granted("p.proacl", "'f'", "p.proowner")
+        ),
+        format!(
+            "'privileges on type ' || {} FROM pg_type t {} WHERE {in_dump} AND {} AND {}",
+            name("t.typname"), space("t.typnamespace"), own("pg_type", "t.oid"),
+            granted("t.typacl", "'T'", "t.typowner")
+        ),
+        format!(
+            "'privileges on schema ' || n.nspname FROM pg_namespace n \
+             LEFT JOIN pg_init_privs i ON i.classoid = 'pg_namespace'::regclass AND i.objoid = n.oid AND i.objsubid = 0 \
+             WHERE {in_dump} AND (i.initprivs IS NULL OR NOT (n.nspacl @> i.initprivs AND n.nspacl <@ i.initprivs)) AND {}",
+            granted("n.nspacl", "'n'", "n.nspowner")
+        ),
+        format!(
+            "'default privileges of ' || pg_get_userbyid(a.defaclrole) || COALESCE(' in schema ' || n.nspname, '') \
+             FROM pg_default_acl a LEFT JOIN pg_namespace n ON n.oid = a.defaclnamespace \
+             WHERE a.defaclnamespace = 0 OR {in_dump}"
+        ),
+        // The comment of a schema the dump does not name.
+        format!(
+            "'comment on schema ' || n.nspname FROM pg_namespace n WHERE {in_dump} AND n.nspname <> 'public' \
+             AND {unnamed} AND obj_description(n.oid, 'pg_namespace') IS NOT NULL",
+            unnamed = !named
         ),
         format!("'operator ' || {} FROM pg_operator o {} WHERE {user} AND {}", name("o.oprname"), space("o.oprnamespace"), own("pg_operator", "o.oid")),
         format!("'operator class ' || {} FROM pg_opclass o {} WHERE {user} AND {}", name("o.opcname"), space("o.opcnamespace"), own("pg_opclass", "o.oid")),

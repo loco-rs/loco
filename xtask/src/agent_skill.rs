@@ -33,7 +33,7 @@
 //! `LOCO_RUSTDOC_TOOLCHAIN=nightly-2026-12-13 cargo xtask agent-skill --check`.
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     // Writing into a `String` is infallible — the `Result` exists only to
     // satisfy the trait — so the `write!` calls in `emit` discard it.
     fmt::Write as _,
@@ -47,7 +47,7 @@ pub mod imports;
 mod names;
 pub mod snippets;
 
-use names::{Name, Names, Needs};
+use names::{Load, Modules, Name, Names, Needs};
 
 /// The canonical skill directory, relative to the project root.
 const SKILL_DIR: &str = "skills/loco";
@@ -190,7 +190,14 @@ pub fn run(project_dir: &Path, check: bool) -> eyre::Result<()> {
                 Ok(doc)
             })
             .collect::<eyre::Result<Vec<_>>>()?;
-        let rendered = render(&docs, package, root, always, *style)?;
+        let rendered = render(
+            &docs,
+            &|file| fs::read_to_string(project_dir.join(file)),
+            package,
+            root,
+            always,
+            *style,
+        )?;
 
         let target = project_dir.join(out);
         if check {
@@ -480,9 +487,10 @@ impl Item {
 /// Render the whole index, grouped by module.
 ///
 /// `docs` are the rustdoc JSON of the packages the crate is made of. The ids in one mean
-/// nothing in another, so each is read by itself.
+/// nothing in another, so each is read by itself. `load` reads their source files.
 fn render(
     docs: &[Value],
+    load: Load<'_>,
     package: &str,
     root: &str,
     always: &[&str],
@@ -490,7 +498,7 @@ fn render(
 ) -> eyre::Result<String> {
     let mut items = Vec::new();
     let mut unnamed = Vec::new();
-    let mut in_preludes: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut in_preludes: BTreeMap<String, Prelude> = BTreeMap::new();
     for doc in docs {
         let index = doc
             .get("index")
@@ -500,7 +508,8 @@ fn render(
         let names = Names::resolve(doc, always)?;
         let mut found = top_level_items(index, &names, always);
         found.extend(trait_methods(index, &names, always));
-        let (methods, nameless) = inherent_methods(index, &names, always);
+        let modules = Modules::of(doc, load, always)?;
+        let (methods, nameless) = inherent_methods(index, &names, &modules, always);
         found.extend(methods);
         // Only the ones something in the index hands out.
         let returned: std::collections::HashSet<&String> =
@@ -512,8 +521,14 @@ fn render(
                 .map(|(_, item)| item),
         );
         items.extend(found);
-        for (path, members) in preludes(index, &names) {
-            in_preludes.entry(path).or_default().extend(members);
+        for (path, members) in preludes(index, &names, always) {
+            let prelude = in_preludes.entry(path).or_default();
+            for (name, needs) in members {
+                prelude
+                    .entry(name)
+                    .and_modify(|n| *n = n.or(&needs))
+                    .or_insert(needs);
+            }
         }
     }
     unnamed.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
@@ -703,6 +718,7 @@ fn trait_methods(
 fn inherent_methods(
     index: &serde_json::Map<String, Value>,
     names: &Names,
+    modules: &Modules,
     always: &[&str],
 ) -> (Vec<Item>, Vec<(String, Item)>) {
     let mut items: Vec<Item> = Vec::new();
@@ -739,7 +755,10 @@ fn inherent_methods(
             .map(render_impl_bounds)
             .filter(|b| !b.is_empty())
             .map_or_else(|| "impl".to_string(), |b| format!("impl where {b}"));
-        let needs = owner.needs.and(&Needs::of(entry, always));
+        let needs = owner
+            .needs
+            .and(&modules.around(entry))
+            .and(&Needs::of(entry, always));
         for member in imp
             .get("items")
             .and_then(Value::as_array)
@@ -770,21 +789,39 @@ fn inherent_methods(
 /// would otherwise render as empty headings — yet `use loco_rs::prelude::*` is
 /// the first line of essentially every file in a Loco app. Resolving the
 /// re-exports is what tells a reader which names are *already* in scope.
-fn preludes(index: &serde_json::Map<String, Value>, names: &Names) -> Vec<(String, Vec<String>)> {
+///
+/// Each name comes with the features it needs, the module's included.
+fn preludes(
+    index: &serde_json::Map<String, Value>,
+    names: &Names,
+    always: &[&str],
+) -> Vec<(String, Vec<(String, Needs)>)> {
     names
         .modules
         .iter()
-        .filter_map(|(path, id)| {
+        .filter_map(|(path, module)| {
             if !path.ends_with("prelude") {
                 return None;
             }
             let members = index
-                .get(id)?
+                .get(&module.id)?
                 .pointer("/inner/module/items")?
                 .as_array()?
                 .iter()
                 .filter_map(|m| index.get(&m.as_u64()?.to_string()))
-                .filter_map(|m| m.pointer("/inner/use/name")?.as_str().map(str::to_string))
+                .filter(|m| m.get("visibility").and_then(Value::as_str) == Some("public"))
+                .filter_map(|m| {
+                    let import = m.pointer("/inner/use")?;
+                    let name = import.get("name")?.as_str()?.to_string();
+                    let target = import
+                        .get("id")
+                        .and_then(Value::as_u64)
+                        .and_then(|id| index.get(&id.to_string()))
+                        .map(|item| Needs::of(item, always))
+                        .unwrap_or_default();
+                    let needs = module.needs.and(&Needs::of(m, always)).and(&target);
+                    Some((name, needs))
+                })
                 .collect::<Vec<_>>();
             if members.is_empty() {
                 return None;
@@ -792,6 +829,53 @@ fn preludes(index: &serde_json::Map<String, Value>, names: &Names) -> Vec<(Strin
             Some((path.clone(), members))
         })
         .collect()
+}
+
+/// The names a prelude brings into scope, with what each needs.
+type Prelude = BTreeMap<String, Needs>;
+
+/// A prelude's section: first the names it always brings, then the ones that
+/// need a feature, one line for each set of features.
+fn prelude_section(root: &str, path: &str, members: &Prelude) -> String {
+    // What the whole prelude needs is said once, in its heading.
+    let of_module = members
+        .values()
+        .cloned()
+        .reduce(|a, b| a.shared(&b))
+        .unwrap_or_default();
+    let mut by_needs: BTreeMap<Needs, Vec<String>> = BTreeMap::new();
+    for (name, needs) in members {
+        by_needs
+            .entry(needs.beyond(&of_module))
+            .or_default()
+            .push(format!("`{name}`"));
+    }
+    let mut out = format!(
+        "\n## `{root}::{path}`{}\n\n\
+         `use {root}::{path}::*;` brings these into scope. They are already \
+         available — importing them again is redundant.\n",
+        mark(&of_module, &Needs::default())
+    );
+    if let Some(always) = by_needs.remove(&Needs::default()) {
+        let _ = write!(out, "\n{}\n", always.join(", "));
+    }
+    if !by_needs.is_empty() {
+        out.push_str("\nThese only with the feature named after them:\n\n");
+        for (needs, names) in &by_needs {
+            let _ = writeln!(out, "- {} ({})", names.join(", "), needs.text());
+        }
+    }
+    out
+}
+
+/// The note after a name that needs more than its section `said` it does.
+fn mark(needs: &Needs, said: &Needs) -> String {
+    let needs = needs.beyond(said);
+    if needs.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", needs.text())
+    }
 }
 
 /// Format the collected items as grouped markdown.
@@ -820,7 +904,7 @@ fn grouped_owners(items: &[Item], style: Style) -> std::collections::HashSet<(St
 fn emit(
     items: &[Item],
     unnamed: &[Item],
-    preludes: &BTreeMap<String, BTreeSet<String>>,
+    preludes: &BTreeMap<String, Prelude>,
     package: &str,
     root: &str,
     style: Style,
@@ -849,17 +933,7 @@ fn emit(
     );
 
     for (path, members) in preludes {
-        let _ = write!(
-            out,
-            "\n## `{root}::{path}`\n\n\
-             `use {root}::{path}::*;` brings these into scope. They are already \
-             available — importing them again is redundant.\n\n{}\n",
-            members
-                .iter()
-                .map(|m| format!("`{m}`"))
-                .collect::<Vec<_>>()
-                .join(", ")
-        );
+        out.push_str(&prelude_section(root, path, members));
     }
 
     // What a whole module or type needs is said once, in its heading.
@@ -873,14 +947,6 @@ fn emit(
                 .or_insert_with(|| item.needs.clone());
         }
     }
-    let mark = |needs: &Needs, said: &Needs| {
-        let needs = needs.beyond(said);
-        if needs.is_empty() {
-            String::new()
-        } else {
-            format!(" ({})", needs.text())
-        }
-    };
     let nothing = Needs::default();
 
     let mut current_module: Option<&str> = None;
@@ -1382,7 +1448,80 @@ fn render_type(ty: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{clip, first_sentence, unlink};
+    use serde_json::{json, Value};
+
+    use super::{clip, first_sentence, render, unlink, Style};
+
+    /// The `attrs` of an item under `#[cfg(feature = "..")]`.
+    fn on(feature: &str) -> Value {
+        json!([{"other": format!(
+            "#[attr = CfgTrace([NameValue {{ name: \"feature\", value: Some(\"{feature}\"), span: a.rs:1:1 }}])]"
+        )}])
+    }
+
+    /// A rustdoc entry written in `a.rs` on `lines`.
+    fn entry(name: &str, visibility: &str, attrs: Value, lines: [u64; 2], inner: Value) -> Value {
+        json!({
+            "name": name,
+            "visibility": visibility,
+            "attrs": attrs,
+            "span": {"filename": "a.rs", "begin": [lines[0], 1], "end": [lines[1], 2]},
+            "inner": inner,
+        })
+    }
+
+    #[test]
+    fn a_feature_is_named_where_it_differs_from_the_parents() {
+        let method = json!({"function": {"sig": {"inputs": [], "output": null}}});
+        let block = |items: &[u64]| {
+            json!({"impl": {
+                "trait": null,
+                "for": {"resolved_path": {"path": "Guard", "id": 2}},
+                "items": items,
+            }})
+        };
+        let import =
+            |name: &str, id: u64| json!({"use": {"id": id, "name": name, "is_glob": false}});
+        let module = |items: &[u64]| json!({"module": {"items": items}});
+        let free = || json!([]);
+        let doc = json!({
+            "root": 0,
+            "index": {
+                "0": entry("krate", "public", free(), [1, 8], module(&[1, 2])),
+                "1": entry("prelude", "public", free(), [1, 1], module(&[20, 21, 22])),
+                "2": entry("Guard", "public", free(), [2, 2], json!({"struct": {}})),
+                "4": entry("", "default", free(), [4, 4], block(&[6, 7])),
+                "5": entry("", "default", free(), [7, 7], block(&[8])),
+                "6": entry("plain", "public", free(), [4, 4], method.clone()),
+                "7": entry("gated", "public", on("redis"), [4, 4], method.clone()),
+                "8": entry("enclosed", "public", free(), [7, 7], method),
+                "20": entry("", "public", free(), [1, 1], import("Guard", 2)),
+                "21": entry("", "public", on("oauth"), [1, 1], import("SignIn", 90)),
+                "22": entry("", "crate", free(), [1, 1], import("Private", 91)),
+            },
+            "paths": {"2": {"path": ["krate", "Guard"]}},
+        });
+        let source = "pub mod prelude {}\n\
+             pub struct Guard;\n\
+             \n\
+             impl Guard { /* plain, gated */ }\n\
+             #[cfg(feature = \"oauth\")]\n\
+             mod client {\n\
+                 impl Guard { /* enclosed */ }\n\
+             }\n";
+        let load = |_: &std::path::Path| Ok(source.to_string());
+        let index = render(&[doc], &load, "krate", "krate", &[], Style::FULL).unwrap();
+        for line in [
+            "`Guard`",
+            "- `SignIn` (needs feature `oauth`)",
+            "- `fn` **plain**`()`",
+            "- `fn` **gated** (needs feature `redis`)`()`",
+            "- `fn` **enclosed** (needs feature `oauth`)`()`",
+        ] {
+            assert!(index.lines().any(|l| l == line), "no {line} in:\n{index}");
+        }
+        assert!(!index.contains("Private"));
+    }
 
     #[test]
     fn first_sentence_skips_abbreviations_and_code() {

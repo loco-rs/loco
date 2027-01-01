@@ -72,7 +72,7 @@ impl Target {
         }
     }
 
-    fn hint(&self, then: &str) -> String {
+    pub(super) fn hint(&self, then: &str) -> String {
         match self {
             Self::Environment => then.to_string(),
             #[cfg(loco_db)]

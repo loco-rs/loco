@@ -232,7 +232,7 @@ Confirm the migration applied:
 $ cargo loco db status
 ```
 
-Then write against the model directly — e.g. in a `cargo playground` script or a test:
+Then write against the model directly — e.g. in a `cargo playground` script (which [asks for `--write` in production](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production)) or a test:
 
 ```rust
 use loco_rs::testing::prelude::*;

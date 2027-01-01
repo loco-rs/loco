@@ -98,7 +98,7 @@ What you type is kept in `tmp/console_history`. New apps ignore `tmp/` in `.giti
 
 A handler that ran into this usually answers 500. The prompt prints the reason under the result, as `refused: ..`, and `eval` fails with it.
 
-Whatever is refused makes the command exit with status 3, also when your script caught the error or you ran `reload()` since.
+Whatever is refused makes the command exit with status 3, also when your script caught the error or you ran `reload()` since. The same goes for what the app tried while it started, in `Hooks::after_context`, even when it went on after the error: `eval` then does not run your script, and the prompt says what was refused and opens.
 
 `--sandbox` lets you write to the database and undoes it. In production, the rules for `app`, mail, jobs, storage and the cache are those of a read-only session. In other environments they are not: a sandbox there does not undo mail, files or what is written to a cache outside the database.
 

@@ -32,7 +32,8 @@ fn binary() -> &'static Path {
     BIN.get_or_init(|| {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
         let status = Command::new(cargo)
-            .args(["build", "--bin", "orm_blog-cli", "--features", "console"])
+            .args(["build", "--bin", "orm_blog-cli", "--example", "playground"])
+            .args(["--features", "console"])
             .arg("--manifest-path")
             .arg(example().join("Cargo.toml"))
             .status()
@@ -1092,6 +1093,198 @@ fn production_eval_and_console_change_nothing_without_the_flag() {
             0
         };
         assert_eq!(app.records().len(), start + opened);
+    }
+}
+
+/// The commands that start the app and only read.
+const PRODUCTION_READS: &[&[&str]] = &[
+    &["doctor"],
+    &["middleware"],
+    &["task"],
+    &["db", "status"],
+    &["db", "version"],
+    &["db", "abort-if-pending-migrations"],
+    &["db", "migrations", "import", "--dry-run"],
+    &["jobs", "list"],
+    &["jobs", "dump"],
+    &["db", "schema", "dump"],
+    &["db", "seed", "--dump"],
+];
+
+/// What an app writes as it starts, in `Hooks::after_context`, is a write too.
+#[test]
+fn a_reading_command_in_production_starts_an_app_that_cannot_write() {
+    for app in Production::each("start") {
+        let path = app.dir.join("config/production.yaml");
+        let (queue, table) = if app.uri.starts_with("postgres") {
+            ("Postgres", "pg_loco_queue")
+        } else {
+            ("Sqlite", "sqlt_loco_queue")
+        };
+        let counts = format!("[Tag::count(), sql(\"SELECT count(*) AS n FROM {table}\")[0].n]");
+        let plain = std::fs::read_to_string(&path)
+            .unwrap()
+            .replace("ForegroundBlocking", "BackgroundQueue")
+            + &format!(
+                "\nqueue: {{ kind: {queue}, uri: \"{}\" }}\nstorage: {{ kind: Local, path: \"{}\" }}\n",
+                app.uri,
+                app.dir.join("files").display()
+            );
+        std::fs::write(&path, &plain).unwrap();
+        // The job the app queues as it starts is for each post.
+        let post = r#"let u = User::create(#{name: "ada", email: "ada@start.example", password: "12341234"});
+            Post::create(#{title: "a", slug: "a", body: "a", author_id: u.id}); 1"#;
+        for args in [
+            &["db", "migrate", "--write"][..],
+            &["eval", post, "--write"],
+        ] {
+            let ran = app.run(args);
+            assert_eq!(ran.code, 0, "{args:?}: {}", ran.stderr);
+        }
+        let written = || {
+            let out = app.command(&["eval", &counts, "--json"]).output().unwrap();
+            let said: Value = serde_json::from_slice(&out.stdout).unwrap();
+            assert!(said["value"].is_array(), "{said}");
+            (
+                said["value"].clone(),
+                app.dir.join("files/started").exists(),
+            )
+        };
+        let (before, recorded) = (written(), app.records().len());
+        for args in PRODUCTION_READS {
+            let ran = app.run(args);
+            // The config of this app is not one for production, and it has no `Hooks::dump`.
+            let expected = match *args {
+                ["doctor"] => (1, "doctor_failed"),
+                ["db", "seed", "--dump"] => (1, "no_dump"),
+                _ => (0, ""),
+            };
+            assert_eq!(
+                (ran.code, &*ran.error),
+                expected,
+                "{args:?}: {}",
+                ran.stderr
+            );
+        }
+        for (write, handled) in [
+            ("row", false),
+            ("row", true),
+            ("job", true),
+            ("file", false),
+            ("file", true),
+        ] {
+            let start = format!("settings: {{ on_start: [{write}], handled: {handled} }}\n");
+            std::fs::write(&path, format!("{plain}{start}")).unwrap();
+            for args in PRODUCTION_READS.iter().copied().chain([&["eval", "1"][..]]) {
+                let ran = app.run(args);
+                let got = (ran.code, &*ran.error);
+                assert_eq!(got, (3, "read_only"), "{start}{args:?}: {}", ran.stderr);
+            }
+            let console = app.console(&[], "1\n");
+            assert_eq!(console.code, 3, "{start}{}", console.stderr);
+            // These do not start the app.
+            for args in [&["routes"], &["describe"]] {
+                let ran = app.run(args);
+                assert_eq!(ran.code, 0, "{start}{args:?}: {}", ran.stderr);
+            }
+        }
+        std::fs::write(&path, &plain).unwrap();
+        assert_eq!(written(), before);
+        assert_eq!(app.records().len(), recorded, "nothing was written");
+
+        // With the flag the app may, and whoever asked for it is on record.
+        std::fs::write(&path, format!("{plain}settings: {{ on_start: [row] }}\n")).unwrap();
+        let mut command = app.command(&["db", "status", "--write", "--json"]);
+        command.env_remove("LOCO_ACTOR");
+        let ran = Production::ran(command.output().unwrap());
+        assert_eq!((ran.code, &*ran.error), (3, "actor_required"));
+        let ran = app.run(&["db", "status", "--write"]);
+        assert_eq!(ran.code, 0, "{}", ran.stderr);
+        let records = app.records();
+        assert_eq!(records.len(), recorded + 1, "{records:?}");
+        std::fs::write(&path, &plain).unwrap();
+        assert_ne!(written().0, before.0);
+    }
+}
+
+/// A database nothing was done to yet is read too.
+#[test]
+fn a_reading_command_in_production_reads_an_empty_database() {
+    for app in Production::each("empty") {
+        let drop = if app.uri.starts_with("postgres") {
+            let drop = r#"sql("DROP SCHEMA cli_empty CASCADE")"#;
+            let create = r#"sql("CREATE SCHEMA cli_empty")"#;
+            vec![drop, create]
+        } else {
+            std::fs::remove_file(app.dir.join("app.sqlite")).unwrap();
+            Vec::new()
+        };
+        for sql in drop {
+            let ran = app.run(&["eval", sql, "--write"]);
+            assert_eq!(ran.code, 0, "{}", ran.stderr);
+        }
+        for args in PRODUCTION_READS {
+            let ran = app.run(args);
+            assert_ne!(ran.error, "read_only", "{args:?}: {}", ran.stderr);
+        }
+    }
+}
+
+/// `cargo playground` runs whatever code the file has.
+#[test]
+fn the_playground_runs_in_production_with_the_flag_an_actor_and_a_record() {
+    let program = binary().parent().unwrap().join("examples/playground");
+    for app in Production::each("playground") {
+        let start = app.records().len();
+        let config = app.dir.join("config");
+        std::fs::copy(
+            config.join("production.yaml"),
+            config.join("development.yaml"),
+        )
+        .unwrap();
+        let tags = || {
+            let out = app.command(&["eval", "Tag::count()", "--json"]).output();
+            let value: Value = serde_json::from_slice(&out.unwrap().stdout).unwrap();
+            value["value"].clone()
+        };
+        let none = tags();
+        let run = |env: &str, actor: &str, args: &[&str]| {
+            // The environment of the other commands.
+            let mut command = Command::new(&program);
+            command
+                .args(args)
+                .current_dir(&app.dir)
+                .env("LOCO_ENV", env)
+                .env("LOCO_CONFIG_FOLDER", &config)
+                .env("LOCO_ACTOR", actor)
+                .env_remove("LOCO_AUDIT_LOG")
+                .env_remove("LOCO_MASTER_KEY");
+            let out = command.output().unwrap();
+            let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+            (out.status.code(), stderr)
+        };
+        // The database is one of production under any name.
+        for (env, args) in [
+            ("production", &[][..]),
+            ("development", &[]),
+            ("production", &["-e", "development"]),
+        ] {
+            let (code, stderr) = run(env, "ada", args);
+            assert_eq!(code, Some(3), "{env} {args:?}: {stderr}");
+            assert!(stderr.contains("cargo playground -- --write"), "{stderr}");
+            let (code, stderr) = run(env, "", &[args, &["--write"]].concat());
+            assert_eq!(code, Some(3), "{env} {args:?}: {stderr}");
+            assert!(stderr.contains("LOCO_ACTOR"), "{stderr}");
+        }
+        assert_eq!(app.records().len(), start);
+        assert_eq!(tags(), none, "nothing was written");
+
+        let (code, stderr) = run("production", "ada", &["--write"]);
+        assert_eq!(code, Some(0), "{stderr}");
+        let records = app.records();
+        assert_eq!(records.len(), start + 1, "{records:?}");
+        assert_eq!(records[start]["command"], "playground --write");
+        assert_ne!(tags(), none);
     }
 }
 

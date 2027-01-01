@@ -16,8 +16,8 @@ describe('slides data', () => {
   });
   it('code is real Loco: controller references the model and view', () => {
     const plain = stripTags(CODE.controller.html);
-    expect(plain).toContain('articles::Model::latest');
-    expect(plain).toContain('ArticleResponse');
+    expect(plain).toContain('Article::latest');
+    expect(plain).toContain('ArticleView');
     expect(plain).toContain('RouteSet');
   });
   it('stripTags removes span markup but keeps code text', () => {

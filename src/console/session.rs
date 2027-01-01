@@ -13,63 +13,16 @@ use loco_orm::{
         rhai::{Dynamic, Engine, Map, ParseErrorType, Scope, AST},
         ConsoleRuntime, Interrupt, ScriptResult,
     },
-    raw, Protection,
+    raw,
 };
 
-use super::{
-    contain::{contain, sandbox_jobs, HeldMail, Refusals},
-    http,
-};
+use super::{http, Mode};
 use crate::{
     app::{object::AnyApp, AppContext},
     environment::Environment,
+    held::{contain, sandbox_jobs, HeldMail, Refusals},
     Result,
 };
-
-/// What a session may do to the database.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mode {
-    /// Every statement commits on its own.
-    ReadWrite,
-    /// One transaction, rolled back on exit.
-    Sandbox,
-    /// One read-only transaction: the database refuses writes.
-    ReadOnly,
-}
-
-impl Mode {
-    /// The mode of a command without a flag: read-only on production.
-    pub const fn by_default(production: bool) -> Self {
-        if production {
-            Self::ReadOnly
-        } else {
-            Self::ReadWrite
-        }
-    }
-}
-
-impl Mode {
-    /// How the database is protected; `None` when it is not.
-    pub(crate) const fn protection(self) -> Option<Protection> {
-        match self {
-            Self::ReadWrite => None,
-            Self::Sandbox => Some(Protection::Sandbox),
-            Self::ReadOnly => Some(Protection::ReadOnly),
-        }
-    }
-
-    /// Why this mode keeps the app's code from everything but reads. A sandbox
-    /// outside production undoes only the database, as it always did.
-    pub(super) fn contained(self, production: bool) -> Option<&'static str> {
-        match self {
-            Self::ReadOnly => Some("the session is read-only"),
-            Self::Sandbox if production => {
-                Some("a production sandbox is read-only outside the database")
-            }
-            _ => None,
-        }
-    }
-}
 
 /// The savepoint each line runs in when the session is one transaction, so a
 /// failed statement does not leave PostgreSQL refusing the next line.
@@ -130,14 +83,8 @@ impl Prepared {
                     line,
                 });
         });
-        let contained = match super::held() {
-            // What the app did while it started was refused too, and is not the session's.
-            Some(held) => {
-                for refusal in held.refusals().iter().flat_map(|r| r.take()) {
-                    crate::say::say_err!("while the app started, {refusal}");
-                }
-                held.refusals().cloned()
-            }
+        let contained = match crate::held::held() {
+            Some(held) => held.refusals().cloned(),
             None => mode
                 .contained(ctx.environment == Environment::Production)
                 .map(Refusals::new),

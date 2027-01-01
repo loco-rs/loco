@@ -11,7 +11,8 @@ use rustyline::{error::ReadlineError, history::FileHistory, Config, Editor};
 
 use super::{
     reload::Binary,
-    session::{Mode, Prepared, Session},
+    session::{Prepared, Session},
+    Mode,
 };
 use crate::{
     app::object::AnyApp,
@@ -42,6 +43,7 @@ pub(super) fn run(
     limit: Option<usize>,
     binary: Option<&Binary>,
     audit: Option<&Audit>,
+    refused: bool,
 ) -> std::result::Result<(), CliError> {
     let mode = prepared.mode();
     let prompt = prompt(prepared.environment(), mode);
@@ -60,8 +62,9 @@ pub(super) fn run(
         &mut |line| audit.map_or(Ok(()), |audit| audit.record(Some(line))),
         &mut std::io::stdout(),
     );
-    let refused =
-        session.refused() || crate::env_vars::var(crate::env_vars::CONSOLE_REFUSED).is_some();
+    let refused = refused
+        || session.refused()
+        || crate::env_vars::var(crate::env_vars::CONSOLE_REFUSED).is_some();
     session.close();
     match (end?, binary) {
         (End::Restart, Some(binary)) => Err(binary.restart(refused).into()),

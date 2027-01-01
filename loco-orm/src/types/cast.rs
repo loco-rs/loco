@@ -11,7 +11,7 @@
 //!
 //! Ruby's `Date._parse` accepts many free forms; here the forms are ISO 8601, `YYYY/MM/DD`,
 //! `DD/MM/YYYY` (Ruby reads the first number of `a/b/yyyy` as the day), `YYYYMMDD`,
-//! `D Mon YYYY` and `Mon D YYYY`, with a day name, a clock and a zone (`Wed, 04 Sep 2013 03:00:00 EAT`).
+//! `D Mon YYYY` and `Mon D YYYY`, with a day name, a clock and a zone (`Mon, 06 May 2019 07:30:00 EAT`).
 //! Any other text is `nil` where Ruby may find a date in it.
 
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};

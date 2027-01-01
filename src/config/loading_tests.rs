@@ -601,6 +601,27 @@ fn what_comes_from_a_variable_is_masked() {
     }
 }
 
+#[test]
+fn a_variable_in_a_command_and_a_generated_word_are_masked() {
+    set_env("LOCO_TEST_CURL_AUTH", "hunter2-login");
+    let text = full_with_raw(
+        "scheduler.jobs.any_job.run",
+        "\"curl -u shop:<%= get_env(name='LOCO_TEST_CURL_AUTH') %> https://example.com/\"",
+    )
+    .replace(
+        "  anything:",
+        "  sk: short\n  stripe: { live: 4eC39HqLyjWDarjtT1zdp7dc }\n  theme: \
+         solarized-dark-2024-edition\n  anything:",
+    );
+    let shown = load(&text).unwrap().masked_json().unwrap();
+    assert_eq!(shown["scheduler"]["jobs"]["any_job"]["run"], "[secret]");
+    let shown = shown.to_string();
+    for secret in ["hunter2-login", "short", "4eC39HqLyjWDarjtT1zdp7dc"] {
+        assert!(!shown.contains(secret), "{secret}: {shown}");
+    }
+    assert!(shown.contains("solarized-dark-2024-edition"), "{shown}");
+}
+
 /// Finding out what came from a variable renders and parses the file again for each one.
 #[test]
 fn a_file_is_read_once_until_somebody_asks_what_came_from_a_variable() {

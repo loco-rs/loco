@@ -14,13 +14,27 @@ Inherent methods and trait methods are listed under their type; trait
 
 `use loco_rs::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AppContext`, `Authentication`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `FilteredDebug`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `PaginationUpTo`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `RateLimit`, `Record`, `RemoteIP`, `RequestId`, `RequireAuthentication`, `RequireUser`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `RouteTable`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `header`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
+`AppContext`, `Clock`, `DateTime`, `Error`, `FilteredDebug`, `Form`, `Format`, `HttpError`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `MiddlewareStack`, `Multipart`, `OrErr`, `OrNotFound`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `RateLimit`, `RemoteIP`, `RequestId`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `RouteTable`, `Service`, `Settings`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TeraView`, `Valid`, `Validatable`, `Validate`, `ViewEngine`, `ViewRenderer`, `async_trait`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `header`, `not_found`, `options`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `task`, `trace`, `unauthorized`, `validation`
 
-## `loco_rs::testing::prelude`
+These only with the feature named after them:
+
+- `Authentication`, `CsrfToken`, `CurrentUser`, `EncryptedCookies`, `Flash`, `MaybeCurrentUser`, `RequireAuthentication`, `RequireUser`, `Session`, `SessionUser`, `SignedCookies`, `SignedWebhook`, `WebhookSource` (needs feature `auth`)
+- `Dir`, `Mail`, `MailDefaults`, `Mailer`, `include_dir`, `mailer` (needs feature `mailer`)
+- `Notifier`, `notifications` (needs feature `notifications`)
+- `Identity`, `OAuthFailure`, `OAuthHandler`, `SignIn` (needs feature `oauth`)
+- `ModelError`, `ModelQuery`, `ModelResult`, `Pager`, `PagerMeta`, `PaginationQuery`, `PaginationUpTo`, `Record`, `Rules`, `TenantModel`, `TenantQueryExt`, `ValidWith`, `ValidateWith`, `orm`, `select`, `sql` (needs feature `postgres` or `sqlite`)
+
+## `loco_rs::testing::prelude` (needs feature `testing`)
 
 `use loco_rs::testing::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`EnqueuedJob`, `Method`, `RouteTable`, `app`, `db`, `inertia`, `prelude`, `redaction`, `request`, `response`, `routing`, `select`, `selector`, `sign_in`
+`EnqueuedJob`, `Method`, `RouteTable`, `app`, `inertia`, `prelude`, `redaction`, `request`, `response`, `routing`
+
+These only with the feature named after them:
+
+- `sign_in` (needs feature `auth`)
+- `db` (needs feature `postgres` or `sqlite`)
+- `select`, `selector` (needs feature `testing-html`)
 
 ## `loco_rs`
 
@@ -786,7 +800,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `enum` **RoutesFormat** — How `cargo loco routes` prints
 - `fn` **format_templates_as_tree**`(paths: Vec<PathBuf>) -> String`
 - `fn` **main** (needs feature `postgres` or `sqlite`)`() -> Result<()>` — # Main CLI Function
-- `fn` **playground** (needs feature `postgres` or `sqlite`)`() -> Result<AppContext>` — run playgroup code
+- `fn` **playground** (needs feature `postgres` or `sqlite`)`() -> Result<AppContext>` — The app's context, for the code in `examples/playground.rs`
 - `fn` **require_write**`(command: &str, write: bool, environment: &Environment) -> Result<Option<Audit>, CliError>` — Allow `command`, which changes something
 - `fn` **run_script** (needs feature `console`, and `postgres` or `sqlite`)`(script: impl Trait) -> Result<()>` — Runs `script` with the app's context, its database in scope and the
 
@@ -2378,9 +2392,9 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `fn` **allow_all**`() -> Self` — A guard that allows everything
 - `fn` **allows_host**`(self: &Self, host: &str) -> bool` — Whether `host` (a name, not an address) is allowed by name
-- `fn` **apply**`(self: &Self, builder: ClientBuilder) -> ClientBuilder` — Installs the guard on a reqwest client: a resolver that drops
+- `fn` **apply** (needs feature `notifications` or `oauth`)`(self: &Self, builder: ClientBuilder) -> ClientBuilder` — Installs the guard on a reqwest client: a resolver that drops
 - `fn` **check_host**`(self: &Self, host: &str) -> Result<(), BlockedAddress>` — Checks a host as it appears in a URL: an IP literal (`127.0.0.1`,
-- `fn` **check_url**`(self: &Self, url: &str) -> Result<(), RefusedUrl>` — Checks a URL before sending: it must parse and have a host, and
+- `fn` **check_url** (needs feature `notifications` or `oauth`)`(self: &Self, url: &str) -> Result<(), RefusedUrl>` — Checks a URL before sending: it must parse and have a host, and
 - `fn` **is_allowed**`(self: &Self, ip: IpAddr) -> bool` — Whether a connection to `ip` is allowed: it is public, or the guard
 
 ### `RefusedUrl`

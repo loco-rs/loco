@@ -369,6 +369,46 @@ fn pg_raw_sql(s: &mut Schema) {
     );
 }
 
+/// What the DSL has no word for.
+fn pg_settings(s: &mut Schema) {
+    for sql in [
+        "CREATE TABLE packed (id bigint, note text, code int, n numeric(4,-2), price int, \
+         CONSTRAINT packed_pkey PRIMARY KEY (id) INCLUDE (note), \
+         CONSTRAINT packed_code UNIQUE (code) INCLUDE (note))",
+        "CREATE TABLE late (id bigint CONSTRAINT late_id PRIMARY KEY DEFERRABLE INITIALLY DEFERRED, \
+         packed_id bigint CONSTRAINT late_packed REFERENCES packed (id) ON DELETE CASCADE)",
+        "CREATE TABLE \"dot.ted\" (id bigint PRIMARY KEY, n int, \
+         late_id bigint REFERENCES packed (code))",
+        "CREATE INDEX dot_n ON \"dot.ted\" (n)",
+        "CREATE TYPE nothing AS ENUM ()",
+        "CREATE TYPE pair AS (one int, two int)",
+        "CREATE TABLE pairs OF pair",
+        "ALTER TABLE packed ALTER COLUMN note SET COMPRESSION pglz",
+        "ALTER TABLE packed ALTER COLUMN price SET (n_distinct = 7)",
+        "ALTER TABLE packed SET (toast.autovacuum_enabled = false)",
+        "CREATE INDEX packed_twice ON packed ((price * 2))",
+        "ALTER INDEX packed_twice ALTER COLUMN 1 SET STATISTICS 50",
+        "CREATE VIEW cheap AS SELECT id, price FROM packed",
+        "ALTER VIEW cheap ALTER COLUMN price SET DEFAULT 5",
+        "CREATE TABLE before (id bigserial PRIMARY KEY, k bigint GENERATED ALWAYS AS IDENTITY)",
+        "ALTER TABLE before RENAME TO behind",
+        "CREATE TABLE vehicles (id bigserial PRIMARY KEY, name text NOT NULL DEFAULT 'x', \
+         wheels int CONSTRAINT some_wheels CHECK (wheels > 0))",
+        "CREATE TABLE engines (power int)",
+        "CREATE TABLE trains (cars int, power int) INHERITS (vehicles, engines)",
+        "CREATE INDEX trains_by_name ON trains (name)",
+        "CREATE RULE keep AS ON DELETE TO late DO INSTEAD NOTHING",
+        "CREATE STATISTICS packed_xy ON code, price FROM packed",
+        "COMMENT ON CONSTRAINT late_packed ON late IS 'fk'",
+        "COMMENT ON RULE keep ON late IS 'rule'",
+        "COMMENT ON STATISTICS packed_xy IS 'statistics'",
+        "COMMENT ON COLUMN pair.two IS 'attribute'",
+        "COMMENT ON SEQUENCE before_id_seq IS 'sequence'",
+    ] {
+        s.execute(sql);
+    }
+}
+
 fn migrations(dialect: Dialect) -> Migrations {
     let mut all = Migrations::new()
         .add(20_260_101_000_001, "tables", F(tables))
@@ -383,7 +423,8 @@ fn migrations(dialect: Dialect) -> Migrations {
         all = all
             .add(20_260_101_000_006, "enums", F(enums))
             .add(20_260_101_000_010, "pg_types", F(pg_types))
-            .add(20_260_101_000_011, "pg_raw_sql", F(pg_raw_sql));
+            .add(20_260_101_000_011, "pg_raw_sql", F(pg_raw_sql))
+            .add(20_260_101_000_012, "pg_settings", F(pg_settings));
     }
     all
 }
@@ -400,6 +441,7 @@ const PG_CATALOG: &[&str] = &[
        || ' default=' || coalesce(pg_get_expr(adbin, adrelid), '') \
        || ' collation=' || attcollation::regcollation \
        || ' comment=' || coalesce(col_description(c.oid, attnum), '') \
+       || ' local=' || attislocal || ' from=' || attinhcount \
      FROM pg_attribute a JOIN pg_class c ON c.oid = attrelid \
        LEFT JOIN pg_attrdef d ON adrelid = attrelid AND adnum = attnum \
      WHERE relnamespace = current_schema()::regnamespace AND attnum > 0 AND NOT attisdropped \
@@ -408,7 +450,7 @@ const PG_CATALOG: &[&str] = &[
     // keeps the old one of a renamed table or column, so it is left out.
     "SELECT 'constraint ' || CASE WHEN contype = 'n' AND conrelid <> 0 THEN '' ELSE conname END \
        || ' ' || conrelid::regclass || ' ' || contypid::regtype \
-       || ' ' || pg_get_constraintdef(oid) \
+       || ' ' || pg_get_constraintdef(oid) || ' ' || conislocal \
      FROM pg_constraint WHERE connamespace = current_schema()::regnamespace",
     "SELECT 'index ' || pg_get_indexdef(oid) FROM pg_class \
      WHERE relnamespace = current_schema()::regnamespace AND relkind IN ('i', 'I')",
@@ -428,6 +470,23 @@ const PG_CATALOG: &[&str] = &[
        || ' ' || coalesce((SELECT rngsubtype::regtype || ' ' || rngsubdiff FROM pg_range \
          WHERE rngtypid = t.oid), '') \
      FROM pg_type t WHERE typnamespace = current_schema()::regnamespace AND typcategory <> 'A'",
+    // An index keeps the name its column had when it was made: its place says which one it is.
+    "SELECT 'storage ' || c.relname || '.' || CASE c.relkind WHEN 'i' THEN a.attnum::text ELSE a.attname END || ' ' || a.attcompression::text || ' ' || a.attstorage::text \
+       || ' ' || coalesce(a.attstattarget, -1) || ' ' || coalesce((SELECT string_agg(o, ',') \
+         FROM unnest(a.attoptions) o WHERE o LIKE 'n_distinct%'), '') \
+     FROM pg_attribute a JOIN pg_class c ON c.oid = attrelid \
+     WHERE relnamespace = current_schema()::regnamespace AND attnum > 0 AND NOT attisdropped",
+    "SELECT 'options ' || c.relname || ' ' || coalesce(c.reloptions::text, '') || ' ' \
+       || coalesce(t.reloptions::text, '') || ' ' || c.reloftype::regtype \
+     FROM pg_class c LEFT JOIN pg_class t ON t.oid = c.reltoastrelid \
+     WHERE c.relnamespace = current_schema()::regnamespace",
+    "SELECT 'rule ' || pg_get_ruledef(r.oid) || coalesce(obj_description(r.oid, 'pg_rewrite'), '') \
+     FROM pg_rewrite r JOIN pg_class c ON c.oid = ev_class \
+     WHERE relnamespace = current_schema()::regnamespace",
+    "SELECT 'statistics ' || pg_get_statisticsobjdef(oid) || coalesce(obj_description(oid, 'pg_statistic_ext'), '') \
+     FROM pg_statistic_ext WHERE stxnamespace = current_schema()::regnamespace",
+    "SELECT 'constraint comment ' || conname || ' ' || coalesce(obj_description(oid, 'pg_constraint'), '') \
+     FROM pg_constraint WHERE connamespace = current_schema()::regnamespace AND contype <> 'n'",
 ];
 
 const SQLITE_CATALOG: &[&str] = &[

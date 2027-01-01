@@ -63,7 +63,7 @@ enum Wrap<T> {
 
 struct Step<T> {
     kinds: Vec<Kind>,
-    /// The `before` and `around` callbacks, in the order they were registered.
+    /// The `before` and `around` callbacks, the first registered first.
     wraps: Vec<Wrap<T>>,
     after: Vec<After<T>>,
 }

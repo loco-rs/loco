@@ -351,7 +351,10 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
     let pool = super::slots::SlotPool::open(
         settings,
         connect,
-        super::slots::Wire::default(),
+        super::slots::Wire {
+            file: true,
+            ..super::slots::Wire::default()
+        },
         config,
         in_memory,
         started,

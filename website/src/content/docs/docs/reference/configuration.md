@@ -200,7 +200,7 @@ server:
     forgery_protection:
       enable: true       # optional, default true
       mode: header       # header (default) | token (needs the `auth` feature)
-      exempt: []         # path prefixes never checked
+      exempt: []         # path prefixes never checked; each starts with `/` and is longer than that
       trusted_origins: [] # extra origins allowed to post
 ```
 

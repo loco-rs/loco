@@ -55,7 +55,9 @@ server:
         - https://admin.example.com
 ```
 
-`exempt` takes path prefixes. `trusted_origins` takes origins that may post
+`exempt` takes path prefixes. Each starts with `/` and is longer than that; the
+app does not start with an entry that is empty, is only `/`, or has no `/` in
+front. To turn the check off for every path, write `enable: false`. `trusted_origins` takes origins that may post
 across sites, such as a second front end you own. Both apply in either mode. In
 token mode a post from a trusted origin still needs the token.
 

@@ -954,9 +954,8 @@ impl Tester {
     }
 }
 
-/// A `sqlite://` URL for a file path. sea-orm checks connection strings with
-/// the `url` crate, which rejects Windows backslashes (`C:\Users` reads as a
-/// bad port), so the path uses forward slashes, which `SQLite` accepts on every
+/// A `sqlite://` URL for a file path. A Windows backslash does not belong in a
+/// URL, so the path uses forward slashes, which `SQLite` accepts on every
 /// platform.
 fn sqlite_url(path: &std::path::Path) -> String {
     format!(

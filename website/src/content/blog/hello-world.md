@@ -7,6 +7,9 @@ authors:
   - team-loco
 ---
 
+> This post was written for an early version of Loco, and its code does not compile on 2.0.
+> For the current way, see [The Tour](/docs/tutorials/the-tour).
+
 <center>
 <img width="150" src="/icon.svg" alt="Loco icon"/> 
 

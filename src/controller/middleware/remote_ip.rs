@@ -36,18 +36,18 @@ use crate::{
 /// WARNING
 /// =======
 ///
-/// LIKE ANY SUCH REMOTE IP MIDDLEWARE, IN THE WRONG ARCHITECTURE IT CAN MAKE
-/// YOU VULNERABLE TO IP SPOOFING.
+/// Turned on in front of the wrong setup, this lets a client choose the IP
+/// address your app sees.
 ///
-/// This middleware assumes there is exactly **one** trusted edge (a proxy or
-/// load balancer you control, sitting directly in front of the app) that is
+/// It is made for exactly **one** trusted edge (a proxy or load balancer you
+/// control, sitting directly in front of the app) that is
 /// responsible for setting the configured header correctly. Anything upstream
 /// of that edge (a CDN, an outer load balancer, ...) is *not* modeled here:
 /// this middleware does not walk a proxy chain, and it does not maintain a
 /// trusted-proxy CIDR allow-list. If your edge proxy blindly forwards
 /// whatever header value it received, a malicious client can forge it.
 ///
-/// DO NOT USE THIS MIDDLEWARE IF YOU DON'T KNOW THAT YOU NEED IT.
+/// Leave it off unless you know that you need it.
 ///
 /// -- But if you need it, it's crucial to use it (since it's the only way to
 /// get the original client IP).

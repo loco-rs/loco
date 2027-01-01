@@ -49,14 +49,18 @@ async fn sqlite_keeps_unique_constraints() {
     let (_, text) = dump(
         &db,
         &[
-            "CREATE TABLE u (id INTEGER PRIMARY KEY, a VARCHAR(5) UNIQUE, c TEXT, \
-           CONSTRAINT named UNIQUE (c))",
+            "CREATE TABLE u (id INTEGER PRIMARY KEY, a VARCHAR(5) UNIQUE, c TEXT UNIQUE)",
+            "CREATE TABLE w (id INTEGER PRIMARY KEY, c TEXT, CONSTRAINT named UNIQUE (c))",
             "CREATE TABLE v (id INTEGER PRIMARY KEY, b TEXT, c TEXT, UNIQUE (b, c))",
         ],
     )
     .await;
     has(&text, "t.string(\"a\").limit(5).null().unique();");
     has(&text, "t.text(\"c\").null().unique();");
+    has(
+        &text,
+        "s.execute(\"CREATE TABLE w (id INTEGER PRIMARY KEY, c TEXT, CONSTRAINT named UNIQUE (c))\");",
+    );
     has(
         &text,
         "s.execute(\"CREATE TABLE v (id INTEGER PRIMARY KEY, b TEXT, c TEXT, UNIQUE (b, c))\");",
@@ -265,6 +269,186 @@ async fn pg_names_what_it_cannot_dump() {
     );
 }
 
+/// Tables that need the DSL's keys changed: what they say stands before the foreign keys that use
+/// the keys.
+#[tokio::test]
+async fn pg_keeps_what_a_key_says() {
+    let Some(db) = common::pg("st_sd_keys").await else {
+        return;
+    };
+    let (dump, text) = dump(
+        &db,
+        &[
+            "CREATE TABLE inc (id bigint, note text, code int, \
+             CONSTRAINT inc_pkey PRIMARY KEY (id) INCLUDE (note), \
+             CONSTRAINT inc_code UNIQUE (code) INCLUDE (note))",
+            "CREATE TABLE late (id bigint CONSTRAINT late_id PRIMARY KEY DEFERRABLE INITIALLY DEFERRED)",
+            "CREATE TABLE uses (id bigint PRIMARY KEY, inc_id bigint REFERENCES inc (id))",
+        ],
+    )
+    .await;
+    has(
+        &text,
+        "s.execute(\"ALTER TABLE inc DROP CONSTRAINT inc_pkey, \
+         ADD CONSTRAINT inc_pkey PRIMARY KEY (id) INCLUDE (note)\");",
+    );
+    has(
+        &text,
+        "s.execute(\"ALTER TABLE late DROP CONSTRAINT late_pkey, \
+         ADD CONSTRAINT late_id PRIMARY KEY (id) DEFERRABLE INITIALLY DEFERRED\");",
+    );
+    assert_eq!(text.matches("inc_code").count(), 1, "{text}");
+    in_order(&text, &["INCLUDE (note)", "foreign_key"]);
+    assert_eq!(own(&dump, "constraint inc"), [""; 0]);
+}
+
+#[tokio::test]
+async fn pg_keeps_the_settings_of_columns() {
+    let Some(db) = common::pg("st_sd_columns").await else {
+        return;
+    };
+    let (_, text) = dump(
+        &db,
+        &[
+            "CREATE TABLE o (id bigint PRIMARY KEY, body text, n numeric(4,-2), price int)",
+            "ALTER TABLE o ALTER COLUMN body SET COMPRESSION pglz",
+            "ALTER TABLE o ALTER COLUMN price SET (n_distinct = 7)",
+            "ALTER TABLE o SET (toast.autovacuum_enabled = false)",
+            "CREATE INDEX o_twice ON o ((price * 2))",
+            "ALTER INDEX o_twice ALTER COLUMN 1 SET STATISTICS 50",
+            "CREATE VIEW ov AS SELECT id, price FROM o",
+            "ALTER VIEW ov ALTER COLUMN price SET DEFAULT 5",
+            "CREATE TABLE before (id bigserial PRIMARY KEY, k bigint GENERATED ALWAYS AS IDENTITY)",
+            "ALTER TABLE before RENAME TO behind",
+        ],
+    )
+    .await;
+    for sql in [
+        "ALTER TABLE o ALTER COLUMN body SET COMPRESSION pglz",
+        "ALTER TABLE o ALTER COLUMN price SET (n_distinct = '7')",
+        "ALTER TABLE o SET (toast.autovacuum_enabled = 'false')",
+        "ALTER INDEX o_twice ALTER COLUMN 1 SET STATISTICS 50",
+        "ALTER VIEW ov ALTER COLUMN price SET DEFAULT 5",
+        "ALTER SEQUENCE before_id_seq OWNED BY \\\"behind\\\".\\\"id\\\"",
+        "ALTER SEQUENCE behind_k_seq RENAME TO \\\"before_k_seq\\\"",
+    ] {
+        has(&text, &format!("s.execute(\"{sql}\");"));
+    }
+    assert!(!text.contains("pg_attver"), "{text}");
+    assert!(text.contains("\"numeric(4,-2)\""), "{text}");
+}
+
+#[tokio::test]
+async fn pg_keeps_every_comment() {
+    let Some(db) = common::pg("st_sd_comments").await else {
+        return;
+    };
+    let (_, text) = dump(
+        &db,
+        &[
+            "CREATE TABLE a (id bigserial PRIMARY KEY, x int, y int)",
+            "CREATE TABLE enum (id bigint PRIMARY KEY, \
+             a_id bigint CONSTRAINT enum_a REFERENCES a (id))",
+            "CREATE RULE keep AS ON DELETE TO a DO INSTEAD NOTHING",
+            "CREATE STATISTICS a_xy ON x, y FROM a",
+            "CREATE TYPE pair AS (one int, two int)",
+            "CREATE SEQUENCE free",
+            "COMMENT ON CONSTRAINT enum_a ON enum IS 'fk'",
+            "COMMENT ON RULE keep ON a IS 'rule'",
+            "COMMENT ON STATISTICS a_xy IS 'stat'",
+            "COMMENT ON COLUMN pair.two IS 'second'",
+            "COMMENT ON SEQUENCE free IS 'loose'",
+            "COMMENT ON SEQUENCE a_id_seq IS 'owned'",
+        ],
+    )
+    .await;
+    for comment in ["'fk'", "'rule'", "'stat'", "'second'", "'loose'", "'owned'"] {
+        assert_eq!(
+            text.matches(&format!(" IS {comment}")).count(),
+            1,
+            "{comment} in:\n{text}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn pg_names_lost_privileges_and_inheritance() {
+    let Some(db) = common::pg("st_sd_grants").await else {
+        return;
+    };
+    let (dump, _) = dump(
+        &db,
+        &[
+            "CREATE TABLE plain (id bigint PRIMARY KEY)",
+            "CREATE TABLE open (id bigint PRIMARY KEY, x int)",
+            "GRANT SELECT ON open TO PUBLIC",
+            "GRANT UPDATE (x) ON open TO PUBLIC",
+            "CREATE FUNCTION f() RETURNS int LANGUAGE sql AS 'SELECT 1'",
+            "REVOKE EXECUTE ON FUNCTION f() FROM PUBLIC",
+            "CREATE TABLE child (y int) INHERITS (plain)",
+            "CREATE TABLE other (y int) INHERITS (plain)",
+            "ALTER TABLE other ALTER COLUMN id SET DEFAULT 5",
+        ],
+    )
+    .await;
+    for name in [
+        "privileges on table open",
+        "privileges on column open.x",
+        "privileges on function f()",
+        "inheritance of the columns of table other",
+    ] {
+        assert!(
+            dump.not_dumped.iter().any(|n| n == name),
+            "{name} in {:?}",
+            dump.not_dumped
+        );
+    }
+    for table in ["table plain", "table child"] {
+        assert!(!dump.not_dumped.iter().any(|n| n.ends_with(table)));
+    }
+}
+
+#[tokio::test]
+async fn pg_writes_an_empty_enum() {
+    let Some(db) = common::pg("st_sd_empty").await else {
+        return;
+    };
+    let (_, text) = dump(&db, &["CREATE TYPE nothing AS ENUM ()"]).await;
+    has(&text, r#"s.execute("CREATE TYPE \"nothing\" AS ENUM ()");"#);
+}
+
+#[tokio::test]
+async fn sqlite_keeps_the_name_of_a_primary_key() {
+    let db = common::sqlite().await;
+    let named = "CREATE TABLE p (a INTEGER, b TEXT, CONSTRAINT \\\"p key\\\" PRIMARY KEY (a, b))";
+    let (_, text) = dump(&db, &[&named.replace('\\', "")]).await;
+    has(&text, &format!("s.execute(\"{named}\");"));
+}
+
+/// `a.b` in quotes is one name.
+async fn a_name_may_hold_a_dot(db: Db) {
+    let (_, text) = dump(
+        &db,
+        &[
+            "CREATE TABLE \"a.b\" (id bigint PRIMARY KEY, n int)",
+            "CREATE INDEX dotted ON \"a.b\" (n)",
+            "CREATE TABLE plain (id bigint PRIMARY KEY, \
+             other bigint REFERENCES \"a.b\" (id))",
+        ],
+    )
+    .await;
+    assert!(text.contains("\"\\\"a.b\\\"\""), "{text}");
+    assert!(!text.contains("\"a.b\""), "{text}");
+}
+
+fn own(dump: &SchemaDump, word: &str) -> Vec<String> {
+    dump.not_dumped
+        .iter()
+        .filter(|n| n.contains(word))
+        .cloned()
+        .collect()
+}
+
 macro_rules! both {
     ($($name:ident $schema:literal),* $(,)?) => {
         mod sqlite {
@@ -288,7 +472,27 @@ macro_rules! both {
 both! {
     wide_integer_defaults "st_sd1",
     a_composite_key_is_written_once "st_sd2",
+    a_name_may_hold_a_dot "st_sd_dots",
     views_come_whole_and_in_order "st_sd3",
     the_crate_path_is_an_option "st_sd4",
     the_versions_are_named "st_sd5",
+}
+
+/// The extension is set by hand: one made in the shared database would be in every other dump.
+#[tokio::test]
+async fn pg_makes_the_schema_an_extension_is_in() {
+    let Some(db) = common::pg("st_sd_extension").await else {
+        return;
+    };
+    let (mut written, _) = dump(&db, &["CREATE TABLE a (id bigserial PRIMARY KEY)"]).await;
+    written.extensions = vec!["ext.hstore".into(), "citext".into()];
+    let text = written.render();
+    in_order(
+        &text,
+        &[
+            "s.create_schema_if_not_exists(\"ext\");",
+            "s.enable_extension(\"citext\");",
+            "s.enable_extension(\"ext.hstore\");",
+        ],
+    );
 }

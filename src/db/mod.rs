@@ -189,8 +189,8 @@ pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> 
     if let Some(session) = current.as_ref().filter(|db| db.protection().is_some()) {
         return Ok(session.__protect(open(config, clock).await?).await?);
     }
-    #[cfg(feature = "console")]
-    if let Some(held) = crate::console::held() {
+    #[cfg(feature = "cli")]
+    if let Some(held) = crate::held::held() {
         return held.database(open(config, clock).await?).await;
     }
     if let Some(test) = current.filter(Db::is_pinned)
@@ -199,6 +199,30 @@ pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> 
         return open(test, config.clone(), clock.clone()).await;
     }
     open(config, clock).await
+}
+
+/// [`connect`] for what the framework itself asks about the migrations and the schema. That
+/// changes nothing. The session of a process that may not write (see [`crate::held`]) answers only
+/// some of it: it has one connection, and refuses what comes by a cast that the database defines
+/// with a function of its own. So there it is asked outside of that session.
+pub(crate) async fn connect_to_ask(
+    config: &config::Database,
+    clock: &crate::clock::Clock,
+) -> Result<Db> {
+    #[cfg(feature = "cli")]
+    if crate::held::held().is_some() {
+        return open(config, clock).await;
+    }
+    connect(config, clock).await
+}
+
+/// The app's database, to ask about the migrations and the schema: see [`connect_to_ask`].
+pub(crate) async fn to_ask(ctx: &AppContext) -> Result<Db> {
+    #[cfg(feature = "cli")]
+    if crate::held::held().is_some() {
+        return open(&ctx.config.database, &ctx.clock).await;
+    }
+    Ok(ctx.db.clone())
 }
 
 /// Opens a database besides the app's own for the test that runs on the given one. The test

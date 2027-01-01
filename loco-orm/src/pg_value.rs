@@ -2067,8 +2067,8 @@ pg_type!(
 
 // ----- composite types -------------------------------------------------------------------
 
-/// How a value is stored in a column of a user-defined composite type (`CREATE TYPE full_address
-/// AS (city varchar(90), street varchar(90))`), Rails' `type_map.register_type "full_address"`.
+/// How a value is stored in a column of a user-defined composite type (`CREATE TYPE parcel_size
+/// AS (width integer, height integer)`), Rails' `type_map.register_type "parcel_size"`.
 pub trait CompositeType: Send + Sync + 'static {
     /// The type's name as the database holds it (`order`, `MyType`, `app.mood`); the bind is
     /// sent under a cast to it, with the name quoted.

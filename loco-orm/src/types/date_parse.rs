@@ -1,5 +1,5 @@
 //! The part of Ruby's `Date._parse` that casting a date or a time needs: the words and numbers a
-//! person writes, in the order they come (`Wed, 04 Sep 2013 03:00:00 EAT`).
+//! person writes, in the order they come (`Mon, 06 May 2019 07:30:00 EAT`).
 
 const MONTHS: [&str; 12] = [
     "january",

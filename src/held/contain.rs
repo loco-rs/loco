@@ -1,5 +1,5 @@
-//! What a session without `--write` hands to the app's own code: a context
-//! whose mail is captured and whose queue, storage and cache refuse writes.
+//! A queue, a storage and a cache that refuse writes, and for a console session
+//! a context whose mail is captured too.
 //!
 //! The database refuses writes by itself (`loco_orm::Db::pinned_protected`).
 //! This covers the rest of what a handler reaches through `ctx`, and with
@@ -19,12 +19,10 @@ use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use serde_json::Value as JsonValue;
 
+#[cfg(all(feature = "console", loco_db))]
+use crate::{app::AppContext, config::WorkerMode};
 use crate::{
-    app::AppContext,
     bgworker::{Job, JobHandler, JobStatus, Queue, QueueProvider, RetryPolicy},
-    cache::{drivers::CacheDriver, Cache, CacheError, CacheResult},
-    clock::Clock,
-    config::WorkerMode,
     storage::{
         drivers::{
             GetResponse, ListEntry, PresignPutOptions, PresignedRequest, StoreDriver,
@@ -36,29 +34,36 @@ use crate::{
     },
     Error, Result,
 };
+#[cfg(any(feature = "redis", test, all(feature = "console", loco_db)))]
+use crate::{
+    cache::{drivers::CacheDriver, Cache, CacheError, CacheResult},
+    clock::Clock,
+};
 
 /// What the session refused since it was last asked, so a refusal a handler or
 /// a script swallowed still counts.
 #[derive(Clone)]
-pub(super) struct Refusals {
+pub struct Refusals {
     log: Arc<Mutex<Vec<String>>>,
     /// Databases besides the session's, which keep what they refused.
+    #[cfg(loco_db)]
     databases: Arc<Mutex<Vec<loco_orm::Db>>>,
     /// `the session is read-only`, how every message begins.
     because: &'static str,
 }
 
 impl Refusals {
-    pub(super) fn new(because: &'static str) -> Self {
+    pub fn new(because: &'static str) -> Self {
         Self {
             log: Arc::default(),
+            #[cfg(loco_db)]
             databases: Arc::default(),
             because,
         }
     }
 
     /// Notes that `what` was refused and gives the message for the caller.
-    pub(super) fn refuse(&self, what: &str) -> String {
+    pub fn refuse(&self, what: &str) -> String {
         let message = format!("{}: {what} refused", self.because);
         self.log
             .lock()
@@ -68,6 +73,7 @@ impl Refusals {
     }
 
     /// What to say about `mails` that were made and not sent.
+    #[cfg(all(feature = "console", loco_db))]
     fn held(&self, mails: usize) -> Option<String> {
         let what = match mails {
             0 => return None,
@@ -78,37 +84,44 @@ impl Refusals {
     }
 
     /// Counts what `db` refuses too.
-    pub(super) fn watch(&self, db: loco_orm::Db) {
+    #[cfg(loco_db)]
+    pub fn watch(&self, db: loco_orm::Db) {
         self.databases
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(db);
     }
 
-    pub(super) fn take(&self) -> Vec<String> {
-        let mut all = std::mem::take(&mut *self.log.lock().unwrap_or_else(PoisonError::into_inner));
-        let databases = self
-            .databases
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        all.extend(databases.iter().flat_map(loco_orm::Db::take_refusals));
+    pub fn take(&self) -> Vec<String> {
+        let all = std::mem::take(&mut *self.log.lock().unwrap_or_else(PoisonError::into_inner));
+        #[cfg(loco_db)]
+        let all = {
+            let databases = self
+                .databases
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let refused = databases.iter().flat_map(loco_orm::Db::take_refusals);
+            all.into_iter().chain(refused).collect()
+        };
         all
     }
 }
 
 /// The mail of a session that sends none. The app is told that it was sent, so
 /// the session has to say that it was not.
-pub(super) struct HeldMail {
+#[cfg(all(feature = "console", loco_db))]
+pub struct HeldMail {
     #[cfg(feature = "mailer")]
     mailer: crate::mailer::EmailSender,
     said: usize,
     refusals: Refusals,
 }
 
+#[cfg(all(feature = "console", loco_db))]
 impl HeldMail {
     /// Of a context that [`contain`] returned.
     #[cfg_attr(not(feature = "mailer"), allow(unused_variables))]
-    pub(super) fn of(ctx: &AppContext, refusals: &Refusals) -> Self {
+    pub fn of(ctx: &AppContext, refusals: &Refusals) -> Self {
         Self {
             #[cfg(feature = "mailer")]
             mailer: ctx.mailer.clone(),
@@ -125,7 +138,7 @@ impl HeldMail {
     }
 
     /// A notice about the mails since the last call.
-    pub(super) fn notice(&mut self) -> Option<String> {
+    pub fn notice(&mut self) -> Option<String> {
         let count = self.count();
         let new = count - std::mem::replace(&mut self.said, count);
         self.refusals.held(new)
@@ -134,7 +147,8 @@ impl HeldMail {
 
 /// `ctx` with everything but reads taken out of its mailer, queue, storage and
 /// cache.
-pub(super) fn contain(mut ctx: AppContext, refusals: &Refusals) -> AppContext {
+#[cfg(all(feature = "console", loco_db))]
+pub fn contain(mut ctx: AppContext, refusals: &Refusals) -> AppContext {
     #[cfg(feature = "mailer")]
     {
         ctx.mailer = crate::mailer::EmailSender::stub();
@@ -153,7 +167,7 @@ pub(super) fn contain(mut ctx: AppContext, refusals: &Refusals) -> AppContext {
     ctx
 }
 
-pub(super) fn read_only_queue(inner: Option<Arc<Queue>>, refusals: &Refusals) -> Queue {
+pub fn read_only_queue(inner: Option<Arc<Queue>>, refusals: &Refusals) -> Queue {
     Queue::from_provider(Arc::new(ReadOnlyQueue {
         inner,
         refusals: refusals.clone(),
@@ -161,7 +175,8 @@ pub(super) fn read_only_queue(inner: Option<Arc<Queue>>, refusals: &Refusals) ->
     }))
 }
 
-pub(super) fn read_only_cache(inner: Arc<Cache>, refusals: &Refusals) -> Cache {
+#[cfg(any(feature = "redis", test, all(feature = "console", loco_db)))]
+pub fn read_only_cache(inner: Arc<Cache>, refusals: &Refusals) -> Cache {
     Cache::new(Box::new(ReadOnlyCache {
         inner,
         refusals: refusals.clone(),
@@ -172,7 +187,8 @@ pub(super) fn read_only_cache(inner: Arc<Cache>, refusals: &Refusals) -> Cache {
 /// own, so a job put on it would outlive the session and be run by a worker: it
 /// is held instead. Rails gets there by rolling the job's row back. A job that
 /// would run in this process does so at once, in the session's transaction.
-pub(super) fn sandbox_jobs(mut ctx: AppContext) -> AppContext {
+#[cfg(all(feature = "console", loco_db))]
+pub fn sandbox_jobs(mut ctx: AppContext) -> AppContext {
     match ctx.config.workers.mode {
         WorkerMode::BackgroundQueue => {
             ctx.queue_provider = Some(Arc::new(Queue::from_provider(Arc::new(ReadOnlyQueue {
@@ -328,7 +344,7 @@ impl QueueProvider for ReadOnlyQueue {
     }
 }
 
-pub(super) fn read_only_storage(inner: &Arc<Storage>, refusals: &Refusals) -> Storage {
+pub fn read_only_storage(inner: &Arc<Storage>, refusals: &Refusals) -> Storage {
     let stores: BTreeMap<String, Box<dyn StoreDriver>> = inner
         .stores
         .keys()
@@ -505,11 +521,13 @@ impl StoreDriver for ReadOnlyStore {
     }
 }
 
+#[cfg(any(feature = "redis", test, all(feature = "console", loco_db)))]
 struct ReadOnlyCache {
     inner: Arc<Cache>,
     refusals: Refusals,
 }
 
+#[cfg(any(feature = "redis", test, all(feature = "console", loco_db)))]
 impl ReadOnlyCache {
     fn refuse<T>(&self, what: &str, key: &str) -> CacheResult<T> {
         let message = self
@@ -519,6 +537,7 @@ impl ReadOnlyCache {
     }
 }
 
+#[cfg(any(feature = "redis", test, all(feature = "console", loco_db)))]
 #[async_trait]
 impl CacheDriver for ReadOnlyCache {
     async fn ping(&self) -> CacheResult<()> {

@@ -7,6 +7,9 @@ authors:
   - team-loco
 ---
 
+> This post was written for an early version of Loco, and its code does not compile on 2.0.
+> For the current way, see [Build a typed React SPA](/docs/how-to/build-a-spa).
+
 ## Overview
 
 This guide provides a comprehensive walkthrough on using `Loco` to build a Todo list application with a REST API and a React frontend. The steps outlined cover everything from project creation to deployment.

@@ -89,6 +89,8 @@ pub mod environment;
 pub mod error_reporter;
 pub mod errors;
 pub mod hash;
+#[cfg(feature = "cli")]
+mod held;
 mod instrumentation;
 pub mod jobs;
 pub mod logger;

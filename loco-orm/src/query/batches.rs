@@ -324,8 +324,7 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
 
     /// Walk each key column of a composite key in its own direction
     /// (`order: [:asc, :desc]`): one direction per key column, or the walk fails with
-    /// `Error::Configuration` (Rails: ":order must be :asc or :desc or an array consisting
-    /// of :asc or :desc").
+    /// `Error::Configuration` (an `ArgumentError` in Rails).
     pub fn orders(mut self, orders: impl IntoIterator<Item = BatchOrder>) -> Self {
         self.orders = orders.into_iter().collect();
         self

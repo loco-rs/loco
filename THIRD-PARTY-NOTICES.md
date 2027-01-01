@@ -21,13 +21,16 @@ tables that are derived from Ruby on Rails (<https://github.com/rails/rails>):
 | `src/controller/views/helpers/tests.rs` | test cases of those helpers | no |
 | `src/instrumentation/record.rs` | wording of the request log lines of `format: rails` | `loco-core` |
 | `src/logger/filter.rs`, `src/auth/session.rs` | the default list of filtered parameters | `loco-core` |
-| `skills/loco/recipes/`, `website/src/content/docs/`, `CHANGELOG.md` | the same list, in the documentation | no |
-| `loco-new/base_template/.claude/skills/loco/recipes/` | the same list, in the documentation of a new app | `loco` |
+| `skills/loco/recipes/config.md`, `skills/loco/recipes/endpoint.md`, `website/src/content/docs/`, `CHANGELOG.md` | the same list, in the documentation | no |
+| `loco-new/base_template/.claude/skills/loco/recipes/config.md`, `loco-new/base_template/.claude/skills/loco/recipes/endpoint.md` | the same list, in the documentation of a new app | `loco` |
+| `skills/loco/errors.md`, `skills/loco/recipes/background-job.md` | Active Record's error messages that `loco-orm` gives, quoted: "You are attempting to modify a database that was last run in", "Environment data not found in the schema", "could not obtain a connection from the pool" | no |
+| the same two files in `loco-new/base_template/.claude/skills/loco/` | the same messages, in the documentation of a new app | `loco` |
+| `loco-orm/docs/guide/` | Active Record's error messages and option names, quoted where the guide explains them | no |
+| `src/controller/rate_limit.rs` | the message "Try again later." of a request over the limit (the authentication generator) | `loco-core` |
 | `src/console/repl.rs` | the greeting of the sandbox console | `loco-core` |
 | `src/db/mod.rs` | the message for a database that does not exist | `loco-core` |
 | `facade/testing/response.rs` | the failure messages of `assert_response` (Action Dispatch) | `loco-rs` |
 | `src/controller/middleware/request_id.rs` | how a request id is cleaned (Action Dispatch) | `loco-core` |
-| `src/controller/middleware/remote_ip.rs` | the warning about a proxy's header (Action Dispatch) | `loco-core` |
 | `src/attachments/mod.rs`, `src/attachments/routes.rs` | how a filename is cleaned, and the types served as binary (Active Storage) | `loco-core` |
 | `loco-gen/src/templates/authentication/` | wording and structure of the authentication generator | `loco-gen` |
 | `loco-gen/src/templates/attachments/migration.t` | tables and columns of Active Storage | `loco-gen` |

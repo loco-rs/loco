@@ -1523,7 +1523,7 @@ The Rails sections of the multiple-databases guide, in this order:
   `config/<env>.yaml` entries you choose; there is no `database.yml` hash with a
   `primary` key. A Loco app keeps the first as `ctx.db`; keep the others
   wherever your app keeps its own state.
-- **Connecting to databases without managing schema and migrations.** A `Db` never
+- **A database whose schema is not yours to change.** A `Db` never
   runs migrations on its own; a database you do not own (a reporting copy, a vendor's)
   is just a `Db` that no `Migrator` is pointed at. A model over it declares the table
   it reads (`#[model(table_name = ..)]`, [section 4](#4-overriding-the-naming-conventions)) and `db.schema()` reads the catalog

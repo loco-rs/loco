@@ -520,6 +520,7 @@ fn remote(settings: Settings) -> (SlotPool<Remote>, Arc<Server>) {
         })),
         cancel_limit: Duration::from_secs(1),
         lost: None,
+        file: false,
     };
     let clock: Clock = Arc::new(|| 1000.0);
     (SlotPool::wired(settings, connect, wire, clock), server)
@@ -772,5 +773,32 @@ async fn a_checkout_tries_again_what_passes_by_itself() {
         );
         pool.checkout().await.unwrap();
         assert_eq!(tried.load(Ordering::SeqCst), 2, "{reason:?}");
+    }
+}
+
+/// A busy disk is not a server that does not answer: only the latter is given up.
+#[tokio::test(start_paused = true)]
+async fn opening_a_file_takes_as_long_as_it_takes() {
+    for file in [true, false] {
+        let connect: Connector<Fake> = Arc::new(|| {
+            Box::pin(async {
+                tokio::time::sleep(Duration::from_secs(60)).await;
+                Ok(Fake {
+                    alive: Arc::new(AtomicBool::new(true)),
+                    closed: Arc::new(AtomicUsize::new(0)),
+                })
+            })
+        });
+        let wire = Wire {
+            file,
+            ..Wire::default()
+        };
+        let clock: Clock = Arc::new(|| 1000.0);
+        let pool = SlotPool::wired(small(), connect, wire, clock);
+        let opened = pool.checkout().await;
+        assert_eq!(opened.is_ok(), file, "{:?}", opened.err());
+        if let Ok(mut lease) = opened {
+            lease.reopen().await.unwrap();
+        }
     }
 }

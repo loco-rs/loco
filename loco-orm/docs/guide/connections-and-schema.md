@@ -186,7 +186,8 @@ path, and `DumpOptions::versions()` writes the migrations the database has as `s
 The first line, `s.compat(Compat::V8_1)`, names the release whose defaults the dump leaves out, as Rails'
 `ActiveRecord::Schema[8.1]` does, so a later loco-orm builds the same schema from it.
 Objects with no word in the DSL (sequences, functions, triggers, composite types, domains, range
-types) are written as `s.execute(..)`; `dump.not_dumped` names what cannot be written at all.
+types, rules, statistics) are written as `s.execute(..)`; `dump.not_dumped` names what cannot be
+written at all, such as privileges.
 
 `Migrator::load_schema(schema)` drops everything and builds the database from the dump.
 `Migrator::prepare(Some(schema), &[])` drops nothing: it loads the dump into an empty database, then

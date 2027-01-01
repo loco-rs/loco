@@ -134,6 +134,9 @@ pub struct Wire {
     pub cancel_limit: Duration,
     /// Set when a connection did not answer within `cancel_limit`: the path may be dead.
     pub lost: Option<Arc<AtomicBool>>,
+    /// The database is a file: opening it waits for no server, so the time is not limited. As in
+    /// Rails, `checkout_timeout` is for a free place, and a busy disk is not a lost connection.
+    pub file: bool,
 }
 
 impl Default for Wire {
@@ -143,6 +146,7 @@ impl Default for Wire {
             cancel: None,
             cancel_limit: Duration::from_secs(5),
             lost: None,
+            file: false,
         }
     }
 }
@@ -1558,7 +1562,7 @@ impl<C: SlotConn> SlotPool<C> {
             if left.is_zero() {
                 return Err(last.unwrap_or_else(|| self.no_answer(wait)));
             }
-            match tokio::time::timeout(left, (self.inner.connect)()).await {
+            match self.attempt(left).await {
                 Err(_) => return Err(last.unwrap_or_else(|| self.no_answer(wait))),
                 Ok(Ok(conn)) => return Ok(conn),
                 Ok(Err(e)) => {
@@ -1575,6 +1579,18 @@ impl<C: SlotConn> SlotPool<C> {
                 }
             }
         }
+    }
+
+    /// One connect, for as long as `limit` ([`Wire::file`]: as long as it takes).
+    async fn attempt(
+        &self,
+        limit: Duration,
+    ) -> std::result::Result<Result<C>, tokio::time::error::Elapsed> {
+        let connect = (self.inner.connect)();
+        if self.inner.wire.file {
+            return Ok(connect.await);
+        }
+        tokio::time::timeout(limit, connect).await
     }
 
     /// A connection was being opened when the time ran out: not a pool whose connections are all
@@ -2643,7 +2659,7 @@ impl<C: SlotConn> Lease<C> {
         // checkout times out.
         let timeout = self.pool.inner.settings().checkout_timeout;
         let wait = Wait::since(timeout, Instant::now());
-        let conn = match tokio::time::timeout(timeout, (self.pool.inner.connect)()).await {
+        let conn = match self.pool.attempt(timeout).await {
             Ok(result) => result?,
             Err(_) => return Err(self.pool.no_answer(wait)),
         };

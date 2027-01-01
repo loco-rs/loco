@@ -5,8 +5,6 @@
 //! blocks on the ORM. `runner` is the way to full Rust: it compiles a file as
 //! an example of the app and runs it with `ctx` and `db` in scope.
 
-mod contain;
-mod held;
 mod http;
 mod reload;
 mod repl;
@@ -16,11 +14,8 @@ mod session;
 use loco_orm::console::{inspect_rows, json_rows, rhai::EvalAltResult, Printed};
 use tokio::sync::oneshot;
 
-#[cfg(feature = "mailer")]
-pub use held::Held;
-pub use held::{held, hold};
+pub use crate::held::Mode;
 pub use runner::{run_script, runner, runner_source};
-pub use session::Mode;
 
 use crate::{
     app::{object::AnyApp, AppContext},
@@ -28,6 +23,7 @@ use crate::{
         output::{CliError, ExitCode, OutputFormat},
         Audit, Reply,
     },
+    held::refused,
     Error, Result,
 };
 use session::Prepared;
@@ -50,7 +46,8 @@ async fn on_console_thread<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'st
 /// `cargo loco console`: the prompt, until `exit` or end of input.
 ///
 /// Ends with exit code 3 when the session refused anything, so a piped script
-/// does not look as if all of it ran. With `audit`, every line is recorded
+/// does not look as if all of it ran. So it does with `refused`: the app was
+/// refused something while it started. With `audit`, every line is recorded
 /// before it runs.
 pub async fn console(
     hooks: AnyApp,
@@ -58,6 +55,7 @@ pub async fn console(
     mode: Mode,
     limit: Option<usize>,
     audit: Option<Audit>,
+    refused: bool,
 ) -> std::result::Result<(), CliError> {
     if crate::cli::output::json_mode() && std::io::IsTerminal::is_terminal(&std::io::stdin()) {
         return Err(CliError::needs_confirmation(
@@ -68,8 +66,11 @@ pub async fn console(
     let limit = limit.map(all_when_0);
     let prepared = Prepared::new(ctx, mode).await?;
     let binary = reload::Binary::current();
-    on_console_thread(move || repl::run(hooks, prepared, limit, binary.as_ref(), audit.as_ref()))
-        .await?
+    on_console_thread(move || {
+        let (binary, audit) = (binary.as_ref(), audit.as_ref());
+        repl::run(hooks, prepared, limit, binary, audit, refused)
+    })
+    .await?
 }
 
 /// What `eval` prints.
@@ -166,17 +167,6 @@ fn hint(e: &EvalAltResult) -> Option<String> {
         )),
         _ => None,
     }
-}
-
-/// The session refused something: exit code 3, as every refusal.
-fn refused(message: String, mode: Mode) -> CliError {
-    CliError::new("read_only", message)
-        .exit(ExitCode::NeedsConfirmation)
-        .hint(if mode == Mode::Sandbox {
-            "rerun without --sandbox; in production also with --write"
-        } else {
-            "rerun with --write to allow writes"
-        })
 }
 
 /// The transaction that protects the database is gone or can write.

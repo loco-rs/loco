@@ -49,7 +49,7 @@ use clap::{ArgAction, ArgGroup, CommandFactory, Parser, Subcommand, ValueHint};
 #[cfg(any(debug_assertions, feature = "console"))]
 use colored::Colorize;
 use duct::cmd;
-use output::{emit_error, CliError, OutputArgs, OutputFormat};
+use output::{emit_error, CliError, ExitCode, OutputArgs, OutputFormat};
 use std::fmt::Write;
 use std::path::PathBuf;
 use std::process::exit;
@@ -58,6 +58,7 @@ use crate::bgworker::{inspect::JobView, JobFilter, JobStatus, Queue};
 use crate::config::Config;
 #[cfg(debug_assertions)]
 use crate::controller;
+use crate::held::{self, Mode};
 use crate::say::say;
 use crate::{
     app::{
@@ -86,6 +87,10 @@ struct Playground {
     /// Specify the environment
     #[arg(short, long, global = true, help = environment_help())]
     environment: Option<String>,
+
+    /// Run in production, or on a database of production.
+    #[arg(long)]
+    write: bool,
 }
 
 #[derive(Parser)]
@@ -1101,8 +1106,45 @@ fn gate_on(
             crate::env_vars::var(crate::env_vars::ACTOR),
         )
         .map(Some),
+        // It starts the app, which may then write.
+        (_, Some(target)) if write && boots_to_read(&cli.command) => write_gate::check_on(
+            target,
+            &format!("{} --write", asked_command().join(" ")),
+            typed,
+            write,
+            crate::env_vars::var(crate::env_vars::ACTOR),
+        )
+        .map(Some),
         _ => Ok(None),
     }
+}
+
+/// Whether `command` starts the app and changes nothing of it. In production the app is then
+/// held to that too, unless `--write` lets it write while it starts.
+fn boots_to_read(command: &Commands) -> bool {
+    #[cfg(loco_db)]
+    if matches!(command, Commands::Dbconsole { .. }) {
+        return false;
+    }
+    // These have a session of their own.
+    #[cfg(all(feature = "console", loco_db))]
+    if matches!(command, Commands::Console { .. } | Commands::Eval { .. }) {
+        return false;
+    }
+    #[cfg(debug_assertions)]
+    if matches!(command, Commands::App { .. }) {
+        return false;
+    }
+    let without_the_app = matches!(
+        command,
+        Commands::Logs { .. }
+            | Commands::Help { .. }
+            | Commands::Config { .. }
+            | Commands::Credentials { .. }
+    );
+    matches!(command.effect(), Effect::Reads | Effect::WritesFiles)
+        && !without_the_app
+        && !reads_only_the_app(command)
 }
 
 /// The database of production that the command would change in an environment of another name.
@@ -1123,9 +1165,19 @@ async fn production_target(
     if !writes || *environment == Environment::Production {
         return Ok(None);
     }
+    database_target(cli.environment.is_some(), environment, config).await
+}
+
+/// The database of production in an `environment` of another name, which was `given` on the
+/// command line.
+#[cfg(loco_db)]
+async fn database_target(
+    given: bool,
+    environment: &Environment,
+    config: &Config,
+) -> Result<Option<Target>, CliError> {
     // `-e` is all that says otherwise.
-    let named = cli.environment.is_some()
-        && Environment::from(resolve_from_env()) == Environment::Production;
+    let named = given && Environment::from(resolve_from_env()) == Environment::Production;
     let found = db::production_database(config, named).await?;
     Ok(found.map(|database| Target::Database(database, environment.clone())))
 }
@@ -1363,11 +1415,15 @@ fn parse_field(s: &str) -> std::result::Result<(String, String), String> {
 }
 
 #[cfg(loco_db)]
-/// run playgroup code
+/// The app's context, for the code in `examples/playground.rs`.
+///
+/// That code may write anything, so in production, and on a database of production, it runs only
+/// with `--write` and `LOCO_ACTOR`, and is recorded, as `cargo loco runner` is. Without them this
+/// ends the process with exit status 3.
 ///
 /// # Errors
 ///
-/// When could not create app context
+/// When the config does not load or the app does not start.
 pub async fn playground<H: Hooks>() -> crate::Result<AppContext> {
     playground_of(hooks_of::<H>()).await
 }
@@ -1380,16 +1436,52 @@ pub(crate) fn playground_of(hooks: AnyApp) -> BoxFuture<'static, crate::Result<A
 #[cfg(loco_db)]
 async fn playground_in(hooks: AnyApp) -> crate::Result<AppContext> {
     let cli = Playground::parse();
+    let given = cli.environment.is_some();
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
 
     let config = hooks.load_config(&environment).await?;
+    let audit = match gate_playground(hooks, given, &environment, &config, cli.write).await {
+        Ok(audit) => audit,
+        Err(err) => exit(i32::from(emit_error(OutputFormat::Text, &err).code())),
+    };
     let app_context = create_context_of(hooks, &environment, config).await?;
 
     if !hooks.init_logger(&app_context)? {
         logger::init_of(hooks, &app_context.config.logger)?;
     }
+    audit.iter().for_each(Audit::log);
 
     Ok(app_context)
+}
+
+/// Records the run of the playground where it counts as a write to production, or refuses it.
+#[cfg(loco_db)]
+async fn gate_playground(
+    hooks: AnyApp,
+    given: bool,
+    environment: &Environment,
+    config: &Config,
+    write: bool,
+) -> Result<Option<Audit>, CliError> {
+    let target = match Target::of(environment) {
+        Some(target) => Some(target),
+        None => database_target(given, environment, config).await?,
+    };
+    let Some(target) = target else {
+        return Ok(None);
+    };
+    let args = std::iter::once("playground".to_string())
+        .chain(typed())
+        .collect();
+    let actor = crate::env_vars::var(crate::env_vars::ACTOR);
+    let audit = write_gate::check_on(&target, "playground", args, write, actor).map_err(|err| {
+        if write {
+            return err;
+        }
+        err.hint(target.hint("rerun with `cargo playground -- --write`"))
+    })?;
+    record(Some(&audit), hooks, config, None)?;
+    Ok(Some(audit))
 }
 
 /// The future of [`main`], boxed: what an app's own `app::main` returns.
@@ -1921,22 +2013,45 @@ const fn code_to_run(_command: &Commands) -> Result<Option<String>, CliError> {
     Ok(None)
 }
 
-/// What `command` may change through the console's models and SQL.
-#[cfg(all(loco_db, feature = "console"))]
-fn console_mode(command: &Commands, production: bool) -> crate::console::Mode {
-    let default = crate::console::Mode::by_default(production);
+/// What `command` may change: the code of `console` and `eval`, and the app as it starts.
+/// `allowed` is that `--write` was given and recorded.
+fn session_mode(command: &Commands, production: bool, allowed: bool) -> Mode {
     match command {
+        #[cfg(all(feature = "console", loco_db))]
         Commands::Console {
             sandbox,
             read_only,
             write,
             ..
-        } => crate::console::console_mode(default, *sandbox, *read_only, *write),
-        Commands::Eval { write, .. } => {
-            crate::console::console_mode(default, false, !write, *write)
+        } => {
+            let default = Mode::by_default(production);
+            crate::console::console_mode(default, *sandbox, *read_only, *write)
         }
-        _ => crate::console::Mode::ReadWrite,
+        #[cfg(all(feature = "console", loco_db))]
+        Commands::Eval { write, .. } => {
+            crate::console::console_mode(Mode::by_default(production), false, !write, *write)
+        }
+        command if production && !allowed && boots_to_read(command) => Mode::ReadOnly,
+        _ => Mode::ReadWrite,
     }
+}
+
+/// What a command that may not write was refused and has not said itself: its error. What the
+/// command answered is printed first, except under `--json`, which prints one object.
+async fn with_refusals(
+    result: Result<Reply, CliError>,
+    format: OutputFormat,
+) -> Result<Reply, CliError> {
+    if matches!(&result, Err(error) if error.exit == ExitCode::NeedsConfirmation) {
+        return result;
+    }
+    let Some(refused) = held::refused_unsaid().await else {
+        return result;
+    };
+    if let (Ok(reply), OutputFormat::Text) = (&result, format) {
+        print_reply(format, reply);
+    }
+    Err(refused)
 }
 
 /// Refuses to `start` an unsafe production config before anything connects.
@@ -1968,7 +2083,7 @@ async fn context_for(
     environment: &Environment,
     config: Config,
     pinned: boot::Pinned,
-) -> crate::Result<AppContext> {
+) -> Result<AppContext, CliError> {
     let offline = matches!(
         command,
         Commands::Middleware { .. } | Commands::Doctor { .. }
@@ -1983,14 +2098,22 @@ async fn context_for(
         Ok(()) => Box::pin(boot::create_context_on(hooks, environment, config, pinned)).await,
         Err(missing) => Err(missing),
     };
+    // Not a reason to go on without the database, and it says more than the error does.
+    if context.is_err()
+        && let Some(refused) = held::refused_at_start().await
+    {
+        return Err(refused);
+    }
     let (Err(error), Some(config)) = (&context, offline) else {
-        return context;
+        return Ok(context?);
     };
     tracing::debug!(%error, "going on without the database");
     let offline = boot::Pinned::Offline;
-    Box::pin(boot::create_context_on(hooks, environment, config, offline))
-        .await
-        .or(context)
+    Ok(
+        Box::pin(boot::create_context_on(hooks, environment, config, offline))
+            .await
+            .or(context)?,
+    )
 }
 
 #[cfg(loco_db)]
@@ -2006,7 +2129,8 @@ async fn main_with(hooks: AnyApp, cli: Cli) -> Result<Reply, CliError> {
         _ => false,
     };
     let environment = cli.environment.clone().unwrap_or_else(resolve_from_env);
-    let reply = Box::pin(run_command(hooks, cli)).await;
+    let format = cli.output.format();
+    let reply = with_refusals(Box::pin(run_command(hooks, cli)).await, format).await;
     match reply {
         Err(error) if uses_tables && db::names_missing_table(&error.message) => {
             Err(unprepared(hooks, &environment.into(), &error)
@@ -2141,30 +2265,20 @@ async fn run_command(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
             cli.output.format(),
         );
     }
-    // A sandboxed or read-only console is one transaction from the start, so
-    // what the app builds at boot is inside it too.
-    #[cfg(feature = "console")]
-    let console_mode = console_mode(
-        &cli.command,
-        target.is_some() || environment == Environment::Production,
-    );
     #[cfg(feature = "console")]
     if let Some(target) = &target
         && audit.is_none()
     {
         crate::say::say_err!("the console writes nothing to {}", target.describe());
     }
-    #[cfg(feature = "console")]
-    crate::console::hold(
-        console_mode,
-        target.is_some() || environment == Environment::Production,
-    );
-    #[cfg(feature = "console")]
-    let pinned = console_mode
+    // A session that may not write is one transaction from the start, so what
+    // the app does while it starts is inside it too.
+    let production = target.is_some() || environment == Environment::Production;
+    let mode = session_mode(&cli.command, production, audit.is_some());
+    held::hold(mode, production);
+    let pinned = mode
         .protection()
         .map_or(boot::Pinned::No, boot::Pinned::Protected);
-    #[cfg(not(feature = "console"))]
-    let pinned = boot::Pinned::No;
     let unsafe_config = check_production_config(&cli.command, &environment, &config)?;
     let app_context = context_for(hooks, &cli.command, &environment, config, pinned).await;
     let app_context = app_context.inspect_err(|_| {
@@ -2172,6 +2286,17 @@ async fn run_command(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
             crate::say::say_err!("{check}");
         }
     })?;
+    let refused = held::refused_at_start().await;
+    #[cfg(feature = "console")]
+    let prompts = matches!(cli.command, Commands::Console { .. });
+    #[cfg(not(feature = "console"))]
+    let prompts = false;
+    match &refused {
+        // A prompt goes on, and ends with the status of a refusal.
+        Some(refused) if prompts => crate::say::say_err!("{}", refused.message),
+        Some(refused) => return Err(refused.clone()),
+        None => {}
+    }
 
     #[cfg(feature = "console")]
     let format = cli.output.format();
@@ -2219,15 +2344,14 @@ async fn run_command(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
         }
         #[cfg(feature = "console")]
         Commands::Console { limit, .. } => {
-            crate::console::console(hooks, app_context, console_mode, limit, audit).await?;
+            let refused = refused.is_some();
+            crate::console::console(hooks, app_context, mode, limit, audit, refused).await?;
             Ok(Reply::silent())
         }
         #[cfg(feature = "console")]
         Commands::Eval {
             expression, limit, ..
-        } => {
-            crate::console::eval(hooks, app_context, expression, console_mode, limit, format).await
-        }
+        } => crate::console::eval(hooks, app_context, expression, mode, limit, format).await,
         command => dispatch_common(hooks, command, &environment, app_context, cli.output.yes).await,
     }
 }
@@ -2805,7 +2929,14 @@ async fn main_in(hooks: AnyApp) -> crate::Result<()> {
 }
 
 #[cfg(not(loco_db))]
-async fn main_with(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
+async fn main_with(hooks: AnyApp, cli: Cli) -> Result<Reply, CliError> {
+    let format = cli.output.format();
+    with_refusals(Box::pin(run_command(hooks, cli)).await, format).await
+}
+
+#[cfg(not(loco_db))]
+#[allow(clippy::too_many_lines)]
+async fn run_command(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
     let environment: Environment = cli
         .environment
         .clone()
@@ -2841,13 +2972,18 @@ async fn main_with(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
     }
     record(audit.as_ref(), hooks, &config, None)?;
     let unsafe_config = check_production_config(&cli.command, &environment, &config)?;
-    let app_context = create_context_of(hooks, &environment, config)
-        .await
-        .inspect_err(|_| {
-            unsafe_config
-                .iter()
-                .for_each(|check| crate::say::say_err!("{check}"))
-        })?;
+    let production = environment == Environment::Production;
+    let mode = session_mode(&cli.command, production, audit.is_some());
+    held::hold(mode, production);
+    let app_context = create_context_of(hooks, &environment, config).await;
+    if let Some(refused) = held::refused_at_start().await {
+        return Err(refused);
+    }
+    let app_context = app_context.inspect_err(|_| {
+        unsafe_config
+            .iter()
+            .for_each(|check| crate::say::say_err!("{check}"))
+    })?;
 
     // Under `--json` the app's own logger is skipped, and ours writes its
     // console lines to stderr: stdout holds the one object.
@@ -4403,6 +4539,56 @@ mod tests {
             panic!("a task");
         };
         assert_eq!(params, ["a:b"]);
+    }
+
+    /// In production they start the app held to reading, unless `--write` was allowed.
+    #[test]
+    fn a_command_that_only_reads_starts_the_app_read_only() {
+        let parse = |args: &str| {
+            let words = std::iter::once("loco").chain(args.split(' '));
+            Cli::try_parse_from(words).expect("parses")
+        };
+        for (args, reads) in [
+            ("doctor", true),
+            ("middleware", true),
+            ("task", true),
+            ("jobs list", true),
+            ("jobs dump", true),
+            #[cfg(loco_db)]
+            ("db status", true),
+            #[cfg(loco_db)]
+            ("db version", true),
+            #[cfg(loco_db)]
+            ("db schema dump", true),
+            #[cfg(loco_db)]
+            ("db seed --dump", true),
+            #[cfg(loco_db)]
+            ("db seed", false),
+            #[cfg(loco_db)]
+            ("db migrate", false),
+            ("task prune", false),
+            ("jobs purge", false),
+            ("start", false),
+            ("scheduler", false),
+            // These do not start it.
+            ("routes", false),
+            ("scheduler --list", false),
+            ("config show", false),
+        ] {
+            let command = parse(args).command;
+            let held =
+                |production, allowed| session_mode(&command, production, allowed) == Mode::ReadOnly;
+            assert_eq!(held(true, false), reads, "{args}");
+            assert!(!held(true, true), "{args} --write");
+            assert!(!held(false, false), "{args} in development");
+
+            let mut cli = parse(&format!("{args} --write"));
+            let gated = gate(&mut cli, &Environment::Production, vec![args.to_string()]);
+            let refused = gated.err().map(|err| err.code);
+            if reads && crate::env_vars::var(crate::env_vars::ACTOR).is_none() {
+                assert_eq!(refused.as_deref(), Some("actor_required"), "{args} --write");
+            }
+        }
     }
 
     /// The task would get it, and run in development.

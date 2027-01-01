@@ -808,7 +808,7 @@ async fn run_seeds(
 /// `db schema dump`.
 #[cfg(loco_db)]
 async fn write_schema(app_context: &AppContext) -> Result<()> {
-    let schema = db::dump_schema(&app_context.db).await?;
+    let schema = db::dump_schema(&db::to_ask(app_context).await?).await?;
     if let Some(dir) = Path::new(SCHEMA_DUMP_FILE).parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -857,15 +857,15 @@ async fn run_db_scoped(hooks: AnyApp, app_context: &AppContext, cmd: RunDbComman
             set_up_queue(app_context).await?;
         }
         RunDbCommand::Version => {
-            let migrator = db::cli_migrator(hooks, &app_context.db);
+            let db = db::to_ask(app_context).await?;
+            let migrator = db::cli_migrator(hooks, &db);
             let version = migrator.current_version().await?;
             say!("Current version: {}", version.unwrap_or(0));
         }
         RunDbCommand::AbortIfPendingMigrations => {
             crate::doctor::check_migrations(hooks)?;
-            db::cli_migrator(hooks, &app_context.db)
-                .check_pending()
-                .await?;
+            let db = db::to_ask(app_context).await?;
+            db::cli_migrator(hooks, &db).check_pending().await?;
         }
         RunDbCommand::Down(steps) => {
             db::rollback(hooks, &app_context.db, steps).await?;
@@ -890,7 +890,7 @@ async fn run_db_scoped(hooks: AnyApp, app_context: &AppContext, cmd: RunDbComman
         RunDbCommand::Status => {
             tracing::warn!("status:");
             crate::doctor::check_migrations(hooks)?;
-            db::show_status(hooks, &app_context.db).await?;
+            db::show_status(hooks, &db::to_ask(app_context).await?).await?;
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");
@@ -917,7 +917,12 @@ async fn run_db_scoped(hooks: AnyApp, app_context: &AppContext, cmd: RunDbComman
             say!("Loaded {loaded} fixture rows from '{}'", from.display());
         }
         RunDbCommand::MigrationsImport { dry_run } => {
-            db::import_migrations(hooks, &app_context.db, dry_run).await?;
+            let db = if dry_run {
+                db::to_ask(app_context).await?
+            } else {
+                app_context.db.clone()
+            };
+            db::import_migrations(hooks, &db, dry_run).await?;
         }
         RunDbCommand::MigrationsRepair(mark) => {
             db::repair(hooks, &app_context.db, mark).await?;
@@ -996,7 +1001,7 @@ pub enum Pinned {
     Yes,
     /// One transaction that also refuses what it cannot undo, or every write: the
     /// console's database ([`loco_orm::Db::pinned_protected`]).
-    #[cfg(all(loco_db, feature = "console"))]
+    #[cfg(all(loco_db, feature = "cli"))]
     Protected(loco_orm::Protection),
 }
 
@@ -1031,8 +1036,11 @@ impl Pinned {
             #[cfg(feature = "cli")]
             Self::Offline => db,
             Self::Yes => db.pinned().await?,
-            #[cfg(feature = "console")]
-            Self::Protected(protection) => db.pinned_protected(protection).await?,
+            #[cfg(feature = "cli")]
+            Self::Protected(protection) => match crate::held::held() {
+                Some(held) => held.database(db).await?,
+                None => db.pinned_protected(protection).await?,
+            },
         })
     }
 }

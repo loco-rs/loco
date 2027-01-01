@@ -166,12 +166,25 @@ Write `--environment` before the parameters of a `task` and before the arguments
 | `db create`, `prepare`, `migrate`, `forward`, `rollback`, `redo`, `reset`, `truncate`, `seed`, `fixtures load`, `migrations import`, `migrations repair` | needs `--write` |
 | `jobs cancel`, `tidy`, `purge`, `import`, `retry`, `requeue` | needs `--write` |
 | `credentials edit`, `task <name>`, `runner`, `scheduler --config <file>` | needs `--write` |
+| `cargo playground`, which runs your code in `examples/playground.rs` | needs `--write`, as in `LOCO_ACTOR=ada cargo playground -- --write` |
 | `console`, `eval` | read-only without `--write` |
 | `generate`, `destroy`, `app update`, `skills`, `db schema`, `db schema dump`, `db seed --dump`, `jobs dump` | runs: it only writes or deletes files in the folder you are in, or the one you name |
 | `start`, `scheduler` without `--config`, `watch` | runs: it starts the app itself |
-| everything else | runs: it changes nothing |
+| everything else, such as `doctor`, `middleware`, `task` without a name, `db status`, `db version`, `jobs list` | runs: it changes nothing |
 
 The rule for the commands that write files: they change your source code or save a copy of data, and leave the running app's database, queue and credentials as they are.
+
+`db fixtures load --write` replaces rows: it deletes every row of each table that has a fixture file, and then inserts the rows of the file. Name a folder with `--from` that holds only the tables you mean to replace.
+
+### What the app does as it starts
+
+Most commands start your app, and with it your code in `Hooks::after_context`. In production, the commands of the table that only write files or change nothing start the app in the [read-only session of `eval`](/docs/how-to/use-the-console#what-a-read-only-session-does): a row, a job, a mail, a file in the storage or a key in a Redis cache that your code would write as the app starts is refused. What `Initializer::check` does in `doctor` is held too. The command then exits with status 3 and the error `read_only`, also when your code caught the error, and says what was refused.
+
+Add `--write` and `LOCO_ACTOR` to let the app write as it starts, as in `LOCO_ACTOR=ada cargo loco db status --write`. That is recorded, as the other writes are.
+
+- `routes`, `describe`, `version`, `skills`, `config show`, `scheduler --list`, `doctor --config` and `doctor --wiring` do not run that code at all.
+- This holds in the environment called `production`. In another environment these commands do not look up whether the database is one of production, and there your code may write as the app starts.
+- Code that goes around Loco, such as a pool of `sqlx`, a file or a program it runs, is not held.
 
 ### The audit file
 

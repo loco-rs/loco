@@ -17,7 +17,7 @@ use crate::{
     jobs::reading_time_job::ReadingTimeJob,
     migrations,
     models::{comment::Comment, post::Post, session::Session, tag::Tag, user::User},
-    routes, tasks,
+    on_start, routes, tasks,
 };
 
 pub struct App;
@@ -37,6 +37,11 @@ impl Hooks for App {
 
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
         Ok(vec![])
+    }
+
+    async fn after_context(ctx: AppContext) -> Result<AppContext> {
+        on_start::run(&ctx).await?;
+        Ok(ctx)
     }
 
     fn routes(routes: &mut RouteSet) {

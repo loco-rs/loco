@@ -7,6 +7,9 @@ authors:
   - team-loco
 ---
 
+> This post was written for an early version of Loco, and its code does not compile on 2.0.
+> For the current way, see [Build a small authenticated app](/docs/tutorials/saas-with-auth).
+
 To build a Rust app with [Axum session](https://crates.io/crates/axum_session), the first step is to choose your server. In this case, we'll use [loco](https://loco.rs) :)
 
 Start by creating a new project and selecting the `SaaS app` template:

@@ -94,8 +94,9 @@ pub struct ForgeryProtection {
     /// `header` (default) or `token`.
     #[serde(default = "default_mode")]
     pub mode: Mode,
-    /// Path prefixes that are never checked, e.g. `/api/webhooks/`.
-    #[serde(default)]
+    /// Path prefixes that are never checked, e.g. `/api/webhooks/`. Each starts with a `/` and
+    /// names more than that: `enable: false` turns the check off for every path.
+    #[serde(default, deserialize_with = "path_prefixes")]
     pub exempt: Vec<String>,
     /// Other origins allowed to send unsafe requests, as
     /// `scheme://host[:port]`, e.g. `https://admin.example.com`. Applies in
@@ -129,6 +130,21 @@ pub(super) fn written<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<Option<ForgeryProtection>, D::Error> {
     Option::deserialize(deserializer).map(|block| Some(block.unwrap_or_default()))
+}
+
+/// An empty prefix, from a variable that is set but empty for one, would exempt every path.
+fn path_prefixes<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Vec<String>, D::Error> {
+    let prefixes = Vec::<String>::deserialize(deserializer)?;
+    let names_a_path = |prefix: &String| prefix.starts_with('/') && prefix.len() > 1;
+    if prefixes.iter().all(names_a_path) {
+        return Ok(prefixes);
+    }
+    Err(serde::de::Error::custom(
+        "a path prefix must start with `/` and be longer than that; to turn the check off for \
+         every path, write `enable: false`",
+    ))
 }
 
 const fn default_mode() -> Mode {
@@ -828,6 +844,14 @@ mod tests {
         assert!(config.enable);
         assert_eq!(config.mode, Mode::Token);
         assert_eq!(config.exempt, vec!["/hooks/".to_string()]);
+    }
+
+    #[test]
+    fn a_prefix_of_every_path_is_refused() {
+        for exempt in ["['']", "[/]", "[/api/, '']", "[api/]", "[null]"] {
+            let config = serde_yaml::from_str::<ForgeryProtection>(&format!("exempt: {exempt}"));
+            assert!(config.is_err(), "{exempt}");
+        }
     }
 
     #[cfg(feature = "auth")]

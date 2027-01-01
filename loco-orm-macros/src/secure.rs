@@ -40,7 +40,7 @@ impl SecureDecl {
 const OPTIONS: &str = "`#[has_secure_password]` takes the attribute's name (`password` when left \
      out), `algorithm = argon2id`, `cost = n`, `reset_token = false`, `reset_token(expires_in = secs)` and `validations = false`";
 
-/// `#[has_secure_password]`, `#[has_secure_password(recovery_password, validations = false)]`.
+/// `#[has_secure_password]`, `#[has_secure_password(pin, validations = false)]`.
 pub fn parse_secure_password(attr: &Attribute) -> Result<SecureDecl> {
     let mut decl = SecureDecl {
         attribute: Ident::new("password", Span::call_site()),
