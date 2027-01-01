@@ -30,3 +30,9 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+## rrgen
+
+`src/rrgen.rs` is a changed copy of the crate rrgen 0.6.0 by Dotan Nahum
+(<https://github.com/jondot/rrgen>), under the Apache License 2.0, the licence
+of Loco: see `LICENSE`.

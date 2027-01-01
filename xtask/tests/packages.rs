@@ -169,7 +169,9 @@ fn no_file_names_a_path_of_one_machine() {
 fn every_path_of_the_notices_exists() {
     let row = Regex::new(r"(?m)^\| (`[^|]*`) \|").unwrap();
     let named = Regex::new("`([^`]+)`").unwrap();
-    let text = fs::read_to_string(root().join("THIRD-PARTY-NOTICES.md")).unwrap();
+    let text = ["", "loco-orm-conformance/"]
+        .map(|dir| fs::read_to_string(root().join(format!("{dir}THIRD-PARTY-NOTICES.md"))).unwrap())
+        .concat();
     let mut checked = 0;
     for path in row.captures_iter(&text).flat_map(|row| {
         named

@@ -15,7 +15,6 @@ tables that are derived from Ruby on Rails (<https://github.com/rails/rails>):
 | `loco-orm/tests/` | tests ported from Active Record | no |
 | `loco-orm-corpus/` | applications whose recorded results come from Rails | no |
 | `loco-inflector/src/inflector_cases.rs` | Active Support's inflector test table | no |
-| `scripts/orm/`, `research/orm-eval/`, `loco-orm/docs/features.toml` | lists and excerpts of Active Record tests and API | no |
 | `loco-inflector/src/lib.rs` | Active Support's inflection rules | `loco-inflector` |
 | `loco-orm/src/`, `loco-orm-macros/src/` | parts ported from Active Record, Arel and Active Support | `loco-orm`, `loco-orm-macros` |
 | `src/controller/views/helpers.rs` | wording and boundaries of Action View's date and number helpers | `loco-core` |
@@ -41,6 +40,9 @@ tables that are derived from Ruby on Rails (<https://github.com/rails/rails>):
 
 An app that `loco new` writes, or that `cargo loco generate authentication` adds
 this text to, has the notice in `licenses/ruby-on-rails.txt`.
+
+The lists of Rails tests that only Loco's own development uses are named in
+`loco-orm-conformance/THIRD-PARTY-NOTICES.md`.
 
 Rails is under the MIT licence:
 
@@ -168,3 +170,9 @@ crate contains it.
 copyright 2014 The Caveat Project Authors
 (<https://github.com/googlefonts/caveat>), under the SIL Open Font License 1.1:
 `website/public/fonts/caveat-OFL.txt`. Only the website uses it.
+
+## rrgen
+
+`loco-gen/src/rrgen.rs` is a changed copy of the crate rrgen 0.6.0 by Dotan Nahum
+(<https://github.com/jondot/rrgen>), under the Apache License 2.0, the licence
+of Loco: see `LICENSE`.

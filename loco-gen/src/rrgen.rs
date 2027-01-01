@@ -4,7 +4,8 @@
 //! template is rendered with Tera first, then the frontmatter says where the
 //! body goes (`to`), when to skip it, and which other files to inject into.
 //!
-//! This was the `rrgen` crate. It lives here so generators render with the
+//! This was the `rrgen` crate (<https://github.com/jondot/rrgen>, by Dotan Nahum, Apache-2.0), and
+//! is changed from it. It lives here so generators render with the
 //! same Tera 2 that `loco-rs` already builds; `rrgen` pulled in Tera 1 and
 //! everything Tera 1 depends on, the largest single cost in an app's build.
 /// Under `--json` the generator's progress lines must not reach stdout.
