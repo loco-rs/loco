@@ -46,6 +46,7 @@ Rails is under the MIT licence:
 
 ```text
 Copyright (c) David Heinemeier Hansson
+Copyright (c) David Heinemeier Hansson, 37signals LLC
 
 Arel originally copyright (c) 2007-2016 Nick Kallen, Bryan Helmkamp, Emilio Tagua, Aaron Patterson
 

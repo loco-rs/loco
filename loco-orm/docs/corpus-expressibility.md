@@ -26,18 +26,18 @@ Classes:
 | commerce | 45 | 45 | 0 | 0 |
 | jobs | 44 | 44 | 0 | 0 |
 | ledger | 43 | 42 | 0 | 1 |
-| legacy | 43 | 42 | 0 | 1 |
+| legacy | 43 | 43 | 0 | 0 |
 | messaging | 43 | 43 | 0 | 0 |
 | saas | 46 | 46 | 0 | 0 |
 | social | 45 | 45 | 0 | 0 |
-| **all** | **446** | **438** | **3** | **5** |
+| **all** | **446** | **439** | **3** | **4** |
 
 ## Gaps and proposed additions
 
 | Gap | Steps | Proposed addition |
 |---|---|---|
 | G1 time buckets | analytics.04, analytics.11, ledger G12 (also helps booking B18) | Add `bucket(Unit, ts)` with `Unit::{Hour, Day, Month, Year}` returning the UTC start of the bucket (`date_trunc` on PostgreSQL, `strftime` on SQLite). `date(ts)` stays as the day shorthand. ISO weeks stay raw (analytics.06). |
-| G2 date and time arithmetic | analytics.36, legacy L26 (also analytics.03, booking B20, jobs J04) | Add `days_between(a, b) -> i64`, `seconds_between(a, b) -> i64` and `date + days(n)` (`a - b` / `EXTRACT(EPOCH ..)` on PostgreSQL, `julianday` / `unixepoch` on SQLite). With `date + days(n)` the recursive day series of analytics.03 becomes a typed `#[cte(recursive)]`. |
+| G2 date and time arithmetic | analytics.36 (also analytics.03, booking B20, jobs J04) | Add `days_between(a, b) -> i64`, `seconds_between(a, b) -> i64` and `date + days(n)` (`a - b` / `EXTRACT(EPOCH ..)` on PostgreSQL, `julianday` / `unixepoch` on SQLite). With `date + days(n)` the recursive day series of analytics.03 becomes a typed `#[cte(recursive)]`. |
 
 ## Raw steps
 

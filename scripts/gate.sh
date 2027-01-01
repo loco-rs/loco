@@ -308,7 +308,7 @@ stage_hack() {
     run cargo check --release -p loco-rs --lib --no-default-features --features "$features"
   done
   run cargo hack clippy -p loco-orm --lib --feature-powerset --depth 3 --keep-going \
-    --at-least-one-of sqlite,postgres --exclude-features default,guide -- -D warnings
+    --at-least-one-of sqlite,postgres --exclude-features default -- -D warnings
   # The tests too, with one database, and without the command line: the library
   # alone does not show a test or a helper that needs both, or needs `cli`.
   for features in sqlite postgres; do
@@ -324,7 +324,7 @@ stage_hack() {
 }
 
 stage_lib-tests() {
-  run need_redis; run need_postgres
+  run need_redis; run need_postgres; run need_pgbouncer
   run_tests . -p loco-core -p loco-rs --lib --all-features
 }
 

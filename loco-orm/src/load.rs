@@ -2896,7 +2896,9 @@ const fn no_owner(dialect: crate::error::Dialect) -> Error {
 /// The statement reads the parents' key and a correlated `(SELECT COUNT(*) ..)` over the
 /// relation's own links, so a scoped, `through`, polymorphic or composite-key relation is
 /// counted by the same rules as [`RelationOps::related_count`].
-#[doc(hidden)]
+///
+/// It names the count in the type of a row: `post::With<(WithCount<post::comments>,)>`, and
+/// `WithCount<post::comments, Approved>` for a `count_alias!`.
 pub struct WithCount<R: Relation, A = ()> {
     /// Count only the related rows matching this condition (`with_count(rel.filter(..))`).
     filter: Option<Node>,
@@ -6662,6 +6664,17 @@ pub trait Preload<M: Model> {
     type Spec: Load<M>;
     #[doc(hidden)]
     fn into_load(self) -> Self::Spec;
+}
+
+/// In the type of a row: `post::With<(WithCount<post::comments>,)>`.
+impl<R: Relation, A: CountName> Preload<R::Source> for WithCount<R, A>
+where
+    Self: Load<R::Source>,
+{
+    type Spec = Self;
+    fn into_load(self) -> Self {
+        self
+    }
 }
 
 impl<R: Relation> Preload<R::Source> for R {

@@ -649,7 +649,7 @@ let _outcome: Result<(), loco_orm::error::ValidationErrors> = book.valid_without
 # }
 ```
 
-`unique(conditions = f)` is Rails' `conditions: -> { where(approved: true) }`: `f` takes the draft
+`uniqueness(conditions = f)` is Rails' `conditions: -> { where(approved: true) }`: `f` takes the draft
 (`fn(&Draft<Topic>) -> Cond<Topic>`) and only the rows it selects can make the value taken.
 
 ## 137. Decimal transients, `find` messages, validating children in a context
@@ -898,7 +898,7 @@ A callback that fails with `Error::aborted` is Rails' `throw(:abort)`: the write
 `before_validation` or `after_validation` is `Error::Validation` with no errors ("Validation failed: ", Rails'
 `RecordInvalid`). `update_columns(.., touch: true)` is `.change()..update_columns_touching(Stamps::now())`
 (`Stamps::at(time)` for `touch: { time: }`, `.and(Post::written_on)` for `touch: :written_on`).
-`update_columns` is `.change()..no_touch().update_all().on(db)`: no callbacks, no validation, no
+`update_columns` is `.change()..update_columns().on(db)`: no callbacks, no validation, no
 `updated_at`.
 
 ```rust

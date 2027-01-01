@@ -12,7 +12,7 @@ readme = "README.md"
 keywords = ["orm", "sqlite", "postgres", "activerecord", "loco"]
 categories = ["database", "web-programming"]
 # Tests, benches, tools, the guide and the spec stay in the repository.
-include = ["/src/**", "!/src/render/testdata/**", "!/src/render/snap.rs", "!/src/**/tests.rs", "!/src/render/mut_tests.rs", "/build.rs", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.md"]
+include = ["/src/**", "!/src/guide.rs", "!/src/guide/**", "!/src/render/testdata/**", "!/src/render/snap.rs", "!/src/**/tests.rs", "!/src/render/mut_tests.rs", "/build.rs", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.md"]
 
 [features]
 default = ["sqlite", "postgres", "yaml", "msgpack", "encryption", "fixtures"]
@@ -24,8 +24,6 @@ fixtures = ["yaml", "encryption"]
 msgpack = ["yaml", "encryption"]
 # Rails `encrypts` (`loco_orm::encryption`, `key_provider`, `crypto`, `Encrypted<S>`); off drops AES-GCM.
 encryption = ["dep:aes-gcm", "dep:sha1"]
-# The guide's bookstore models and its doctests (`cargo test -p loco-orm --doc --features guide`).
-guide = []
 sqlite = ["sqlx/sqlite", "dep:loco-orm-sqlite-ffi"]
 # The console's scripting boundary (`loco_orm::console`): the Rhai engine, the runtime its functions
 # block on, and the trait a model registers itself through.

@@ -2,7 +2,7 @@
 
 Maps to the Rails guide *Active Record Basics*.
 
-Examples are compiled against the bookstore of [section 3](#3-creating-models) (`src/scope/bookstore.rs` is that
+Examples are compiled against the bookstore of [section 3](#3-creating-models) (`src/guide/bookstore.rs` is that
 block). Lines starting with `#` are hidden when
 rendered; they import the prelude and the bookstore models and wrap the body in
 `async fn run(db: &Db) -> Result<()>`. The prelude has no type named `Order` (the
@@ -1593,7 +1593,8 @@ is sent.
 
 A model keyed by a `uuid` column says so with a `Uuid` field marked `#[primary_key]`. Rails
 lets PostgreSQL fill it (`id: :uuid`, `gen_random_uuid()`); the same works here with
-`#[column(default)]`, and anywhere else the application supplies the key: at the call with
+`#[column(default)]` on the field and `t.uuid_id().default_sql("gen_random_uuid()")` in the migration
+(`t.uuid_id()` alone gives the column no default), and anywhere else the application supplies the key: at the call with
 `.set(Owner::id, Uuid::new_v4())`, or for every row with `#[column(generate = Uuid::new_v4)]` on the key.
 
 ```rust
@@ -2388,7 +2389,7 @@ chain already in hand, so it skips the stages up to it.
 
 ## 460. Things that look wrong and are not: examples that compile
 
-Each block below is compiled by `cargo test --doc --features guide`. They are the details a
+Each block below is compiled by `cargo test --doc --all-features`. They are the details a
 first program most often trips on; each states what the compiler would otherwise say.
 
 **`Graph` and `NestedMany` are in the prelude.** Nested creation (`Graph::create(..)`, `.nested(Owner::children, NestedMany(..))`) needs no extra `use` beyond `loco_orm::prelude::*`; see [writes, section 60](writes.md#60-nested-attributes-saving-what-a-form-sends) and

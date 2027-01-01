@@ -274,7 +274,7 @@ mod tests {
              \x20  1: poll<alloc::boxed::Box<app::models::Post>>\n\
              \x20            at /rustc/88d9/library/core/src/future/future.rs:133:9\n\
              \x20  2: with_mut<app::models::Post>\n\
-             \x20            at /root/.cargo/registry/src/index/tokio-1.55.0/src/loom.rs:16:9\n\
+             \x20            at /home/app/.cargo/registry/src/index/tokio-1.55.0/src/loom.rs:16:9\n\
              \x20  3: {{async_fn#0}}\n\
              \x20            at /srv/app/src/jobs/tidy.rs:21:9\n"
         );

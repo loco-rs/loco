@@ -46,7 +46,7 @@ model structure.
 
 | Crate | Contents |
 |---|---|
-| `loco-orm` | the library; Cargo features `sqlite`, `postgres` (at least one), `yaml`, `msgpack`, `encryption`, `fixtures` (these six are the default), `console` and `guide` (off) |
+| `loco-orm` | the library; Cargo features `sqlite`, `postgres` (at least one), `yaml`, `msgpack`, `encryption`, `fixtures` (these six are the default), and `console` (off) |
 | `loco-orm-macros` | `#[model]`, `#[db_enum]`, `#[sti_enum]`, `#[derive(Row)]`, `#[projection]`, `#[cte]`, `#[scopes]`, `#[console]`, `#[terminals]`, `migrations!` (`alias!` is a declarative macro of `loco-orm` itself; there is no `loaded!`: the loaded row is named `post::With<(..)>`); re-exported by `loco-orm`, never named by applications |
 
 Pinned: `sqlx` 0.9.1 (no SQL-builder crate: Loco writes its own SQL), edition 2024,

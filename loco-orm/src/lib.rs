@@ -176,20 +176,11 @@ pub mod statement_cache;
 pub mod structure;
 pub mod zone;
 
-/// The guide's bookstore models, for its doctests. Hidden, not public API.
-///
-/// Absent from trybuild's probe builds (`--cfg trybuild`): these models implement the column
-/// traits, so under `--all-features` rustc's "other types implement `X`" help list would name
-/// them and the recorded `.stderr` files would differ between feature sets.
-#[cfg(all(feature = "guide", not(trybuild)))]
+// Stays in the repository: see `build.rs`. Absent from trybuild's probe builds, whose recorded
+// messages would name its models.
+#[cfg(all(loco_orm_guide, not(trybuild)))]
 #[doc(hidden)]
-#[path = "scope/bookstore.rs"]
-pub mod guide_bookstore;
-#[cfg(all(feature = "guide", not(trybuild)))]
-#[doc(hidden)]
-pub mod guide {
-    pub use crate::guide_bookstore as bookstore;
-}
+pub mod guide;
 
 #[doc(hidden)]
 pub mod scope;
@@ -274,7 +265,7 @@ pub use load::{
     before_add_count, foreign_key_columns, foreign_key_of, foreign_type_of, habtm_join_table,
     has_inverse, inverse_of, klass_of, CountAlias, Counted, Deleted, Extending, Group, Include,
     JoinSet, LoadedRow, Nested, OverRows, Participant, Preloader, RelColumn, Relation,
-    RelationInfo, RelationOps, Row, ThroughScope, With,
+    RelationInfo, RelationOps, Row, ThroughScope, With, WithCount,
 };
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
@@ -329,6 +320,7 @@ pub mod prelude {
     pub use crate::inspect::Inspect;
     pub use crate::load::Nested;
     pub use crate::load::Preloader;
+    pub use crate::load::WithCount;
     pub use crate::model::{Callbacks, Draft, Op};
     pub use crate::query::{Extension, Keyset, KeysetPage, OrNew, Page, Query, Writes};
     pub use crate::raw;
@@ -514,47 +506,3 @@ pub mod __private {
     pub use serde;
     pub use std::future::Future;
 }
-
-// The guide pages are doctests (`cargo test -p loco-orm --doc --features guide`): every `rust` block compiles against `guide::bookstore`.
-#[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/basics.md")]
-pub mod guide_basics {}
-#[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/querying.md")]
-pub mod guide_querying {}
-#[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/associations.md")]
-pub mod guide_associations {}
-#[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/migrations.md")]
-pub mod guide_migrations {}
-#[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/fixtures.md")]
-pub mod guide_fixtures {}
-#[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/encryption.md")]
-pub mod guide_encryption {}
-#[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/differences.md")]
-pub mod guide_differences {}
-#[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/associations-loading.md")]
-pub mod guide_associations_loading {}
-#[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/writes.md")]
-pub mod guide_writes {}
-#[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/callbacks-and-validations.md")]
-pub mod guide_callbacks_and_validations {}
-#[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/models-and-types.md")]
-pub mod guide_models_and_types {}
-#[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/pg-types.md")]
-pub mod guide_pg_types {}
-#[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/connections-and-schema.md")]
-pub mod guide_connections_and_schema {}
-#[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/differential-tests.md")]
-pub mod guide_differential_tests {}

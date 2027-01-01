@@ -3545,6 +3545,37 @@ let (all, approved) = (posts[0].comments_count(), posts[0].count_as::<Approved, 
 # Ok(()) }
 ```
 
+**A function that takes a counted row** names the count in the type of the row, as it names an include:
+
+```rust
+# use loco_orm::{count_alias, prelude::*};
+# fn main() {}
+# #[model(table_name = "cc4_posts")]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table_name = "cc4_comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub approved: bool }
+# count_alias!(Approved = "approved_comments");
+fn line(post: &post::With<(WithCount<post::comments>,)>) -> String {
+    format!("{} ({})", post.title, post.comments_count())
+}
+// Two loads, in the order of the calls; an alias is the second parameter.
+fn both(post: &post::With<(post::comments, WithCount<post::comments, Approved>)>) -> i64 {
+    post.count_as::<Approved, _, _>()
+}
+# async fn guide_counted_type(db: &Db) -> Result<()> {
+let posts = Post::query().with_count(Post::comments).all().on(db).await?;
+let lines: Vec<String> = posts.iter().map(line).collect();
+let posts = Post::query()
+    .includes(Post::comments)
+    .with_count_as::<Approved, _, _>(Post::comments.filter(Comment::approved.eq(true)))
+    .all().on(db).await?;
+let approved: i64 = posts.iter().map(both).sum();
+# let _ = (lines, approved);
+# Ok(()) }
+```
+
 **A nested `with_count`.** `includes(rel.with_count(rel2))` loads the count of `rel2` for each row the preload
 reads, in one more statement for all of them, and the accessor is on those rows:
 
