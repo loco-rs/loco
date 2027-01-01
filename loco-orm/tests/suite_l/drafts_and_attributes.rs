@@ -5,8 +5,8 @@
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::validate::{Context, DecimalInput};
 use loco_orm::types::AttributeInput;
+use loco_orm::validate::{Context, DecimalInput};
 use loco_orm::Dialect;
 
 use crate::common;

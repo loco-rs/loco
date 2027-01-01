@@ -401,7 +401,11 @@ fn items(s: &mut Schema) {
 #[tokio::test]
 async fn a_key_that_may_hold_null_still_may_after_a_rebuild() {
     let db = sqlite().await;
-    run(&db, "CREATE TABLE words (word varchar PRIMARY KEY, n integer)").await;
+    run(
+        &db,
+        "CREATE TABLE words (word varchar PRIMARY KEY, n integer)",
+    )
+    .await;
     run(&db, "INSERT INTO words VALUES (NULL, 1), ('a', 2)").await;
     up(&db, 1, |s| _ = s.change_column_null("words", "n", false))
         .await

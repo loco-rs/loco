@@ -324,10 +324,7 @@ async fn authenticate(parts: &mut Parts) -> Result<(), Response> {
 
 #[cfg(all(test, loco_db))]
 mod tests {
-    use axum::{
-        body::Body,
-        http::header,
-    };
+    use axum::{body::Body, http::header};
     use tower::ServiceExt;
 
     use super::*;

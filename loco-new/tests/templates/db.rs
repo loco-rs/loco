@@ -318,7 +318,9 @@ fn the_quick_start_creates_the_database_of_the_queue() {
     ));
     let readme = std::fs::read_to_string(generator.path("README.md")).expect("a README");
     assert!(
-        readme.contains("cargo loco db prepare   # creates the database of the queue\ncargo loco start\n"),
+        readme.contains(
+            "cargo loco db prepare   # creates the database of the queue\ncargo loco start\n"
+        ),
         "{readme}"
     );
 }

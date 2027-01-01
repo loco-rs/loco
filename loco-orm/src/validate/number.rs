@@ -351,8 +351,8 @@ pub fn numeric_errors<T: Numeric>(
     value: Option<&T>,
     rules: &NumberRules<'_>,
 ) -> Vec<(ErrorKind, Option<serde_json::Value>)> {
-    let texts = rules.given.is_some_and(|given| !given.number)
-        || value.is_some_and(|v| v.text().is_some());
+    let texts =
+        rules.given.is_some_and(|given| !given.number) || value.is_some_and(|v| v.text().is_some());
     let given = value.and(rules.given).map(|given| given.text);
     let number = value
         .filter(|_| !(rules.only_numeric && texts))
