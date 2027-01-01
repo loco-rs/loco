@@ -205,7 +205,7 @@ impl OAuthHandler for OAuth {
         let Some(v) = parts.extensions.get::<ViewEngine<TeraView>>() else {
             return format::redirect(&format!("/login?error={}", failure.kind.as_str()));
         };
-        format::render().view(
+        format::view(
             &v.0,
             "auth/failure.html",
             data!({ "message": failure.kind.message(), "retry": failure.retry_path }),

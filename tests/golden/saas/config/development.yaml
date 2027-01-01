@@ -131,7 +131,7 @@ auth:
   session:
     # Signs the session cookie. Production reads SESSION_SECRET and needs at least
     # 32 random characters: `openssl rand -hex 64`.
-    secret: development-only-DN6XEpe123EhNPmkD6lJoExPMkgZKAPJVoo3ZDHoiUbbgTAf
+    secret: development-only-hRLm1KdLYfuW3Ju5Xljd2fvv1ieeMDiDbqw6yXnbWiELVlp4
     # Where sessions live: `cookie` (the cookie holds the data), or `database` /
     # `redis` for server-side sessions you can revoke, with remember-me.
     store: cookie
@@ -141,7 +141,7 @@ auth:
   jwt:
     # Secret key for token generation and verification. Made for this app, and
     # for development only: production reads JWT_SECRET and refuses this one.
-    secret: DevelopmentOnly/XeZ9qJszQSC8M0YDDxVsIUdvhdtempIs0XHLrI5sD57wBaYJ
+    secret: DevelopmentOnly/Thpn3p6wBlLvEg0OKbXqQtZQVttKo4QkvT6rLF0OVycy2wPT
     # Token expiration time in seconds
     expiration: 604800 # 7 days
     # Where to read the token from. Omitted => `Authorization: Bearer <token>`.

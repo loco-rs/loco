@@ -226,7 +226,7 @@ pub trait OAuthHandler: Send + Sync + 'static {
     ///         let Some(v) = parts.extensions.get::<ViewEngine<TeraView>>() else {
     ///             return oauth::default_failure(ctx, failure);
     ///         };
-    ///         format::render().view(&v.0, "auth/failure.html", data!({
+    ///         format::view(&v.0, "auth/failure.html", data!({
     ///             "message": failure.kind.message(),
     ///             "retry": failure.retry_path,
     ///         }))

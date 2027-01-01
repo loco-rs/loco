@@ -249,10 +249,7 @@ fn serverside_routes_a_page_at_the_root() {
     let generator = run_generator(AssetsOption::Serverside);
 
     let controller = assertion::string::load(generator.path("src/controllers/page.rs"));
-    assertion::string::assert_contains(
-        &controller,
-        r#"format::render().view(&v, "home/hello.html""#,
-    );
+    assertion::string::assert_contains(&controller, r#"format::view(&v, "home/hello.html""#);
 
     let modules = assertion::string::load(generator.path("src/controllers/mod.rs"));
     assertion::string::assert_contains(&modules, "pub mod page;");

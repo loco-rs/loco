@@ -87,7 +87,7 @@ pub fn text(t: &str) -> Result<Response> {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be sent as JSON: it does not implement `serde::Serialize`",
     label = "not a response body",
-    note = "if this is a model, do not derive `Serialize` on it: every column would go on the wire, private ones too. Write a struct in `src/views/` with the fields to show, derive `Serialize` on that, and send `format::json(PostView::from(post))`",
+    note = "if this is a model, do not derive `Serialize` on it: every column would go on the wire, private ones too. Write a struct in `src/views/` with the fields to show, derive `Serialize` on that, and send `format::json(PostView::new(&post))`",
     note = "if it is already a type of your own for the response, add `#[derive(serde::Serialize)]` to it"
 )]
 pub trait JsonBody: Serialize {}

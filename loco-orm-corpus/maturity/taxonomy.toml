@@ -890,8 +890,8 @@ why = "expressible only through migrate.raw_sql; views, triggers and one exclusi
 boundary = "F.migrate.*"
 
 [[omitted.item]]
-what = "schema migrations from Sea-ORM / the old `migration` crate, and upgrade of existing production data"
-why = "D2: no coexistence, no backwards compatibility"
+what = "upgrade of a 1.x app and its production data"
+why = "covered by the upgrade tests of `db import-schema` and the upgrade guide, not by this corpus"
 boundary = "F.runner.*"
 
 [[omitted.item]]

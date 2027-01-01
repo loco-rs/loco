@@ -149,7 +149,7 @@ pub async fn show(
     Record(post): Record<Post>,
 ) -> Result<Response> {
     format::respond_to(&respond_to)
-        .html(|| format::render().view(&v, "posts/show.html", data!({"post": PostView::new(&post)})))
+        .html(|| format::view(&v, "posts/show.html", data!({"post": PostView::new(&post)})))
         .json(|| format::json(PostView::new(&post)))
         .render()
 }

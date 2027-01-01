@@ -31,7 +31,7 @@ Encapsulate the template call so controllers never touch Tera or template paths 
 use loco_rs::prelude::*;
 
 pub fn home(v: impl ViewRenderer) -> Result<impl IntoResponse> {
-    format::render().view(&v, "home/hello.html", data!({"title": "Loco"}))
+    format::view(&v, "home/hello.html", data!({"title": "Loco"}))
 }
 ```
 

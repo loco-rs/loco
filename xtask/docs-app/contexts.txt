@@ -187,6 +187,10 @@ type Session = SignedIn;
 #[derive(Deserialize)]
 struct ListQueryParams { title: Option<String>, #[serde(flatten)] pagination: PaginationQuery }
 {{snippet}}
+=== docs/how-to/paginate.md: page.try_map(
+{{body page: loco_rs::orm::Page<Post>}}
+=== docs/how-to/paginate.md: pub struct PostList
+{{body query: PaginationQuery}}
 === docs/how-to/paginate.md: .after(cursor)
 struct Params { pagination: PaginationQuery }
 {{body cursor: Option<(Timestamp, Id<Post>)>, params: Params}}
@@ -356,6 +360,20 @@ impl SessionUser for Account {
 async fn find_by_session_id(_ctx: &AppContext, _id: &str) -> Result<Option<Self>> { Ok(None) }
 {{snippet}}
 }
+=== docs/how-to/attach-files.md: Attachment::record_id.in_list(ids)
+{{body users: Vec<User>}}
+=== docs/how-to/seed-data.md: async fn seed(_ctx: &AppContext, _base: &Path)
+use std::path::Path;
+{{hooks}}
+{{snippet}}
+}
+=== docs/how-to/jwt-auth.md: RequireUser::that(
+mod models { pub mod user {
+    #[loco_rs::orm::model(crate = loco_rs::orm)]
+    pub struct User { pub id: loco_rs::orm::Id<User>, pub admin: bool }
+} }
+mod controllers { pub mod reports { pub async fn index() {} } }
+{{snippet}}
 === docs/how-to/jwt-auth.md: fn authentication() ->
 {{hooks}}
 {{snippet}}

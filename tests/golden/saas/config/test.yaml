@@ -116,7 +116,7 @@ auth:
   session:
     # Signs the session cookie. Production reads SESSION_SECRET and needs at least
     # 32 random characters: `openssl rand -hex 64`.
-    secret: test-only-iLvq2BFtlqZITJzVlMcm1NZKGWWRcggd9lEgBHxPMgRvcIPe
+    secret: test-only-W5V5zrgtPQzbViBHHtyTEZAt599gfS7dMx3P0sTNlXENoFEn
     # Where sessions live: `cookie` (the cookie holds the data), or `database` /
     # `redis` for server-side sessions you can revoke, with remember-me.
     store: cookie
@@ -125,7 +125,7 @@ auth:
   # JWT authentication
   jwt:
     # Secret key for token generation and verification
-    secret: TestOnlyrRmQxKSlSeiNy80fj3bShB2grUVjrkFmf64qVzFZs7QE0NE1
+    secret: TestOnly44bWsB8OwuPxtOPH595lPBRyFHi8ff4Nc955fOf43SAQMYFQ
     # Token expiration time in seconds
     expiration: 604800 # 7 days
 

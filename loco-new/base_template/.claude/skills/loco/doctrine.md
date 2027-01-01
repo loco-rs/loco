@@ -228,7 +228,12 @@ possible and Loco took another one.
 | `g migration CreateJoinTable..` writes its indexes as comments | it writes a unique index on the two columns | Choice: a pair is joined once, and the database keeps it so |
 | `db:encryption:init`, `log:clear`, `tmp:clear` | none | Choice: not built |
 | `date_time` does not exist | Loco's `date_time` has no time zone; Rails' `datetime` becomes `tstz` | Choice |
-| generators `resource`, `helper`, `channel`, `mailbox`, `system_test`, `integration_test`, `jbuilder` | none | Choice: not built |
+| generators `resource`, `helper`, `channel`, `mailbox`, `system_test`, `integration_test`, `jbuilder`, `scaffold_controller`, `script`, `benchmark`, `generator`, `application_record` | none | Choice: not built |
+| `test/models/post_test.rb` | `tests/models/post.rs` | Choice: everything in `tests/` is a test, so the name does not say it again |
+| `db:fixtures:load FIXTURES=posts` | `cargo loco db fixtures load` loads every file of the folder | Choice: picking files is not built |
+| `rails r`, `rails t` | `cargo loco runner`, `cargo loco test`; `t` is `task` | Choice |
+| `/up` answers a green or red page | `/up` answers JSON, 200 or 503 | Choice: machines read it |
+| `slug:string:uniq` adds `index_posts_on_slug` | the column is `UNIQUE`, and the database names the constraint | Choice: the rule stands with the column |
 
 ---
 

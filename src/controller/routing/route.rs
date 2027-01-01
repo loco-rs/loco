@@ -49,7 +49,7 @@ pub enum Endpoint {
     note = "put `#[debug_handler]` on the function: the error then points at the argument or the return type that is wrong",
     note = "the extractor that reads the body (`Json`, `Form`, `Valid<Json<..>>`, `Multipart`, `Bytes`, `String`) must be the last argument, and there can be only one",
     note = "every other argument must be an extractor, such as `State(ctx): State<AppContext>` or `Path(id): Path<i64>`",
-    note = "it must be `async` and return a response, `Result<Response>`: a model is not one; build a type of `src/views/` from it and return `format::json(PostView::from(post))`"
+    note = "it must be `async` and return a response, `Result<Response>`: a model is not one; build a type of `src/views/` from it and return `format::json(PostView::new(&post))`"
 )]
 pub trait RouteHandler<T>: axum::handler::Handler<T, AppContext> {}
 

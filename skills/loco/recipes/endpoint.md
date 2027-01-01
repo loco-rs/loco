@@ -34,7 +34,7 @@ pub async fn show(
     ViewEngine(v): ViewEngine<TeraView>,
     Record(post): Record<Post>,
 ) -> Result<Response> {
-    format::render().view(&v, "posts/show.html", data!({ "post": PostView::new(&post) }))
+    format::view(&v, "posts/show.html", data!({ "post": PostView::new(&post) }))
 }
 ```
 
@@ -67,7 +67,7 @@ pub struct PostParams {
 }
 
 pub async fn new(ViewEngine(v): ViewEngine<TeraView>) -> Result<Response> {
-    format::render().view(&v, "posts/new.html", data!({}))
+    format::view(&v, "posts/new.html", data!({}))
 }
 
 pub async fn create(
@@ -566,7 +566,7 @@ async fn show(
     Record(post): Record<Post>,
 ) -> Result<Response> {
     format::respond_to(&respond_to)
-        .html(|| format::render().view(&v, "posts/show.html", data!({ "post": PostView::new(&post) })))
+        .html(|| format::view(&v, "posts/show.html", data!({ "post": PostView::new(&post) })))
         .json(|| format::json(PostView::new(&post)))
         .render()
 }
