@@ -104,7 +104,7 @@ pub async fn create(
   real field named `base` shares that list, so do not name one `base`.
 - `flash_input` drops secrets the way Rails' `filter_parameters` does: any field
   whose name contains `passw`, `secret`, `token`, `_key`, `crypt`, `salt`,
-  `certificate`, `otp`, `ssn`, `cvv`, `cvc` or `card_number`, in any case and at any depth of
+  `certificate`, `otp`, `ssn`, `cvv`, `cvc`, `card_number` or `apikey`, in any case and at any depth of
   nested objects and arrays. With `logger.filter_parameters` set, that list is
   used instead (`email` is always kept). It needs a struct/object that serializes. Keep the
   form small: the flash cookie holds about 2 KB (over is an error naming the

@@ -47,7 +47,10 @@ What you get depends on the app:
 
 In the JSON flavour, `POST /api/session` with `{"email", "password"}` answers
 `{"token", "user": {"id", "email"}}`. The token is a JWT that names a row in
-`sessions`, so signing out (or deleting the row) revokes it.
+`sessions`, so signing out (or deleting the row) revokes it. The `token` column
+holds the token in clear, as `has_secure_token` does in Rails. The client gets it
+signed, so it signs nobody in without the app's secret; still, never put a
+`Session` in a response or a log.
 
 ## Which routes need a user
 

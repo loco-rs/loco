@@ -250,7 +250,7 @@ handler keeps the knowledge of where settings come from.
   addresses; `["*"]` accepts any (`middleware.md`).
 - `logger.filter_parameters`: a value whose name contains one of these parts is
   logged as `[FILTERED]`. It replaces the default list
-  (`passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc, card_number`).
+  (`passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc, card_number, apikey`).
   `#[encrypts]` columns are added by themselves. It also
   covers panic text, database errors, literals in raw SQL and `cargo loco jobs`; derive `FilteredDebug`
   instead of `Debug` on a params type.
