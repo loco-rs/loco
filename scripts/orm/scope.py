@@ -148,7 +148,7 @@ def read_run(dirs, ports):
             if outcome(line) == "gap":
                 gaps[line["gap"]].append(i)
         partial = [len(line["unchecked"]) for line in lines.values() if outcome(line) == "passed" and line.get("unchecked")]
-        out[database] = {"counts": {k: c[k] for k, _ in OUTCOMES}, "partial": {"rows": len(partial), "assertions": sum(partial)},
+        out[database] = {"counts": {k: c[k] for k in ("passed", *(k for k, _ in OUTCOMES))}, "partial": {"rows": len(partial), "assertions": sum(partial)},
                          "gaps": dict(sorted(gaps.items()))}
     return out
 
@@ -252,7 +252,7 @@ def self_test():
         assert ports == {"t0"}, ports
         run = read_run([os.path.join(m, "run")], ports)
         text = render(m, run)
-        for want in ["of 1 of the 9 Rails tests above, the `port` rows; 2 of the\n6 test files are out of scope", "| SQLite | 0 | 0 | 1 | 0 | 0 | 0 |", "| PostgreSQL | 1 | 0 | 0 | 0 | 0 | 0 |", "| `x-y` | 1 | 0 | `t0` |",
+        for want in ["of 1 of the 9 Rails tests above, the `port` rows; 2 of the\n6 test files are out of scope", "| SQLite | 0 | 1 | 0 | 0 | 0 |", "| PostgreSQL | 0 | 0 | 0 | 0 | 0 |", "| `x-y` | 1 | 0 | `t0` |",
                      "0 rows and 0 assertions on SQLite; 1 rows and 2 assertions on PostgreSQL"]:
             assert want in text, (want, text)
         w("run/c.jsonl", line("t0", "sqlite", perturb=True))
