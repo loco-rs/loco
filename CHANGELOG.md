@@ -446,6 +446,8 @@ These work in 2.x and are removed in 3.0:
 - Some things can be written in two ways, as in Rails: `db seed` and `db fixtures load`, routes in `draw` and in `after_routes`, `format::json` and `render().json`, a finder of the model and the same call on `query()`, `transaction` and `db.transaction`.
 - Some names differ from Rails where Rust does not force it. The [list of differences](https://github.com/loco-rs/loco/blob/master/loco-orm/docs/guide/differences.md) has those of the ORM.
 - The generators do not rename: after `destroy` and `generate` with another field name, look for the old name in the code you edited.
+- The blog in `examples/golden_blog` and a generated app differ from a minimal Rails blog in four small ways: `published()` also sorts by id, the time comes from `clock::now()`, the JSON sign-in is at `/api/session`, and the users fixture holds a `password_digest`.
+- 93 tests of the repository are marked `ignore`, each with its reason: 77 need something the normal run doesn't have or are slow, and 16 build whole apps and run in a stage of their own.
 - A generated migration that adds a required column fails on a table with rows, and tests that insert into the table need the new field. The generator says so.
 
 ## 1.4.0 - 2026-11-30
