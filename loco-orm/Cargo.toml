@@ -139,6 +139,6 @@ name = "suite_l"
 required-features = ["encryption", "fixtures", "msgpack"]
 
 [[bench]]
-name = "kpi17"
+name = "against_sqlx"
 harness = false
 required-features = ["sqlite", "postgres"]

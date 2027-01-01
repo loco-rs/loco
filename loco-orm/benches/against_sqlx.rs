@@ -4,8 +4,8 @@
 //! by pass so machine noise is shared; the figure is the median in microseconds per call, and the
 //! ratio is loco / raw. A ratio over 1.5 is flagged.
 //!
-//!   cargo bench -p loco-orm --features sqlite,postgres --bench kpi17
-//!   KPI17_RUNS=9 KPI17_SCALE=2 ...     (more passes / more iterations)
+//!   cargo bench -p loco-orm --features sqlite,postgres --bench against_sqlx
+//!   BENCH_RUNS=9 BENCH_SCALE=2 ...     (more passes / more iterations)
 //!
 //! The raw side sends the statements a careful hand-written program would send (`RETURNING *`,
 //! one multi-row `INSERT`, one `IN` query per preload level) and decodes from the row buffer.
@@ -58,9 +58,9 @@ pub struct Comment {
     pub body: String,
 }
 
-/// Rows of the insert_many op: 1000, or `KPI17_IM_ROWS` to look for where `COPY` pays off.
+/// Rows of the insert_many op: 1000, or `BENCH_IM_ROWS` to look for where `COPY` pays off.
 fn im_rows() -> usize {
-    std::env::var("KPI17_IM_ROWS")
+    std::env::var("BENCH_IM_ROWS")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(1000)
@@ -474,7 +474,7 @@ async fn run(
             c.execute(sqlx::AssertSqlSafe(s)).await.unwrap();
         }
     }
-    let db = Db::connect_with(if pg && std::env::var_os("KPI17_NOCOPY").is_some() {
+    let db = Db::connect_with(if pg && std::env::var_os("BENCH_NOCOPY").is_some() {
         ConnectOptions::new(url).copy_threshold(None)
     } else {
         ConnectOptions::new(url)
@@ -548,15 +548,15 @@ async fn run(
 
 #[tokio::main]
 async fn main() {
-    let runs = std::env::var("KPI17_RUNS")
+    let runs = std::env::var("BENCH_RUNS")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(5);
-    let scale = std::env::var("KPI17_SCALE")
+    let scale = std::env::var("BENCH_SCALE")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(1);
-    let dir = std::env::temp_dir().join(format!("kpi17-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("against_sqlx-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let url = format!("sqlite://{}?mode=rwc", dir.join("k17.sqlite").display());
     let mut all = vec![("sqlite", run("sqlite", &url, false, runs, scale).await)];
@@ -580,7 +580,7 @@ async fn main() {
             format!(r#""{d}":{{{}}}"#, ops.join(","))
         })
         .collect();
-    if let Ok(path) = std::env::var("KPI17_OUT") {
+    if let Ok(path) = std::env::var("BENCH_OUT") {
         std::fs::write(path, format!("{{{}}}", json.join(","))).unwrap();
     }
     let _ = std::fs::remove_dir_all(dir);

@@ -1369,7 +1369,8 @@ Outside `config/`:
 2. Stop every 1.x process, web and worker. The two versions must not work on
    one SQLite file at the same time. On PostgreSQL and Redis a 1.x worker left
    over by mistake does no harm to the queue: it does not see the jobs of 2.0,
-   and 2.0 runs the jobs of both.
+   and 2.0 runs the jobs of both. A unique job is the exception: 1.x does not
+   see one waiting from 2.0, so the same key queued on both runs twice.
 3. Back up the database. On SQLite, copy the file and its `-wal` file, if there is
    one.
 4. `cargo loco db migrations import --write`, check `cargo loco db status`, then
