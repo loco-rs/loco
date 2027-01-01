@@ -434,6 +434,20 @@ These work in 2.x and are removed in 3.0:
 - The `Debug` output of `auth::jwt::JWT` no longer shows the secret.
 - A JWT whose claims are malformed is refused for that, before its audience is checked. It was refused before too, but with the audience error when both were wrong.
 
+### Known limits
+
+- Tested on Linux only, so far. macOS and Windows have not been tried with 2.0.
+- Routes: `path(..)` with a value of the wrong kind or count for its route, or a `Path<Struct>` with a field that is not a `{param}` of the route, is found when the link is built or the request arrives, not when the app starts.
+- Attachment URLs do not expire, as in Rails. No `Content-Security-Policy` is sent until you configure one, and HSTS is also sent over plain HTTP.
+- Run exactly one scheduler process: two would enqueue each scheduled job twice.
+- Job arguments are stored readable in the queue, as in Rails. Pass an id, not a secret.
+- Without `--write`, the production console and `eval` refuse writes to the app's database. Code of the app that writes elsewhere, or opens a connection of its own, is not stopped.
+- `db migrate` warns about an applied migration that is missing from the code, and goes on, as Rails does.
+- Some things can be written in two ways, as in Rails: `db seed` and `db fixtures load`, routes in `draw` and in `after_routes`, `format::json` and `render().json`, a finder of the model and the same call on `query()`, `transaction` and `db.transaction`.
+- Some names differ from Rails where Rust does not force it. The [list of differences](https://github.com/loco-rs/loco/blob/master/loco-orm/docs/guide/differences.md) has those of the ORM.
+- The generators do not rename: after `destroy` and `generate` with another field name, look for the old name in the code you edited.
+- A generated migration that adds a required column fails on a table with rows, and tests that insert into the table need the new field. The generator says so.
+
 ## 1.4.0 - 2026-11-30
 
 ### Security
