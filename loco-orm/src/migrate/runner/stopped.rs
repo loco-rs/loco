@@ -56,7 +56,7 @@ impl Migrator<'_> {
             let Some(entry) = entries.iter().find(|e| e.version == *version) else {
                 return Ok(Some(stopped));
             };
-            let (planned, _) = self.planned(s, entry, direction).await?;
+            let planned = self.planned_again(s, entry, direction, &rows).await?;
             let done = usize::try_from(row.completed_operations).unwrap_or(usize::MAX);
             for (at, op) in planned.into_iter().enumerate() {
                 if at < done {

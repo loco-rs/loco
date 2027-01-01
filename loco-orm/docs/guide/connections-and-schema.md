@@ -506,9 +506,8 @@ s.join_table("artists", "musics").if_exists().drop(|_| {});
 ```
 
 The inverse of a conditional call does only what the call did: going down never drops a table or
-column the migration did not make. `create_table_if_not_exists` inverts to a plain `drop_table`,
-`add_column_if_not_exists` to a `remove_column` that skips when the call skipped. On SQLite the
-column forms read the migrations' catalog (SQLite has no `ADD COLUMN IF NOT EXISTS`). Rails'
+column the migration did not make. Going up, the database is asked; what the call did is kept in
+`schema_migrations` for the way down ([how it is decided](migrations.md#45-conditional-operations)). Rails'
 `t.remove :c, if_exists: true` and `t.string :c, if_not_exists: true` inside `change_table` raise
 `ArgumentError`; here `remove` returns nothing and `ColumnBuilder` has no `if_not_exists`, so they do
 not compile.

@@ -294,10 +294,9 @@ not, and when that is longer than 62 bytes, `idx_on_<a>_<b>` cut short with a ha
 the name keeps describing the columns; a name given with `.name(..)` is kept.
 
 `.if_not_exists()` on `add_index` and `.if_exists()` on `remove_index` skip the
-operation when the index is already there, or is not. Loco decides this from the
-migrations themselves (the schema the earlier migrations built), so the plan for a
-database is the same on every machine; a table they did not make is read from the database. Rolling back undoes only what was done: an
-`add_index(..).if_not_exists()` that found the index leaves it in place. Without them, removing an index, foreign key
+operation when the index is already there, or is not. Rolling back undoes only what was done: an
+`add_index(..).if_not_exists()` that found the index leaves it in place;
+[section 4.5](#45-conditional-operations) says how both are decided. Without them, removing an index, foreign key
 or check the table does not have is a configuration error, as it is an
 `ArgumentError` in Rails; an operation on a table that was never created is a
 database error.
@@ -620,6 +619,22 @@ type: use remove_column_with`). `Migrations::check_reversible()` finds them with
 
 Reverting `remove_column_with` adds the column and not the indexes that held it, as in Rails.
 
+Reverting `drop_table_with` or `remove_column_with` brings back the structure and not the rows: the table is
+empty, the column holds its default or `NULL`. The column comes back as the last one of the table.
+
+A `NOT NULL` column without a default cannot be added to a table that has rows, so reverting
+`remove_column_with` for one fails there. So does reverting `remove_timestamps`, as in Rails: both columns are
+`NOT NULL`. Give a default, which is used only on the way back:
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# fn f(s: &mut Schema) {
+s.remove_timestamps_with("audits", |c| {
+    c.default_sql("CURRENT_TIMESTAMP");
+});
+# }
+```
+
 ### 4.2 Using the `up`/`down` methods
 
 When the inverse is not mechanical, implement `up` and `down` instead of `change`:
@@ -715,6 +730,31 @@ each, `IndexSpec`s, `ForeignKeySpec`s and `CheckSpec`s; `column(name)` finds one
 `add_reference` carries a `ReferenceSpec` whose `foreign_key` is `None` unless
 `.foreign_key(true)` was given. `s.recorded()` returns a new `Vec` because builders are read
 when it is called; changing a `RecordedOp` changes nothing in the migration.
+
+### 4.5 Conditional operations
+
+`.if_not_exists()`, `.if_exists()` and the methods with these words in their name do nothing when there is
+nothing to do. So does `create_enum` when the type is there, as in Rails.
+
+- **Going up**, the database is asked when the turn of the operation comes, after the operations before it have
+  run. It does not matter who made the table or the column: an earlier migration, `execute()`, or somebody by
+  hand.
+- **What was done is written down** in the `conditional_operations` column of `schema_migrations`, in the
+  transaction of the migration: a line such as `ran column notes.body` or `skipped index notes.by_body`.
+  A migration without a transaction writes it after each operation.
+- **Going down**, an operation that did nothing has nothing to undo. A table, column or index that was there
+  before the migration stays, with its rows.
+
+A migration that ran before Loco kept this, or that came with a schema file, has nothing written down. Then the
+earlier migrations say what it did. When they cannot (the table was changed by `execute()`, or no
+migration made it), the object is left in place and a warning names it: drop it by hand if the migration made
+it.
+
+The column is added to an existing `schema_migrations` by the first migration that needs it. When that is not
+allowed, the migration runs and a warning says that nothing is kept.
+
+On SQLite, a plain operation that rebuilds a table cannot follow an `execute()` that changed this table in the
+same migration: give the `execute()` a migration of its own.
 
 ## 5. Running migrations
 
@@ -819,7 +859,8 @@ every statement the pool runs, bookkeeping included, use `Db::on_statement`.
 ### 5.3 Plans
 
 `plan(Direction::Up, Dialect::Sqlite)` returns the SQL every migration would run,
-without a database: a `-- <version> <name>` line, then the statements.
+without a database: a `-- <version> <name>` line, then the statements. Where only the database can tell
+whether a conditional operation has something to do, a comment before its statement says so.
 
 Every runner call in one place, on an in-memory SQLite database:
 

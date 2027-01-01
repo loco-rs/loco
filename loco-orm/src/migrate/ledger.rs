@@ -121,13 +121,19 @@ impl OwnTables {
 
 /// Whether a table with these columns, in order, is the ledger of a [`Migrator`](super::Migrator).
 pub(super) fn is_ledger<'a>(columns: impl IntoIterator<Item = &'a str>) -> bool {
-    columns.into_iter().eq([
-        "version",
-        "name",
-        "applied_at",
-        "dirty",
-        "completed_operations",
-    ])
+    let columns: Vec<_> = columns.into_iter().collect();
+    // One made before conditional operations were recorded has no column for them.
+    let columns = columns
+        .strip_suffix(&["conditional_operations"])
+        .unwrap_or(&columns);
+    columns
+        == [
+            "version",
+            "name",
+            "applied_at",
+            "dirty",
+            "completed_operations",
+        ]
 }
 
 /// The error for a table that is a ledger or metadata by its columns, under a name nothing gave.

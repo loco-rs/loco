@@ -200,7 +200,7 @@ async fn a_type_is_made_and_dropped_both_ways() {
     runs(
         |s| s.drop_enum_if_exists("mood", ["a", "b"]),
         &[r#"DROP TYPE IF EXISTS "mood""#],
-        &["DO $$…"],
+        &["-- enum mood: only if this migration did it", "DO $$…"],
     )
     .await;
     runs(
@@ -241,7 +241,10 @@ async fn extensions_and_schemas_go_both_ways() {
     runs(
         |s| s.create_schema_if_not_exists("s1"),
         &[r#"CREATE SCHEMA IF NOT EXISTS "s1""#],
-        &[r#"DROP SCHEMA IF EXISTS "s1" CASCADE"#],
+        &[
+            "-- schema s1: only if this migration did it",
+            r#"DROP SCHEMA IF EXISTS "s1" CASCADE"#,
+        ],
     )
     .await;
     runs(
@@ -266,7 +269,10 @@ async fn extensions_and_schemas_go_both_ways() {
     runs(
         |s| s.drop_schema_if_exists("s1"),
         &[r#"DROP SCHEMA IF EXISTS "s1" CASCADE"#],
-        &[r#"CREATE SCHEMA IF NOT EXISTS "s1""#],
+        &[
+            "-- schema s1: only if this migration did it",
+            r#"CREATE SCHEMA IF NOT EXISTS "s1""#,
+        ],
     )
     .await;
 }
@@ -487,9 +493,9 @@ async fn an_exclusion_constraint_goes_both_ways() {
 #[tokio::test]
 async fn a_reference_brings_its_index_and_key() {
     runs(|s| { s.add_reference("books", "author", "authors").foreign_key(true); }, &[r#"ALTER TABLE "books" ADD COLUMN "author" bigint NOT NULL"#, r#"CREATE INDEX "index_books_on_author" ON "books" ("author")"#, r#"ALTER TABLE "books" ADD CONSTRAINT "fk_rails_1ec13d5d70" FOREIGN KEY ("author") REFERENCES "authors" ("id")"#], &[r#"ALTER TABLE "books" DROP CONSTRAINT "fk_rails_1ec13d5d70""#, r#"DROP INDEX "index_books_on_author""#, r#"ALTER TABLE "books" DROP COLUMN "author""#]).await;
-    runs(|s| { s.add_reference("books", "author", "authors").foreign_key(true).if_not_exists(); }, &[r#"ALTER TABLE "books" ADD COLUMN IF NOT EXISTS "author" bigint NOT NULL"#, r#"CREATE INDEX IF NOT EXISTS "index_books_on_author" ON "books" ("author")"#, r#"ALTER TABLE "books" ADD CONSTRAINT "fk_rails_1ec13d5d70" FOREIGN KEY ("author") REFERENCES "authors" ("id")"#], &[r#"ALTER TABLE "books" DROP CONSTRAINT "fk_rails_1ec13d5d70""#, r#"DROP INDEX "index_books_on_author""#, r#"ALTER TABLE "books" DROP COLUMN "author""#]).await;
+    runs(|s| { s.add_reference("books", "author", "authors").foreign_key(true).if_not_exists(); }, &[r#"ALTER TABLE "books" ADD COLUMN IF NOT EXISTS "author" bigint NOT NULL"#, r#"CREATE INDEX IF NOT EXISTS "index_books_on_author" ON "books" ("author")"#, "-- foreign key books.fk_rails_1ec13d5d70: only if there is something to do", r#"ALTER TABLE "books" ADD CONSTRAINT "fk_rails_1ec13d5d70" FOREIGN KEY ("author") REFERENCES "authors" ("id")"#], &["-- foreign key books.fk_rails_1ec13d5d70: only if this migration did it", r#"ALTER TABLE "books" DROP CONSTRAINT "fk_rails_1ec13d5d70""#, "-- index books.index_books_on_author: only if this migration did it", r#"DROP INDEX "index_books_on_author""#, "-- column books.author: only if this migration did it", r#"ALTER TABLE "books" DROP COLUMN "author""#]).await;
     runs(|s| { s.remove_reference("books", "author", "authors").foreign_key(true); }, &[r#"ALTER TABLE "books" DROP CONSTRAINT "fk_rails_1ec13d5d70""#, r#"DROP INDEX "index_books_on_author""#, r#"ALTER TABLE "books" DROP COLUMN "author""#], &[r#"ALTER TABLE "books" ADD COLUMN "author" bigint NOT NULL"#, r#"CREATE INDEX "index_books_on_author" ON "books" ("author")"#, r#"ALTER TABLE "books" ADD CONSTRAINT "fk_rails_1ec13d5d70" FOREIGN KEY ("author") REFERENCES "authors" ("id")"#]).await;
-    runs(|s| { s.remove_reference("books", "author", "authors").foreign_key(true).if_exists(); }, &[r#"ALTER TABLE "books" DROP CONSTRAINT "fk_rails_1ec13d5d70""#, r#"DROP INDEX IF EXISTS "index_books_on_author""#, r#"ALTER TABLE "books" DROP COLUMN IF EXISTS "author""#], &[r#"ALTER TABLE "books" ADD COLUMN "author" bigint NOT NULL"#, r#"CREATE INDEX "index_books_on_author" ON "books" ("author")"#, r#"ALTER TABLE "books" ADD CONSTRAINT "fk_rails_1ec13d5d70" FOREIGN KEY ("author") REFERENCES "authors" ("id")"#]).await;
+    runs(|s| { s.remove_reference("books", "author", "authors").foreign_key(true).if_exists(); }, &["-- foreign key books.fk_rails_1ec13d5d70: only if there is something to do", r#"ALTER TABLE "books" DROP CONSTRAINT "fk_rails_1ec13d5d70""#, r#"DROP INDEX IF EXISTS "index_books_on_author""#, r#"ALTER TABLE "books" DROP COLUMN IF EXISTS "author""#], &["-- column books.author: only if this migration did it", r#"ALTER TABLE "books" ADD COLUMN "author" bigint NOT NULL"#, "-- index books.index_books_on_author: only if this migration did it", r#"CREATE INDEX "index_books_on_author" ON "books" ("author")"#, "-- foreign key books.fk_rails_1ec13d5d70: only if this migration did it", r#"ALTER TABLE "books" ADD CONSTRAINT "fk_rails_1ec13d5d70" FOREIGN KEY ("author") REFERENCES "authors" ("id")"#]).await;
 }
 
 #[tokio::test]
@@ -505,13 +511,15 @@ async fn a_conditional_call_says_so_in_its_sql() {
             r#"CREATE INDEX IF NOT EXISTS "index_books_on_a" ON "books" ("a")"#,
         ],
         &[
+            "-- index books.index_books_on_a: only if this migration did it",
             r#"DROP INDEX "index_books_on_a""#,
+            "-- column books.a: only if this migration did it",
             r#"ALTER TABLE "books" DROP COLUMN "a""#,
         ],
     )
     .await;
-    runs(|s| { s.add_foreign_key("books", "authors").if_not_exists(); }, &[r#"ALTER TABLE "books" ADD CONSTRAINT "fk_rails_53d51ce16a" FOREIGN KEY ("author_id") REFERENCES "authors" ("id")"#], &[r#"ALTER TABLE "books" DROP CONSTRAINT "fk_rails_53d51ce16a""#]).await;
-    runs(|s| { s.remove_foreign_key("books", "authors").if_exists(); }, &[r#"ALTER TABLE "books" DROP CONSTRAINT "fk_rails_53d51ce16a""#], &[r#"ALTER TABLE "books" ADD CONSTRAINT "fk_rails_53d51ce16a" FOREIGN KEY ("author_id") REFERENCES "authors" ("id")"#]).await;
+    runs(|s| { s.add_foreign_key("books", "authors").if_not_exists(); }, &["-- foreign key books.fk_rails_53d51ce16a: only if there is something to do", r#"ALTER TABLE "books" ADD CONSTRAINT "fk_rails_53d51ce16a" FOREIGN KEY ("author_id") REFERENCES "authors" ("id")"#], &["-- foreign key books.fk_rails_53d51ce16a: only if this migration did it", r#"ALTER TABLE "books" DROP CONSTRAINT "fk_rails_53d51ce16a""#]).await;
+    runs(|s| { s.remove_foreign_key("books", "authors").if_exists(); }, &["-- foreign key books.fk_rails_53d51ce16a: only if there is something to do", r#"ALTER TABLE "books" DROP CONSTRAINT "fk_rails_53d51ce16a""#], &["-- foreign key books.fk_rails_53d51ce16a: only if this migration did it", r#"ALTER TABLE "books" ADD CONSTRAINT "fk_rails_53d51ce16a" FOREIGN KEY ("author_id") REFERENCES "authors" ("id")"#]).await;
 }
 
 #[tokio::test]

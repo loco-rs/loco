@@ -40,6 +40,8 @@ mod spelling;
 mod stopped;
 mod tasks;
 mod together;
+mod undescribed;
+mod undescribed_random;
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Applied;

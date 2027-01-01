@@ -3117,7 +3117,13 @@ pub struct Applied { pub version: i64, pub name: String, pub direction: Directio
 - **Versions table** `schema_migrations` (another name: `ConnectOptions::ledger_table`, `DbConfig::ledger_table` or
   `Migrator::ledger_table`; locks, messages, dumps and tasks use the name in use): `(version bigint primary key, name varchar(255)
   not null, applied_at timestamp not null, dirty boolean not null default false,
-  completed_operations integer not null default 0)`, created on first use.
+  completed_operations integer not null default 0, conditional_operations text)`, created on first use. The last
+  column is added to an older table by the first migration with a conditional operation.
+- **Conditional operations** (`if_exists`, `if_not_exists`, `create_enum`, extensions). Going up, the
+  database is asked when the operation's turn comes. Its answer goes to `conditional_operations` with the versions
+  row, a line for each: `ran` or `skipped`, and the object (`column notes.body`). Going down, a `skipped` one is
+  not undone. With no line, the replay of the earlier migrations decides; where it cannot, the object is left
+  and `Event::ObjectLeft` says so. Nothing is dropped on a guess.
 - **Lock.** One runner at a time per database: PostgreSQL session advisory lock on a
   dedicated connection, Rails' key (`advisory_lock_id`), so two migrators of one database wait for each other,
   polled every 100 ms. SQLite takes `BEGIN IMMEDIATE` **per migration** on a

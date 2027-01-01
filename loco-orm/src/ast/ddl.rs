@@ -519,14 +519,19 @@ pub enum DdlOp {
         table: String,
         name: String,
     },
+    /// Made only when there is no such type, as in Rails.
     CreateEnum {
         name: String,
         values: Vec<String>,
+        /// The inverse of a `DropEnum` with `if_exists`.
+        undo: bool,
     },
     DropEnum {
         name: String,
         /// `DROP TYPE IF EXISTS`.
         if_exists: bool,
+        /// The inverse of a `CreateEnum`.
+        undo: bool,
     },
     /// `CREATE TYPE .. AS (field type, ..)`, a composite type (PostgreSQL only).
     CreateType {
@@ -564,11 +569,15 @@ pub enum DdlOp {
     /// `CREATE EXTENSION IF NOT EXISTS` (PostgreSQL only).
     EnableExtension {
         name: String,
+        /// The inverse of a `DisableExtension`.
+        undo: bool,
     },
     /// `DROP EXTENSION IF EXISTS`, with `CASCADE` when `cascade` (PostgreSQL only).
     DisableExtension {
         name: String,
         cascade: bool,
+        /// The inverse of an `EnableExtension`.
+        undo: bool,
     },
     /// `CREATE SCHEMA [IF NOT EXISTS]` (PostgreSQL only); `force` first drops it
     /// (`DROP SCHEMA IF EXISTS .. CASCADE`). `force` and `if_not_exists` are exclusive.
@@ -576,11 +585,15 @@ pub enum DdlOp {
         name: String,
         if_not_exists: bool,
         force: bool,
+        /// The inverse of a `DropSchema` with `if_exists`.
+        undo: bool,
     },
     /// `DROP SCHEMA [IF EXISTS] .. CASCADE` (PostgreSQL only).
     DropSchema {
         name: String,
         if_exists: bool,
+        /// The inverse of a `CreateSchema` with `if_not_exists`.
+        undo: bool,
     },
     /// `ALTER SCHEMA .. RENAME TO ..` (PostgreSQL only).
     RenameSchema {
