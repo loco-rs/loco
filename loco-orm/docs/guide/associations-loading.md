@@ -1514,7 +1514,7 @@ wheel.change().set(Wheel::wheelable, WheelWheelable::from(toy.id)).update().on(t
 # Ok(()) }
 ```
 
-A `counter_cache` count (up or down) also moves the parent's lock version, and a parent deleted with its `dependent` children checks its own version first.
+A `counter_cache` count (up or down) also moves the parent's lock version. When a parent is destroyed, its direct `dependent` children leave its count alone, and the `DELETE` of the parent names the version it was read with. A record further down that counts the same parent (a box in a box on the same shelf) does move the version, so the `destroy` is `Error::Stale` and nothing is deleted, as in Rails: give only the direct children the counted key, or leave out the lock version.
 
 ## 96. A through writer reads its link with the link's scope
 

@@ -2635,7 +2635,7 @@ where
     let op = if delta < 0 { BinOp::Sub } else { BinOp::Add };
     let mut sets = vec![(column, base.binary(op, Node::Bind(amount)))];
     // Rails' counter updates (up and down) move the parent's lock version too. A parent being
-    // deleted checks its own version before its dependents count down (`delete_in`).
+    // soft-deleted checks its own version before its dependents count down (`delete_body`).
     if let Some(moved) = lock_moved(crate::facts::facts::<P>())
         && moved.0 != column
     {
@@ -2762,13 +2762,23 @@ where
             for child in &children {
                 graph::before_remove::<R>(source, Member::Stored(child))?;
             }
+            // A soft-deleted owner stays, and so does its count.
+            let owner_key = match R::hops().as_slice() {
+                [hop] if really && R::KIND != "belongs_to" => Some((hop.to_col, hop.rest)),
+                _ => None,
+            };
             for child in &children {
                 // Rails sets `destroyed_by_association` for a has_one / has_many dependent only; a
                 // belongs_to `dependent: :destroy` destroys its target as itself (belongs_to_association.rb).
-                // `delete_mode` boxes: a cascade is recursive (owner, children, grandchildren), and in
+                // `delete_boxed` boxes: a cascade is recursive (owner, children, grandchildren), and in
                 // a debug build each level's inline future outgrew a 2 MB stack.
-                delete_mode::<R::Target, E>(child, db, really, Some(R::KIND != "belongs_to"))
-                    .await?;
+                let how = DestroyMode {
+                    force: really,
+                    assoc: Some(R::KIND != "belongs_to"),
+                    present: false,
+                    owner_key,
+                };
+                delete_boxed(child, Erased::new(db), how).await?;
             }
             for child in &children {
                 graph::after_remove::<R>(source, Member::Stored(child))?;
@@ -5904,6 +5914,9 @@ struct DestroyMode {
     /// A row that is not there is `Error::NotFound`. Without it the destroy goes on as Rails' does: the
     /// `after_destroy` callbacks run, no counter moves and no commit callback follows.
     present: bool,
+    /// The key columns that name the owner whose delete takes this record with it (the first, and the pairs
+    /// after it as in [`Hop`](crate::load::Hop)): the owner's counter is left alone.
+    owner_key: Option<(&'static str, &'static [(&'static str, &'static str)])>,
 }
 
 /// The `destroy` of a record the caller names: a row that is not there is `Error::NotFound`.
@@ -5915,6 +5928,7 @@ const NAMED: DestroyMode = DestroyMode {
     force: false,
     assoc: None,
     present: true,
+    owner_key: None,
 };
 
 /// The destroy of a record the framework loaded, one of several or of an association: the destroy of another one may
@@ -5945,6 +5959,53 @@ pub(crate) async fn force_delete_record<M: Keyed, E: Executor>(record: &M, db: &
 /// The table name a force delete leaves in the transaction's `deleting` list, so the
 /// `dependent` cascade under it really deletes.
 const FORCING: &str = "\0force";
+
+/// The name of the entry the transaction's `deleting` list ends with while a record counts its parents down:
+/// the key columns of the owner it goes with.
+const OWNED: &str = "\0owned";
+
+/// Whether the parent that `columns` name is the owner whose delete takes the record with it. Rails'
+/// `destroy_row` passes over that counter (`destroyed_by_association`), so the owner's version does not move either.
+#[doc(hidden)]
+pub fn counts_with_owner<E: Executor>(delta: i8, columns: &[&str], db: &E) -> bool {
+    delta < 0
+        && db.__deleting().is_some_and(|rows| {
+            rows.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .last()
+                .is_some_and(|(table, key)| *table == OWNED && *key == columns.join(","))
+        })
+}
+
+/// Count the parents of a destroyed record down, all but the owner that goes with it.
+async fn count_down(
+    count: steps::CountParents,
+    record: &dyn Destroys,
+    db: &Erased<'_>,
+    how: DestroyMode,
+) -> Result<()> {
+    let lock = |rows: &crate::exec::DeletingRows, entry: Option<String>| {
+        let mut rows = rows
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        match entry {
+            Some(columns) => rows.push((OWNED, columns)),
+            None => drop(rows.pop()),
+        }
+    };
+    let owner = db.__deleting().zip(how.owner_key);
+    if let Some((rows, (first, rest))) = owner {
+        let columns: Vec<_> = std::iter::once(first)
+            .chain(rest.iter().map(|(_, to)| *to))
+            .collect();
+        lock(rows, Some(columns.join(",")));
+    }
+    let done = count(record, None, -1, true, *db).await;
+    if let Some((rows, _)) = owner {
+        lock(rows, None);
+    }
+    done
+}
 
 /// Whether the cascade this executor runs belongs to a delete that removes rows for real:
 /// a `force_destroy`, or the delete of a model that is not soft.
@@ -5985,6 +6046,7 @@ fn delete_mode<'a, M: Keyed, E: Executor>(
         force,
         assoc,
         present: false,
+        owner_key: None,
     };
     delete_boxed(record, Erased::new(db), how)
 }
@@ -6158,10 +6220,10 @@ async fn delete_body(
     let mut callbacks = kind
         .hooked
         .then(|| row::Destroying::of(record, by_association));
-    // Rails skips the count for a parent being destroyed; here the parent's own version is
-    // checked first, and its `DELETE` no longer names it, because its dependents' counts
-    // down move it.
-    let checked = kind.dependents && model.lock_version.is_some();
+    // A soft-deleted parent stays, so its dependents count it down and move its version: it is
+    // checked first, and the `UPDATE` no longer names it. A `DELETE` names it, as in Rails: a direct dependent
+    // leaves the parent's count alone, and whatever else moved the version makes the delete stale.
+    let checked = soft.is_some() && kind.dependents && model.lock_version.is_some();
     // Rails runs `dependent: :destroy` as a `before_destroy` callback at the place the association
     // is declared, and the associations come first: the owner's own `before_destroy` callbacks see
     // the dependents already gone (a halt then takes them back with the savepoint). A chain
@@ -6183,7 +6245,7 @@ async fn delete_body(
     if checked {
         let mut ast = SelectAst::new(model.table, Vec::new());
         ast.and_filter(record_filter(record));
-        // The `DELETE` below no longer names the version, so nobody may write the row in between.
+        // The `UPDATE` below no longer names the version, so nobody may write the row in between.
         // SQLite's write transaction already keeps them out.
         if db.dialect() == Dialect::Postgres {
             ast.lock = Some(crate::ast::LockAst {
@@ -6254,7 +6316,7 @@ async fn delete_body(
             // A force delete of a row already marked: its counters moved down at the soft delete.
             let counted = kind.counts && (soft.is_some() || !already_marked(record));
             if let Some(count) = kind.count_parents.filter(|_| counted) {
-                count(record, None, -1, true, *db).await?;
+                count_down(count, record, db, how).await?;
             }
             if let Some(cascade) = kind.cascade_after {
                 cascade(record, *db).await?;

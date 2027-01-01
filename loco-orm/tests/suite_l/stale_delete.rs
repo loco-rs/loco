@@ -146,7 +146,7 @@ async fn a_stale_record_is_not_deleted() {
         assert!(left(kid.id, db).await);
         assert_eq!(count(&owner, db).await, 1);
 
-        // An owner with dependents is checked before they go, and nobody may write it after.
+        // The `DELETE` of an owner names its version, after its dependents went: they come back.
         let stale_owner = Owner::find(owner.id).on(db).await.unwrap();
         Owner::filter(Owner::id.eq(owner.id))
             .change()
@@ -158,12 +158,11 @@ async fn a_stale_record_is_not_deleted() {
         let (gone, sent) = capture_queries(stale_owner.destroy()).on(db).await;
         assert!(matches!(gone, Err(Error::Stale { .. })), "{gone:?}");
         assert!(left(kid.id, db).await);
-        let check = sent
-            .queries
-            .iter()
-            .find(|s| s.contains("lock_version"))
-            .unwrap();
-        assert_eq!(check.contains("FOR UPDATE"), !lite, "{check}");
+        let last = sent.queries.iter().rfind(|s| s.starts_with("DELETE"));
+        assert!(
+            last.unwrap().contains(r#""sd_owners"."lock_version" = "#),
+            "{last:?}"
+        );
 
         // A soft delete marks the row under the same check, and moves the version.
         let note = Note::new().set(Note::n, 1).create().on(db).await.unwrap();

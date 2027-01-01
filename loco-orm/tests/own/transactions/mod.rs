@@ -25,6 +25,7 @@ mod handles;
 mod held;
 mod hooked;
 mod in_hand;
+mod nested;
 mod options;
 mod parents;
 mod pins;

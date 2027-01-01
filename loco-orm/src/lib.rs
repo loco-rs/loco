@@ -482,8 +482,8 @@ pub mod __private {
     pub use crate::write::{__validate_entries, NestedMany};
     pub use crate::write::{cast_enum, CastInput};
     pub use crate::write::{
-        count_parent, count_parent_on, count_parent_on_touch, count_parent_touch, insert,
-        insert_only, insert_saved, run_dependent, run_dependent_async,
+        count_parent, count_parent_on, count_parent_on_touch, count_parent_touch,
+        counts_with_owner, insert, insert_only, insert_saved, run_dependent, run_dependent_async,
         run_dependent_async_ensuring, run_dependent_habtm, run_dependent_through, stored_size,
         touch_children, touch_parent, touch_parent_on, unique_rows, unique_taken, unique_value,
         valid_record_in, validate_new, validate_new_with, Assoc, Attached, Belongs, BelongsBoth,

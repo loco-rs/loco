@@ -477,6 +477,13 @@ impl Generator<'_> {
                     quote! { &[] }
                 };
                 let merged = relation.touch;
+                let columns = std::iter::once(&fk).chain(&relation.foreign_key_rest).map(|ident| {
+                    self.fields
+                        .iter()
+                        .find(|f| f.ident == *ident)
+                        .map_or_else(|| ident.to_string(), |f| f.column.clone())
+                });
+                let with_owner = quote!(#p::counts_with_owner(__delta, &[#(#columns),*], db));
                 if !relation.foreign_key_rest.is_empty() {
                     let new = composite_fk_key(p, relation, &quote!(self));
                     let was = composite_fk_key(p, relation, &quote!(__old));
@@ -493,6 +500,7 @@ impl Generator<'_> {
                                     }
                                 }
                                 (0, ::core::option::Option::None) => {}
+                                _ if #with_owner => {}
                                 (__sign, _) => {
                                     #p::count_parent::<#target, _>(__column, __new, i64::from(__sign), db).await?;
                                 }
@@ -523,6 +531,7 @@ impl Generator<'_> {
                                     }
                                 }
                                 (0, ::core::option::Option::None) => {}
+                                _ if #with_owner => {}
                                 (__sign, _) => {
                                     __count_on(__new, i64::from(__sign)).await?;
                                 }
@@ -550,6 +559,7 @@ impl Generator<'_> {
                                 }
                             }
                             (0, ::core::option::Option::None) => {}
+                            _ if #with_owner => {}
                             (__sign, _) => {
                                 __count(__new, i64::from(__sign)).await?;
                             }
@@ -566,6 +576,7 @@ impl Generator<'_> {
                 let ident = &field.ident;
                 let key_enum = &morph.key_enum;
                 let morph_touch = morph.touch;
+                let key_columns = morph.key_columns(&field.column);
                 let touch_columns = &morph.touch_columns;
                 let arms = |delta: Tokens| {
                     morph
@@ -624,6 +635,7 @@ impl Generator<'_> {
                             }
                         }
                         (0, ::core::option::Option::None) => {}
+                        _ if #p::counts_with_owner(__delta, &[#(#key_columns),*], db) => {}
                         (__sign, _) => {
                             if let ::core::option::Option::Some(__now) = #current {
                                 match __now {
