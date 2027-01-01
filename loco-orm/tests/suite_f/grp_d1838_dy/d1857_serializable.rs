@@ -76,6 +76,41 @@ fn nil_included_relation_has_no_key() {
     assert_eq!(json, r#"{"id":1}"#);
 }
 
+/// Rails writes an association only when `include:` names it, loaded or not, on every level.
+#[test]
+fn a_loaded_relation_that_is_not_included_is_left_out() {
+    #[derive(serde::Serialize)]
+    struct LoadedPost<'a> {
+        id: i64,
+        author: &'a Author,
+    }
+    #[derive(serde::Serialize)]
+    struct LoadedAuthor<'a> {
+        #[serde(flatten)]
+        author: &'a Author,
+        posts: Vec<LoadedPost<'a>>,
+    }
+    let a = Author {
+        id: Id::new(2),
+        name: "bo".into(),
+    };
+    let posts = vec![LoadedPost { id: 1, author: &a }];
+    let loaded = LoadedAuthor { author: &a, posts };
+    let view = || Serializable::<_, Author>::of(&loaded);
+    assert_eq!(view().to_json().unwrap(), r#"{"id":2,"name":"bo"}"#);
+    assert_eq!(
+        view().except(Author::id).to_json().unwrap(),
+        r#"{"name":"bo"}"#
+    );
+    assert_eq!(
+        view()
+            .include(Author::posts, Spec::new())
+            .to_json()
+            .unwrap(),
+        r#"{"id":2,"name":"bo","posts":[{"id":1}]}"#
+    );
+}
+
 #[derive(serde::Serialize, serde::Deserialize)]
 #[model(table_name = "d1857_m_authors")]
 pub struct MAuthor {

@@ -28,8 +28,9 @@
 //!
 //! Rails semantics are kept: `only` beats `except`; an STI subtype's inheritance column is left
 //! out unless asked for; an included relation is filtered by its own [`Spec`], never by the
-//! parent's. The output keeps the key order of the serde output (the columns, then one key per
-//! loaded relation), which `serde_json::Value` cannot, so the text is filtered structurally.
+//! parent's, and a relation that is loaded but not included is left out. The output keeps the key
+//! order of the serde output (the columns, then one key per included relation), which
+//! `serde_json::Value` cannot, so the text is filtered structurally.
 
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -118,6 +119,8 @@ struct Spec2 {
     methods: Vec<(String, MethodFn)>,
     /// The inheritance column of the level's model, left out by default.
     hidden: Option<&'static str>,
+    /// The names of the model's relations. A loaded one is written only when it is included.
+    relations: Vec<&'static str>,
     /// The model's columns in table order: the key order of the object (Rails `attribute_names`).
     columns: Vec<&'static str>,
 }
@@ -203,6 +206,7 @@ impl<M: Model> Spec<M> {
             include: self.include,
             methods: self.methods,
             hidden: M::__sti_default().map(|(column, _)| column),
+            relations: M::__relation_infos().iter().map(|r| r.name).collect(),
             columns: M::COLUMNS.iter().map(|c| c.name).collect(),
         }
     }
@@ -365,7 +369,7 @@ impl<'a, T: Serialize, M: Model> Serializable<'a, T, M> {
     }
 
     /// The JSON text: the columns left by the options, then the `method` values, then one key
-    /// per loaded relation.
+    /// per included relation.
     ///
     /// # Errors
     /// [`Error::Configuration`] when the value cannot be serialized to JSON (a serde error,
@@ -607,7 +611,10 @@ fn filter(node: &mut Node, spec: &Spec2) {
             let columns_kept = |key: &str| {
                 let name = key.trim_matches('"');
                 if spec.only.is_empty() {
-                    !spec.no_columns && !spec.except.contains(&name) && spec.hidden != Some(name)
+                    !spec.no_columns
+                        && !spec.except.contains(&name)
+                        && spec.hidden != Some(name)
+                        && (!spec.relations.contains(&name) || spec.columns.contains(&name))
                 } else {
                     spec.only.contains(&name)
                 }

@@ -1665,7 +1665,8 @@ A `Serializable` is itself `Serialize`, so a hand-written `Serialize` can hand o
 `include_root` is true. `ValidationErrors` serializes as Rails' `errors.to_json`: `{"name":["can't be blank"]}`.
 
 `only` beats `except`; an STI model's inheritance column is left out unless you ask for it; an included
-relation is filtered by its own `Spec`, never the parent's. `.root("author")` wraps the object under a key and
+relation is filtered by its own `Spec`, never the parent's. A relation that is loaded but not
+included is left out. `.root("author")` wraps the object under a key and
 `to_json_list(&authors, &spec, root)` renders a list. A relation that is nil has no key (an empty
 collection stays `[]`), as in Rails. A `Json<T>` column embeds its document; for Rails' time and decimal shapes mark the
 field `#[serde(serialize_with = "loco_orm::serializable::timestamp")]` (`.000Z`) or `decimal_opt` (`"12.5"`). A `Serialized<T>` column writes the
