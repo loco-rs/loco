@@ -162,7 +162,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - A read-only `eval` or `console` refuses requests other than `GET`, `HEAD` and `OPTIONS`. In it, the queue, cache, storage and database connections that the app makes with Loco's own functions refuse writes too, also in `Hooks::after_context`.
 - A job whose worker died is run again, by default, so a job may run twice; after 3 recoveries it is marked failed. A worker stops on `SIGTERM` and puts the jobs still running back in the queue.
 - `perform_later` and `deliver_later` inside `transaction(..)` reach the queue after the commit, and a rollback drops them. Code that waits for such a job inside the block waits forever.
-- `PgQueue`, `SqliteQueue`, `RunOpts` and the queue configs have new fields. After upgrading, run `cargo loco jobs requeue` once every old worker has stopped.
+- `PgQueue`, `SqliteQueue`, `RunOpts` and the queue configs have new fields. After upgrading, run `cargo loco jobs requeue` once every old worker has stopped and before a worker of 2.0 starts: it also takes the jobs that a live worker is running, which then run twice.
 - The hex signature of Loco's own webhooks must be lower case, as Loco writes it. The webhook extractor refuses `+` in hex.
 - The password reset mail that `loco new` and `generate authentication` write is sent by a job that carries the address, so the queue never holds the token.
 - `perform_later` of a job that `Hooks::jobs` does not list is an error in every worker mode, also when another app's worker runs the job.
