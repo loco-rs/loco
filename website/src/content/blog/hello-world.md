@@ -60,7 +60,7 @@ If you're happy with Ruby, use Rails. Don't spend time looking elsewhere because
 
 * You'll get **Rust's safety, strong typing, fantastic concurrency models, and super super stable libraries and ecosystem**. Build once, then forget about it.
 * Deployment is copying a **single binary** over to a server.
-* You'll be getting **an order of 100,000 requests/sec** without any effort. And 50k requests/sec with database calls. You will never need more than a couple servers. Heck, you can deploy on a Rasberry Pi and be happy..
+* **Rust is fast without any effort on your part.** You can go a long way on a server or two.
 
 ## The One Person Framework
 
@@ -84,7 +84,7 @@ For example, one person team, or one person company:
 
 Loco is the one person framework for **indy hackers, hobbyists, and startups**.
 
-With around **20mb of a deploy binary, and 50k requests/sec** - all you need is a single small/medium server, Postgres or Sqlite and an internet connection. Startups should be cheap!
+With **a single binary to deploy**, all you need is a small or medium server, Postgres or Sqlite and an internet connection. Startups should be cheap!
 
 
 Get started with [Loco](https://loco.rs) today!
