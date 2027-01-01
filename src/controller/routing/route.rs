@@ -534,7 +534,8 @@ impl Route {
     /// outermost one.
     #[cfg(feature = "auth")]
     pub(crate) fn allow_unauthenticated(&mut self) {
-        let closed = |layer: &LayerFn| layer.name() == "RequireAuthentication";
+        let require = std::any::type_name::<crate::auth::RequireAuthentication>();
+        let closed = |layer: &LayerFn| layer.name() == require;
         if !self.open && !self.layers.iter().any(closed) {
             self.open = true;
             let mark = axum::Extension(crate::auth::AllowUnauthenticated);
