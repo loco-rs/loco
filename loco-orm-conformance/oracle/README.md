@@ -190,35 +190,35 @@ items marked volatile; "opaque" counts items holding an `__opaque` value.
 | area | files | tests ran | passed in Rails | skipped | flaky/unstable | assertions | volatile | opaque |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | arel (compiles; 446 tests produced SQL) | 59 | 772 | 771 | 0 | 0 | 1099 | 12 | 0 |
-| activemodel | 58 | 1100 | 1100 | 0 | 0 | 3380 | 9 | 3 |
-| sqlite / adapters | 48 | 567 | 555 | 12 | 0 | 2593 | 22 | 152 |
-| sqlite / associations | 32 | 2313 | 2312 | 1 | 0 | 5627 | 322 | 24 |
+| activemodel | 58 | 1100 | 1100 | 0 | 0 | 3380 | 9 | 2 |
+| sqlite / adapters | 48 | 567 | 555 | 12 | 0 | 2593 | 22 | 145 |
+| sqlite / associations | 34 | 2339 | 2338 | 1 | 0 | 5683 | 325 | 25 |
 | sqlite / attributes | 29 | 641 | 640 | 1 | 0 | 1731 | 98 | 67 |
 | sqlite / callbacks | 4 | 94 | 94 | 0 | 0 | 185 | 12 | 1 |
-| sqlite / encryption | 29 | 218 | 218 | 0 | 0 | 908 | 428 | 22 |
+| sqlite / encryption | 29 | 218 | 218 | 0 | 0 | 908 | 428 | 17 |
 | sqlite / fixtures | 7 | 396 | 384 | 12 | 0 | 1403 | 82 | 141 |
 | sqlite / migrations | 32 | 841 | 830 | 11 | 0 | 2584 | 39 | 21 |
-| sqlite / misc | 19 | 443 | 442 | 1 | 0 | 963 | 127 | 16 |
+| sqlite / misc | 21 | 447 | 446 | 1 | 0 | 971 | 127 | 20 |
 | sqlite / persistence | 18 | 692 | 688 | 4 | 0 | 1851 | 224 | 7 |
 | sqlite / querying | 41 | 2069 | 2067 | 2 | 0 | 4541 | 328 | 65 |
 | sqlite / serialization | 9 | 118 | 118 | 0 | 0 | 273 | 10 | 0 |
 | sqlite / transactions | 3 | 128 | 128 | 0 | 0 | 377 | 13 | 8 |
 | sqlite / validations | 9 | 142 | 141 | 1 | 0 | 342 | 5 | 0 |
-| **sqlite total** | 280 | 8662 | 8617 | 45 | 0 | 23378 | 1710 | 524 |
-| postgres / adapters | 89 | 1099 | 1097 | 0 | 0 | 4045 | 77 | 203 |
-| postgres / associations | 32 | 2313 | 2313 | 0 | 0 | 5631 | 343 | 24 |
+| **sqlite total** | 284 | 8692 | 8647 | 45 | 0 | 23442 | 1713 | 517 |
+| postgres / adapters | 89 | 1099 | 1097 | 0 | 0 | 4045 | 77 | 196 |
+| postgres / associations | 34 | 2339 | 2339 | 0 | 0 | 5687 | 346 | 25 |
 | postgres / attributes | 29 | 651 | 650 | 1 | 0 | 1764 | 103 | 67 |
 | postgres / callbacks | 4 | 94 | 94 | 0 | 0 | 185 | 5 | 1 |
-| postgres / encryption | 29 | 218 | 218 | 0 | 0 | 908 | 452 | 22 |
+| postgres / encryption | 29 | 218 | 218 | 0 | 0 | 908 | 452 | 17 |
 | postgres / fixtures | 7 | 402 | 392 | 10 | 0 | 1440 | 81 | 144 |
 | postgres / migrations | 32 | 983 | 980 | 3 | 0 | 3060 | 15 | 23 |
-| postgres / misc | 19 | 442 | 439 | 3 | 0 | 959 | 129 | 17 |
+| postgres / misc | 21 | 446 | 443 | 3 | 0 | 967 | 129 | 21 |
 | postgres / persistence | 18 | 703 | 699 | 4 | 0 | 1874 | 230 | 7 |
 | postgres / querying | 41 | 2074 | 2071 | 3 | 0 | 4554 | 334 | 56 |
 | postgres / serialization | 9 | 149 | 149 | 0 | 0 | 332 | 11 | 0 |
 | postgres / transactions | 3 | 150 | 150 | 0 | 0 | 443 | 9 | 9 |
 | postgres / validations | 9 | 143 | 143 | 0 | 0 | 345 | 5 | 0 |
-| **postgres total** | 321 | 9421 | 9395 | 24 | 0 | 25540 | 1794 | 573 |
+| **postgres total** | 325 | 9451 | 9425 | 24 | 0 | 25604 | 1797 | 566 |
 
 No SQLite test fails. The two PostgreSQL tests that do not pass are `test_optimizer_hints` and
 `test_optimizer_hints_is_sanitized` in `adapters/postgresql/optimizer_hints_test.rb`: PostgreSQL 18
