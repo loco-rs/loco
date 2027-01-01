@@ -39,7 +39,7 @@ and a guessed name fails as "no method named X". Check this table, then
 | `.order_by_desc(Post::id)` | `.order(Post::id.desc())` |
 | `Post::find_by_id(id)` | `Post::find(id)` — errors `NotFound` on a miss |
 | `post.destroy!()`, `post.save!` | `post.destroy()`: a write under its Rails name is the bang form and returns `Result` |
-| `post.destroy()` expecting `false` back | `post.try_destroy()` → `Ok(false)` when a `restrict` relation refuses |
+| `post.destroy()` expecting `false` back | `post.try_destroy()` → `Ok(false)` when a `restrict_with_error` relation refuses |
 | `Post::first!()`, `.take!()` | `.first_or_fail()`, `.take_or_fail()`; `first()` answers `Option` |
 | `post.comments()`, `comment.post()` | `post.related(Post::comments)`, `comment.related(Comment::post)`: a relation is a constant, not a method, unless it was loaded with `.includes(..)` |
 | `TestApp<App>` in a test helper | `TestApp`; only `boot_test::<App>()` names the app |

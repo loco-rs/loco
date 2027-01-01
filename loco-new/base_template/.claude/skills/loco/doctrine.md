@@ -129,7 +129,8 @@ Rails raises and a rescue handler turns it into a 500. Loco returns
 - Rust has no `!` or `?` in method names, so the ORM spells Rails names one way:
   - a write under its Rails name raises in Rails and returns `Result` here
     (`destroy` is `destroy!`, `create` is `create!`); the Rails non-bang
-    that answers `false` is `try_` (`try_destroy`);
+    is `try_`: `try_destroy` answers `Ok(false)` when a `restrict_with_error`
+    relation refuses, and an error when `before_destroy` aborts;
   - a finder under its Rails name answers `Option`; the bang finder is
     `_or_fail` (`first_or_fail` is `first!`, `take_or_fail` is `take!`);
   - a bang that writes at once is `_now` (`increment_now` is `increment!`,
@@ -192,7 +193,7 @@ possible and Loco took another one.
 | **Models** | | |
 | `User.find_by_email(..)` | `User::find_by(User::email.eq(..))`, or a finder you write | Rust: no `method_missing` |
 | `post.title = ..; post.save` | `post.change().set(Post::title, ..).update()` | Choice: a record is a plain value, so a changed field cannot be mistaken for a saved one |
-| `save` answers `false`, `save!` raises | `create`/`update`/`destroy` return `Result`; `try_destroy` answers `false` | Rust: no `!` in a method name, and no exceptions |
+| `save` answers `false`, `save!` raises | `create`/`update`/`destroy` return `Result`; `try_destroy` answers `Ok(false)` when a `restrict_with_error` relation refuses | Rust: no `!` in a method name, and no exceptions |
 | `first` / `first!` | `first()` / `first_or_fail()` | Rust: the same |
 | `where(age: 18..)`, `in: [..]` | `User::filter(User::age.ge(18))`, `.in_list(..)`; in a rule, `in_range` and `when` for `in:` and `if:` | Rust: `where`, `in` and `if` are keywords |
 | `validates :password, confirmation: true` | `#[validate(confirmation)]` on the field and a `#[transient]` field `<name>_confirmation` | The same |
