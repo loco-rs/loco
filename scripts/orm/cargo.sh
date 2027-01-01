@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # The only way ORM work invokes cargo: one toolchain, one target dir, one build at a time.
 set -euo pipefail
-L=/home/user/loco
+# The main checkout, also from a worktree of it.
+here=$(cd "$(dirname "$0")/../.." && pwd)
+L=$(git -C "$here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+L=$(dirname "${L:-$here/.git}")
 # A git worktree gets its own target dir: worktrees sharing one target clobber each
 # other's workspace-member builds (same package id, different sources), so a test
 # can run against another worktree's manifest/traces. Builds still serialise on
