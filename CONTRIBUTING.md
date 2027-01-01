@@ -61,6 +61,18 @@ rustup default stable
 Just clone the project and run `cargo test`.
 You can see how we test in [.github/workflows](.github/workflows/)
 
+#### Editing and testing quickly
+While you edit, use [cargo-faster](https://github.com/jondot/cargo-faster). After a first full build it compiles only what you changed:
+```sh
+cargo faster check -p loco-orm
+cargo faster test -p loco-core --lib -- <filter>
+```
+
+- Keep the options and the environment the same from run to run. Only the test filter may change; anything else starts with a full build.
+- Run tests through `cargo faster test`. The test program in `target/faster` does not hold your latest edits.
+- Use plain `cargo` for release builds, doc tests, tests of compile errors and timings.
+- Before you push, run the tests once more with plain `cargo test`.
+
 #### Snapshots
 We use [insta](https://github.com/mitsuhiko/insta) for snapshot testing, which helps us detect changes in output formats and behavior. To work with snapshots:
 

@@ -14,7 +14,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 `use loco_rs::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AppContext`, `Authentication`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `FilteredDebug`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `PaginationUpTo`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `RateLimit`, `Record`, `RemoteIP`, `RequestId`, `RequireAuthentication`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `RouteTable`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `header`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
+`AppContext`, `Authentication`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `FilteredDebug`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `PaginationUpTo`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `RateLimit`, `Record`, `RemoteIP`, `RequestId`, `RequireAuthentication`, `RequireUser`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `RouteTable`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `header`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
 
 ## `loco_rs::testing::prelude`
 
@@ -232,11 +232,17 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **AllowUnauthenticated** — Put in a request's extensions, outside [`RequireAuthentication`], it opens
 - `struct` **Authenticated** — The service of [`RequireAuthentication`]
 - `struct` **Authentication** — How the app tells who is signed in: its user model
+- `struct` **Permitted** — The service of [`RequireUser`]
 - `struct` **RequireAuthentication** — Answers a signed-out request instead of the routes it is layered on: the
+- `struct` **RequireUser** — Answers a request instead of the routes it is layered on unless its user
 
 ### `Authentication`
 
 - `fn` **by**`() -> Self` — Signed in means that `U` loads
+
+### `RequireUser<U>`
+
+- `fn` **that**`(may: _) -> Self` — Lets through the users for whom `may` is true
 ## `auth::cookies` (needs feature `auth`)
 
 - `struct` **CookieOptions**` { secure: bool, max_age: Option<u64> }` — Cookie attributes Loco applies to the cookies it sets: `Path=/`,

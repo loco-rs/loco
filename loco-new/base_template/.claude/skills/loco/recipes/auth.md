@@ -88,6 +88,25 @@ fn authentication() -> loco_rs::auth::Authentication {
 - A signed-out request is answered before the handler: a browser is sent to
   `auth.session.sign_in_path?return_to=..` when that is set, the rest get `401`.
 
+To let in only some users (an admin area), give the scope a test on the user.
+One who is signed in and fails it gets `403`, a signed-out request the same
+answer as above:
+
+```rust
+// src/routes.rs
+pub fn draw(routes: &mut RouteSet) {
+    routes.scope("/admin", |admin| {
+        admin.layer(RequireUser::that(|user: &User| user.admin));
+        admin.resources(resources!(controllers::posts, only: [index]));
+    });
+}
+```
+
+`admin` is a column you add yourself:
+`cargo loco generate migration AddAdminToUsers admin:bool!`, `.default(false)`
+on it in the migration, and `pub admin: bool` on the model. A test that needs
+the record goes in the handler: `Err(Error::CustomError(StatusCode::FORBIDDEN, ErrorDetail::new("forbidden", "..")))`.
+
 ## Who is signed in
 
 ```rust

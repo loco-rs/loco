@@ -347,6 +347,7 @@ order; most of these disappear a step at a time.
 | ``field `key` collides with a model verb`` | `key`, `count`, `first`, `last`, `all`, `ids`, `query`, `change` and others are methods of a model. Rename the field, keep the column: `#[column(name = "key")] pub lookup_key: String`. |
 | `duplicate definitions with name active` (E0592), then `multiple active found` (E0034) wherever the column is used | A method has the name of a column, and `Post::active` is the column. Rename the method. |
 | `` expected `Vec<Post>`, found `Vec<LoadedPost<..>>` `` (E0308) | The query has `.includes(Post::user)`. Return `Vec<post::With<(post::user,)>>`; in another file, `use super::post::{post, Post};`. |
+| `` cannot find `comment` in `super` `` (E0433) at `#[model]` with `has_many(.., as = ..)` or `inverse_of = ..` | Import the other model's module too; `#[model]` makes it next to the struct: `use super::comment::{comment, Comment};`. |
 | `no method named user found for struct Post` (E0599) after `.includes(Post::user)` | The function between returns `Post`, which has no loaded relations. Return the type of the row above. |
 | `expected an expression` at `inclusion(in = [..])` | The list comes first, without a name: `inclusion(["draft", "live"], message = "..")`. |
 | `` expected `u64`, found `i64` `` at `.count()` (E0308) | `count()` gives an `i64`. |
