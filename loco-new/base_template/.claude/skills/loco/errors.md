@@ -41,6 +41,8 @@ and a guessed name fails as "no method named X". Check this table, then
 | `post.destroy!()`, `post.save!` | `post.destroy()`: a write under its Rails name is the bang form and returns `Result` |
 | `post.destroy()` expecting `false` back | `post.try_destroy()` → `Ok(false)` when a `restrict` relation refuses |
 | `Post::first!()`, `.take!()` | `.first_or_fail()`, `.take_or_fail()`; `first()` answers `Option` |
+| `post.comments()`, `comment.post()` | `post.related(Post::comments)`, `comment.related(Comment::post)`: a relation is a constant, not a method, unless it was loaded with `.includes(..)` |
+| `TestApp<App>` in a test helper | `TestApp`; only `boot_test::<App>()` names the app |
 | `post.increment!(..)`, `toggle!` | `post.increment_now(Post::views, 1)`, `toggle_now(..)` |
 | `post.is_new()`, `post.is_persisted()` | nothing to ask: a `Post` was read from the database, and a new row is a `Post::new()..` that `create()` turns into one. `find_or_initialize_by` answers either, and that value has `new_record()` and `persisted()` |
 | `change.is_changed()` | `post.change().set(..).has_changes_to_save()`: a predicate drops `?`, not adds `is_` |
@@ -115,6 +117,11 @@ problem. Without it you are guessing. The usual underlying causes:
   Write a struct in `src/views/`, and send `format::json(PostView::new(&post))`.
 - a parameter type that is not an extractor at all
 
+The same error comes with "implementation of `Send` is not general enough" when
+`transaction_with(opts, async |_tx| ..)` borrows a local of the handler. Write
+`transaction(async |_tx| ..)`, `ctx.db.transaction_with(opts, async |_tx| ..)`, or
+move the local in with `async move |_tx| ..`.
+
 ## 4. "`AppContext: FromRef<()>` is not satisfied" / state type mismatch
 
 `#[debug_handler]` reads the state type from a `State<..>` argument and assumes
@@ -168,6 +175,10 @@ The same `?` family, at runtime rather than compile time:
 |---|---|
 | `delete_all on a query with no filter would write every row; call .all_rows() to mean it` | `Post::query().delete_all()` (or `update_all`), or a `.filter(None)` that added nothing. Add `.all_rows()` if every row is meant. |
 | `NotFound` from `find` / `.required()` | `find` errors on a miss; `find_by` and `first` answer `Option`. In a handler `.or_404()?` (or `?` on the `NotFound`) is a 404. |
+
+**"type annotations needed" (E0282, E0283)** at the end of an `async` block or
+closure that uses `?`, such as `Ok(())` in `db.transaction(..)`: nothing names
+the error type. Write it there: `Ok::<_, loco_rs::Error>(())`.
 
 ## 7. Your model does not have the field you just added
 

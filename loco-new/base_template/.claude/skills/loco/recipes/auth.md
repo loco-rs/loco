@@ -83,7 +83,8 @@ fn authentication() -> loco_rs::auth::Authentication {
 - `Hooks::authentication` names the user model the layer loads. Without it any
   id in the session counts as signed in.
 - On one group of routes: `routes.scope("/admin", |admin| { admin.layer(RequireAuthentication); .. })`,
-  and `admin.allow_unauthenticated(|admin| ..)` opens some of them.
+  and `admin.allow_unauthenticated(|admin| ..)` opens some of them. It works
+  inside an open block too: there the scope with the layer stays closed.
 - A signed-out request is answered before the handler: a browser is sent to
   `auth.session.sign_in_path?return_to=..` when that is set, the rest get `401`.
 

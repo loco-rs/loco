@@ -135,11 +135,6 @@ const RequireAdmin: axum::Extension<()> = axum::Extension(());
 === recipes/endpoint.md: Format(respond_to)
 use crate::{models::post::Post, views::posts::PostView};
 {{snippet}}
-=== recipes/endpoint.md: unauthorized("bad token")
-fn body(title: String, token: String, expected: String, found: bool) -> Result<Response> {
-{{snippet}}
-format::empty()
-}
 === recipes/endpoint.md: there is nothing to add
 use crate::models::user::User;
 async fn body(id: i64) -> Result<Response> {

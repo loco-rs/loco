@@ -21,7 +21,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 `use loco_rs::orm::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Current`, `Date`, `Db`, `DbBoolEnum`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EachValidator`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `ModelName`, `ModelValidator`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `console`, `cte`, `db_enum`, `model`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`, `transaction`, `transaction_with`
+`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Current`, `Date`, `Db`, `DbBoolEnum`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EachValidator`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `ModelName`, `ModelValidator`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `WithCount`, `Writes`, `Yaml`, `_`, `alias`, `console`, `cte`, `db_enum`, `model`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`, `transaction`, `transaction_with`
 
 ## `loco_rs::orm`
 
@@ -126,6 +126,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `enum` **TransactionKind** — Whether a transaction event is a real transaction or a savepoint
 - `enum` **TransactionOutcome** — How a transaction ended (Rails' `transaction.active_record` `:outcome`)
 - `struct` **TxOptions** — What a transaction starts with
+- `struct` **ValidationErrors** — Validation failures, one entry per column or, for a rule that is not about one column, per name…
 - `fn` **aggregate_of**`() -> AggregateInfo` — Rails' `Model.reflect_on_aggregation(:name)` for the value type `V`
 - `macro` **alias** — Declare a table alias: `alias!(pub Manager = Employee as "managers");` is a type `Manager` that…
 - `fn` **correlate_alias**`() -> Correlated<O, (A, O)>` — A correlated subquery over the table of alias `A`, read under the alias's name, that may also read…
@@ -1014,6 +1015,72 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **read_only**`(self: Self) -> Self` — `READ ONLY` (PostgreSQL; `Error::Unsupported` on SQLite): a write fails with `Error::ReadOnly`
 - `fn` **retry**`(self: Self, policy: Retry) -> Self` — Run the block again, in a new transaction, when it fails with a retryable error
 - `fn` **statement_timeout**`(self: Self, d: Duration) -> Self` — `SET LOCAL statement_timeout` for this transaction (PostgreSQL; `Error::Unsupported` on SQLite)
+
+### `ValidationErrors`
+
+
+#### `impl`
+
+- **add**`(self: &mut Self, column: C, message: impl Trait)`
+- **add_base**`(self: &mut Self, name: impl Trait, message: impl Trait)`
+- **add_kind**`(self: &mut Self, column: C, kind: ErrorKind) -> ValidationError`
+- **add_kind_named**`(self: &mut Self, name: &str, kind: ErrorKind)`
+- **add_kind_with**`(self: &mut Self, column: C, kind: ErrorKind, message: &str)`
+- **add_kind_with_named**`(self: &mut Self, key: &str, kind: ErrorKind, message: &str)`
+- **added**`(self: &Self, error: &ValidationError) -> bool`
+- **added_message**`(self: &Self, column: C, message: &str) -> bool`
+- **append**`(self: &mut Self, other: Self)`
+- **associated**`(self: &mut Self, _relation: R, results: I)`
+- **associated_with**`(self: &mut Self, _relation: R, results: I, message: &str)`
+- **attribute_names**`(self: &Self) -> Vec<&str>`
+- **base**`(self: &Self) -> Messages`
+- **children**`(self: &mut Self, children: impl Trait)`
+- **children_in**`(self: &mut Self, children: impl Trait, context: Option<ContextName>)`
+- **clear**`(self: &mut Self)`
+- **delete**`(self: &mut Self, column: C) -> Vec<String>`
+- **delete_kind**`(self: &mut Self, column: C, kind: &ErrorKind) -> Vec<String>`
+- **delete_matching**`(self: &mut Self, filter: &ErrorFilter) -> Vec<String>`
+- **details**`(self: &Self) -> impl Trait`
+- **details_flagged**`(self: &Self) -> impl Trait`
+- **details_json**`(self: &Self) -> Map<String, Value>`
+- **details_valued**`(self: &Self) -> impl Trait`
+- **first**`(self: &Self) -> Option<ValidationError>`
+- **full_message**`(column: C, message: &str) -> String`
+- **full_message_named**`(name: &str, message: &str) -> String`
+- **full_messages**`(self: &Self) -> Vec<String>`
+- **full_messages_for**`(self: &Self, column: C) -> Vec<String>`
+- **group_by_attribute**`(self: &Self) -> Vec<(String, Vec<ValidationError>)>`
+- **has_kind**`(self: &Self, column: C, kind: &ErrorKind) -> bool`
+- **include**`(self: &Self, column: C) -> bool`
+- **into_error**`(self: Self) -> Error`
+- **is_empty**`(self: &Self) -> bool`
+- **iter**`(self: &Self) -> impl Trait`
+- **kinds_on**`(self: &Self, column: C) -> impl Trait`
+- **kinds_on_assoc**`(self: &Self, _relation: R, column: C) -> impl Trait`
+- **kinds_on_assoc_at**`(self: &Self, _relation: R, index: usize, column: C) -> impl Trait`
+- **kinds_on_relation**`(self: &Self, _relation: R) -> impl Trait`
+- **len**`(self: &Self) -> usize`
+- **mark_last_explicit**`(self: &mut Self)`
+- **matching**`(self: &Self, filter: &ErrorFilter) -> Vec<ValidationError>`
+- **merge**`(self: &mut Self, other: &Self)`
+- **nested**`(self: &Self, _relation: R, owner: &R::Source) -> impl Trait`
+- **new**`() -> Self`
+- **objects**`(self: &Self) -> impl Trait`
+- **of_child**`(self: &Self, _relation: R, index: usize) -> Option<&Self>`
+- **of_kind**`(self: &Self, column: C, code: &str) -> bool`
+- **on**`(self: &Self, column: C) -> Messages`
+- **on_assoc**`(self: &Self, _relation: R, column: C) -> impl Trait`
+- **on_assoc_at**`(self: &Self, _relation: R, index: usize, column: C) -> impl Trait`
+- **on_relation**`(self: &Self, _relation: R) -> impl Trait`
+- **push**`(self: &mut Self, error: ValidationError)`
+- **push_entry**`(self: &mut Self, name: String, kind: ErrorKind, message: String)`
+- **record**`(self: &Self) -> Option<Build<M>>`
+- **record_invalid_message**`(self: &Self) -> String`
+- **size_of**`(self: &mut Self, _relation: R, len: usize, min: Option<usize>, max: Option<usize>)`
+- **strict_failure**`(self: &Self) -> Option<String>`
+- **to_json**`(self: &Self) -> Map<String, Value>`
+- **to_json_full**`(self: &Self) -> Map<String, Value>`
+- **with_last_value**`(self: &mut Self, value: Value)`
 ## `attributes`
 
 - `struct` **Attribute** — A named value with its type and the value it replaced (Rails `ActiveModel::Attribute`)
@@ -1631,7 +1698,6 @@ Inherent methods and trait methods are listed under their type; trait
 - `enum` **TimeoutSource** — Who raised a statement timeout
 - `enum` **UseContext** — Why a deprecated association was used (Rails' `context:` of…
 - `struct` **ValidationError** — One validation failure: the attribute, the kind, and what else is known about it (Rails…
-- `struct` **ValidationErrors** — Validation failures, one entry per column or, for a rule that is not about one column, per name…
 - `struct` **Violation**` { constraint: Option<String>, table: Option<String>, column: Option<String>, message: String, connection_pool: Option<u64> }` — A constraint violation reported by the database
 - `struct` **Warning**` { level: String, message: String, sqlstate: String, sql: String, connection_pool: Option<u64> }` — One warning a statement raised
 - `fn` **humanize**`(name: &str) -> String` — `"price_estimate"` / `"PriceEstimate"` as Rails' `humanize`: `"Price estimate"`; a trailing `_id`…
@@ -1894,72 +1960,6 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **options**`(self: &Self) -> Map<String, Value>` — Everything known about the failure (Rails `error.options`): the options given, the kind's `count`…
 - `fn` **with_message**`(self: Self, text: impl Trait) -> Self` — Use this text instead of the kind's own (Rails `message:`)
 - `fn` **with_option**`(self: Self, name: &str, value: impl Trait) -> Self` — Add an option: shown in `details`, and filled in for `%{name}` in the message
-
-### `ValidationErrors`
-
-
-#### `impl`
-
-- **add**`(self: &mut Self, column: C, message: impl Trait)`
-- **add_base**`(self: &mut Self, name: impl Trait, message: impl Trait)`
-- **add_kind**`(self: &mut Self, column: C, kind: ErrorKind) -> ValidationError`
-- **add_kind_named**`(self: &mut Self, name: &str, kind: ErrorKind)`
-- **add_kind_with**`(self: &mut Self, column: C, kind: ErrorKind, message: &str)`
-- **add_kind_with_named**`(self: &mut Self, key: &str, kind: ErrorKind, message: &str)`
-- **added**`(self: &Self, error: &ValidationError) -> bool`
-- **added_message**`(self: &Self, column: C, message: &str) -> bool`
-- **append**`(self: &mut Self, other: Self)`
-- **associated**`(self: &mut Self, _relation: R, results: I)`
-- **associated_with**`(self: &mut Self, _relation: R, results: I, message: &str)`
-- **attribute_names**`(self: &Self) -> Vec<&str>`
-- **base**`(self: &Self) -> Messages`
-- **children**`(self: &mut Self, children: impl Trait)`
-- **children_in**`(self: &mut Self, children: impl Trait, context: Option<ContextName>)`
-- **clear**`(self: &mut Self)`
-- **delete**`(self: &mut Self, column: C) -> Vec<String>`
-- **delete_kind**`(self: &mut Self, column: C, kind: &ErrorKind) -> Vec<String>`
-- **delete_matching**`(self: &mut Self, filter: &ErrorFilter) -> Vec<String>`
-- **details**`(self: &Self) -> impl Trait`
-- **details_flagged**`(self: &Self) -> impl Trait`
-- **details_json**`(self: &Self) -> Map<String, Value>`
-- **details_valued**`(self: &Self) -> impl Trait`
-- **first**`(self: &Self) -> Option<ValidationError>`
-- **full_message**`(column: C, message: &str) -> String`
-- **full_message_named**`(name: &str, message: &str) -> String`
-- **full_messages**`(self: &Self) -> Vec<String>`
-- **full_messages_for**`(self: &Self, column: C) -> Vec<String>`
-- **group_by_attribute**`(self: &Self) -> Vec<(String, Vec<ValidationError>)>`
-- **has_kind**`(self: &Self, column: C, kind: &ErrorKind) -> bool`
-- **include**`(self: &Self, column: C) -> bool`
-- **into_error**`(self: Self) -> Error`
-- **is_empty**`(self: &Self) -> bool`
-- **iter**`(self: &Self) -> impl Trait`
-- **kinds_on**`(self: &Self, column: C) -> impl Trait`
-- **kinds_on_assoc**`(self: &Self, _relation: R, column: C) -> impl Trait`
-- **kinds_on_assoc_at**`(self: &Self, _relation: R, index: usize, column: C) -> impl Trait`
-- **kinds_on_relation**`(self: &Self, _relation: R) -> impl Trait`
-- **len**`(self: &Self) -> usize`
-- **mark_last_explicit**`(self: &mut Self)`
-- **matching**`(self: &Self, filter: &ErrorFilter) -> Vec<ValidationError>`
-- **merge**`(self: &mut Self, other: &Self)`
-- **nested**`(self: &Self, _relation: R, owner: &R::Source) -> impl Trait`
-- **new**`() -> Self`
-- **objects**`(self: &Self) -> impl Trait`
-- **of_child**`(self: &Self, _relation: R, index: usize) -> Option<&Self>`
-- **of_kind**`(self: &Self, column: C, code: &str) -> bool`
-- **on**`(self: &Self, column: C) -> Messages`
-- **on_assoc**`(self: &Self, _relation: R, column: C) -> impl Trait`
-- **on_assoc_at**`(self: &Self, _relation: R, index: usize, column: C) -> impl Trait`
-- **on_relation**`(self: &Self, _relation: R) -> impl Trait`
-- **push**`(self: &mut Self, error: ValidationError)`
-- **push_entry**`(self: &mut Self, name: String, kind: ErrorKind, message: String)`
-- **record**`(self: &Self) -> Option<Build<M>>`
-- **record_invalid_message**`(self: &Self) -> String`
-- **size_of**`(self: &mut Self, _relation: R, len: usize, min: Option<usize>, max: Option<usize>)`
-- **strict_failure**`(self: &Self) -> Option<String>`
-- **to_json**`(self: &Self) -> Map<String, Value>`
-- **to_json_full**`(self: &Self) -> Map<String, Value>`
-- **with_last_value**`(self: &mut Self, value: Value)`
 ## `error_reporter`
 
 - `struct` **Subscription** — A subscriber of [`subscribe`]; dropping it ends the subscription
@@ -2847,6 +2847,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `trait` **RelationOps** — Methods on a relation constant
 - `enum` **Row** — A row handed to [`Preloader::over`]: one that already carries the preloader's relations (the type a…
 - `type` **With** — The row type of `M::query().with(a).with(b)`: `With<M, (a, b)>`
+- `struct` **WithCount** — The number of rows a has_many relation reaches from each parent, loaded next to the parents by…
 - `fn` **before_add_count**`(_relation: R) -> usize` — How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_<name>.length`)…
 - `fn` **chain_of**`(_relation: R) -> Vec<RelationInfo>` — Rails' `reflection.chain` of `relation`
 - `fn` **foreign_key_columns**`(_relation: R) -> Vec<&str>` — The columns that make up a relation's foreign key, in key order (Rails `reflection.foreign_key` of…
