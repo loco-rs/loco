@@ -15,7 +15,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
   | `loco_rs::schema::*` helpers | the schema DSL, `loco_rs::orm::migrate::prelude::*` |
   | `create_app::<Self, Migrator>(..)`, `cli::main::<App, Migrator>()` | `create_app::<Self>(..)`, `cli::main::<App>()` |
   | `ctx.db: DatabaseConnection`, passed to every query | `ctx.db: loco_rs::orm::Db`; a query runs on the database in scope, or on the one given with `.on(&db)` |
-  | applied versions in `seaql_migrations` | `schema_migrations`; run `cargo loco db migrations import` once before the first `db migrate` |
+  | applied versions in `seaql_migrations` | `schema_migrations`; run `cargo loco db migrations import` once before the first `db migrate`. If your migrator overrode `migration_table_name`, rename that table to `seaql_migrations` first. Delete the old test database: a test on it fails with `UnimportedMigrations` |
   | `Error::DB(DbErr)`, `ModelError::DbErr(..)`, `ModelError::TenantMismatch` | `Error::Orm(..)`, `ModelError::Orm(..)`; the last has no replacement |
   | `loco_rs::model::query::*` (`condition`, `ConditionBuilder`, `paginate`, `PageResponse`, ..) | query methods on the model |
   | `TenantEntity`, `TenantActiveModelExt` | `TenantModel`, `TenantQueryExt` |
@@ -36,7 +36,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
   | `loco-openapi`, `rhai-loco`, `dynamic-config-loco`, `memdet-loco`, `fhir-loco`, `openehr-loco` | no replacement |
   | `loco_ransack`, `rust_llm_loco` | no replacement; they need SeaORM entities |
 
-- The minimum Rust version is 1.95.
+- The minimum Rust version is 1.95, also in your Dockerfile and CI. Both stages of the Dockerfile need the same Debian: `rust:1.95.0-slim` is Debian 13 now, and what it builds does not start on `debian:bookworm-slim`. Write `FROM rust:1.95.0-slim-trixie AS builder` and `FROM debian:trixie-slim`.
 - `format::json`, `format::respond_with` and `RenderBuilder::json` take a `JsonBody`, which every `Serialize` type is. No call changes; generic code of your own that passes a `T: Serialize` on compiles as before.
 - Primary and foreign keys are typed: `Id<Post>`, not `i32` or `i64`. Write `Record<Post>` in a handler, as the generators do, or `Path<Id<Post>>` for the key alone (`Path<i64>` still works, with `Id::new(id)`), `Id::new(1)` to make one, and `id.into_inner()` for the number. JSON is unchanged.
 - Rules that `validator` checked in `Validatable` for a model move to `#[validate(..)]` on the `#[model]` fields, with Rails' names: `length(min = 2)` is `length(minimum = 2)`, `max` is `maximum`, `equal` is `is`, `custom(function = "f")` is `custom = f`, `regex` is `format`, and `code` is gone. The default messages and codes are Rails' too. `length`, `range`, `numericality`, `comparison`, `inclusion` and `format` refuse a `NULL`, where `validator` skipped a `None`: add `allow_nil` on a column that may be empty. A params struct that derives `validator::Validate` keeps `validator`'s names.
@@ -194,7 +194,9 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - The generated sign-in stores argon2id digests, takes the same time for every refusal, and mails reset links from a job. Bcrypt and argon2id digests both verify, and are upgraded at sign-in to what the model uses.
 - **`db reset`, `db truncate`, `db seed --reset` and the new `db drop` and `db schema load` read which environment the database belongs to**, as in Rails, and refuse one that was last migrated in another environment, in production, or that has migrations and does not say. `db migrate` records it. `dangerously_recreate` and `dangerously_truncate` refuse a database of another environment. `DISABLE_DATABASE_ENVIRONMENT_CHECK=1` turns the check off; `db drop` and `db schema load` never run in production.
 - **Rails' default security headers are sent in every environment**, unless `secure_headers` says otherwise: `X-Frame-Options`, `X-Content-Type-Options`, `X-Permitted-Cross-Domain-Policies`, `Referrer-Policy` and `X-XSS-Protection: 0`. They are the new preset `rails`. A `secure_headers` block without `enable` is on, override names match in any case, and the `github` preset has a `Referrer-Policy`. The `config/production.yaml` of a new app adds HSTS, as Rails' `force_ssl` does; [add it to yours](https://loco.rs/docs/how-to/deploy#security-headers). The answers of `fallback` and `forgery_protection` have the headers too.
-- **`forgery_protection` is on when `auth.session` is configured**, and whenever its block is written without `enable: false`.
+- **`forgery_protection` is on when `auth.session` is configured**, and whenever its block is written without `enable: false`. Posts from a front end on another origin, also those with a JWT, get a `403` until you list that origin in `server.middlewares.forgery_protection.trusted_origins`.
+- Development writes its request log to `log/development.jsonl`. Add `/log/` to `.gitignore`.
+- With `logger.format: json`, `start` and the `db` commands that change a database print log lines in place of the banner and the plain `== .. migrated` lines. A script that looks for those must read `fields.message`.
 - A request that the most specific path has no route for (another verb, or a constraint that refuses it) goes to the next route that matches, as in Rails: with `POST /v/search` and `GET /v/{id}`, `GET /v/search` shows `search`. 1.x answered `405`.
 - The PostgreSQL queue's own pool has at most 10 connections by default (`queue.max_connections`), 20 before. They are on top of `database.max_connections`. Any number of workers shares them, as a job holds none while it runs.
 - The `static` middleware answers `404` for a missing file, with the `fallback` page. An `index.html` fallback still gives `200` for paths without a file extension.
@@ -436,7 +438,7 @@ These work in 2.x and are removed in 3.0:
 
 ### Known limits
 
-- Tested on Linux only, so far. macOS and Windows have not been tried with 2.0.
+- The framework is tested on Linux only, so far. macOS and Windows have not been tried with 2.0, apart from the tests of the `loco` installer, which CI runs on Windows.
 - Routes: `path(..)` with a value of the wrong kind or count for its route, or a `Path<Struct>` with a field that is not a `{param}` of the route, is found when the link is built or the request arrives, not when the app starts.
 - Attachment URLs do not expire, as in Rails. No `Content-Security-Policy` is sent until you configure one, and HSTS is also sent over plain HTTP.
 - Run exactly one scheduler process: two would enqueue each scheduled job twice.
