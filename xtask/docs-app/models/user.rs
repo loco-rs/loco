@@ -23,6 +23,8 @@ pub struct User {
     pub email: String,
     #[column(default)]
     pub name: String,
+    #[column(default)]
+    pub admin: bool,
     pub api_key: Option<String>,
     pub email_verified_at: Option<Timestamp>,
 }
