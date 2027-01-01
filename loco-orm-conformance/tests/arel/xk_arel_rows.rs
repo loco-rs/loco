@@ -1,11 +1,12 @@
 //! `arel` rows that assert equality or state of Arel node objects (D3057): the table-equality rows, the
 //! update-manager `set` chain, the select-manager `distinct_on` rows. A Rails assertion on a node is judged on
-//! the SQL it compiles to (`check_node_sql`, D3044); equality of two tables is the equality of what each renders.
+//! the SQL it compiles to (`check_node_sql`, D3044); equality of two tables is the equality of two queries that read them.
 use std::collections::HashSet;
 
 use loco_orm_conformance::arel::User;
 use loco_orm_conformance::oracle::{check_node_sql, check_passes};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::Renders;
 
 loco_orm::alias!(
     /// `users` read as `zomg` (`Table.new(:users, as: "zomg")`).
@@ -16,37 +17,42 @@ loco_orm::alias!(
     pub UsersZomg2 = User as "zomg2"
 );
 
-/// The statement of a query that reads `users` through the alias `A`.
-fn through<A: loco_orm::TableAlias<Model = User>>(dialect: loco_orm::Dialect) -> String {
-    let q = User::query()
+/// A query that reads `users` through the alias `A`; two of them are compared by `Query`'s own `==` and `Hash`.
+fn through<A: loco_orm::TableAlias<Model = User>>() -> impl Renders + Eq + std::hash::Hash {
+    User::query()
         .join_as::<A, _, _>(User::id.eq(A::col(User::id)))
-        .select(User::id);
-    Sql::of(&q, dialect).statements[0].clone()
+        .select(User::id)
+}
+
+/// `[a, b].uniq.size`.
+fn uniq<T: Eq + std::hash::Hash>(a: T, b: T) -> usize {
+    HashSet::from([a, b]).len()
 }
 
 #[tokio::test]
 async fn arel__table__test_equality_is_equal_with_equal_ivars() {
-    let cx = Cx::arel().await;
+    let _cx = Cx::arel().await;
     // `[Table.new(:users, as: "zomg"), Table.new(:users, as: "zomg")].uniq.size`
-    let dialect = cx.db().dialect();
-    let tables: HashSet<String> = [through::<UsersZomg>(dialect), through::<UsersZomg>(dialect)]
-        .into_iter()
-        .collect();
-    check("L195", &tables.len());
+    check(
+        "L195",
+        &uniq(through::<UsersZomg>(), through::<UsersZomg>()),
+    );
 }
 
 #[tokio::test]
 async fn arel__table__test_equality_is_not_equal_with_different_ivars() {
     let cx = Cx::arel().await;
-    // `as: "zomg"` and `as: "zomg2"`
+    // `as: "zomg"` and `as: "zomg2"`: two aliases are two types, which `==` does not take, so the statements are
+    // compared.
     let dialect = cx.db().dialect();
-    let tables: HashSet<String> = [
-        through::<UsersZomg>(dialect),
-        through::<UsersZomg2>(dialect),
-    ]
-    .into_iter()
-    .collect();
-    check("L202", &tables.len());
+    let text = |q: &dyn Renders| q.render(dialect).unwrap().0;
+    check(
+        "L202",
+        &uniq(
+            text(&through::<UsersZomg>()),
+            text(&through::<UsersZomg2>()),
+        ),
+    );
 }
 
 #[tokio::test]

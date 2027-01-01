@@ -4,7 +4,8 @@
 //! reads with `get().await` (Rails `to_a`). `scheduled?` is `is_scheduled()` (true until the
 //! rows are read) and `loaded?` is `loaded()`. The `async:` flag is read from the statement's event, as Rails'
 //! subscriber does. The fixture transaction holds the only connection, so the query runs on first read (`Loading` in
-//! `load_async.rs`). `LoadAsyncNullExecutorTest` runs the same `load_async` on a pool with
+//! `load_async.rs`); `LoadAsyncMultiThreadPoolExecutorTest` runs on a pool of its own (`multi_thread_pool`).
+//! `LoadAsyncNullExecutorTest` runs the same `load_async` on a pool with
 //! `ConnectOptions::async_queries(false)`, Rails' `async_query_executor = nil`.
 #![allow(clippy::too_many_lines)]
 
@@ -462,11 +463,24 @@ async fn relation__load_async__test_empty_2() {
 
 // ---- LoadAsyncMultiThreadPoolExecutorTest ----------------------------------------------------
 
+/// `establish_connection(min_threads: 0, max_threads: 10)`: a pool on this test's database that runs asynchronous
+/// queries on its own executor.
+async fn multi_thread_pool(cx: &Cx) -> loco_orm::Db {
+    use loco_orm::pool_settings::PoolSettings;
+    let pairs = [
+        ("max_connections", Some("2")),
+        ("min_threads", Some("0")),
+        ("max_threads", Some("10")),
+    ];
+    let settings = PoolSettings::from_pairs(&pairs).unwrap();
+    cx.pool_with(|options| settings.apply(options)).await
+}
+
 #[tokio::test]
 async fn relation__load_async__test_scheduled_3() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let mut posts = by_author().load_async().on(&tx).await.unwrap();
+    let cx = Cx::isolated_file(FIXTURES).await;
+    let db = multi_thread_pool(&cx).await;
+    let mut posts = by_author().load_async().on(&db).await.unwrap();
     check("L468", &posts.is_scheduled());
     check("L469", &posts.loaded());
     posts.get().await.unwrap();
@@ -475,9 +489,9 @@ async fn relation__load_async__test_scheduled_3() {
 
 #[tokio::test]
 async fn relation__load_async__test_reset_3() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let mut posts = by_author().load_async().on(&tx).await.unwrap();
+    let cx = Cx::isolated_file(FIXTURES).await;
+    let db = multi_thread_pool(&cx).await;
+    let mut posts = by_author().load_async().on(&db).await.unwrap();
     check("L476", &posts.is_scheduled());
     posts.reset();
     check("L478", &!posts.is_scheduled());
@@ -485,10 +499,10 @@ async fn relation__load_async__test_reset_3() {
 
 #[tokio::test]
 async fn relation__load_async__test_simple_query_3() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let watched = watch_async(cx.db(), "posts");
-    let mut posts = by_author().load_async().on(&tx).await.unwrap();
+    let cx = Cx::isolated_file(FIXTURES).await;
+    let db = multi_thread_pool(&cx).await;
+    let watched = watch_async(&db, "posts");
+    let mut posts = by_author().load_async().on(&db).await.unwrap();
     let rows = records(posts.get().await.unwrap());
     check("L495", &rows);
     check("L496", &status(&watched));
@@ -533,15 +547,15 @@ async fn relation__load_async__test_load_async_from_transaction_3() {
 
 #[tokio::test]
 async fn relation__load_async__test_eager_loading_query_3() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let watched = watch_async(cx.db(), "posts");
+    let cx = Cx::isolated_file(FIXTURES).await;
+    let db = multi_thread_pool(&cx).await;
+    let watched = watch_async(&db, "posts");
     // `eager_load(:comments)` is one JOINed read: the comments come in the same statement, so
     // reading them afterwards sends nothing.
     let mut posts = by_author()
         .eager_load(Post::comments)
         .load_async()
-        .on(&tx)
+        .on(&db)
         .await
         .unwrap();
     check("L529", &posts.is_scheduled());
@@ -563,13 +577,13 @@ async fn relation__load_async__test_eager_loading_query_3() {
 
 #[tokio::test]
 async fn relation__load_async__test_contradiction_3() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let cx = Cx::isolated_file(FIXTURES).await;
+    let db = multi_thread_pool(&cx).await;
     let (rows, sql) = capture(async {
         let none: [Id<Post>; 0] = [];
         Post::filter(Post::id.in_list(none))
             .load_async()
-            .on(&tx)
+            .on(&db)
             .await
             .unwrap()
             .wait()
@@ -580,7 +594,7 @@ async fn relation__load_async__test_contradiction_3() {
     check("L541/0:assert_equal", &records(&rows.unwrap()));
     let mut none = Post::filter(Post::id.in_list([] as [Id<Post>; 0]))
         .load_async()
-        .on(&tx)
+        .on(&db)
         .await
         .unwrap();
     none.reset();
@@ -588,29 +602,29 @@ async fn relation__load_async__test_contradiction_3() {
 
 #[tokio::test]
 async fn relation__load_async__test_pluck_3() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let titles = by_author().pluck(Post::title).on(&tx).await;
+    let cx = Cx::isolated_file(FIXTURES).await;
+    let db = multi_thread_pool(&cx).await;
+    let titles = by_author().pluck(Post::title).on(&db).await;
     check("L550#0", &titles);
-    let mut posts = by_author().load_async().on(&tx).await.unwrap();
+    let mut posts = by_author().load_async().on(&db).await.unwrap();
     check("L550#0", &posts.pluck(Post::title).await);
 }
 
 #[tokio::test]
 async fn relation__load_async__test_size_3() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    check("L558#0", &by_author().size().on(&tx).await);
-    let mut posts = by_author().load_async().on(&tx).await.unwrap();
+    let cx = Cx::isolated_file(FIXTURES).await;
+    let db = multi_thread_pool(&cx).await;
+    check("L558#0", &by_author().size().on(&db).await);
+    let mut posts = by_author().load_async().on(&db).await.unwrap();
     check("L558#0", &posts.size().await);
     check("L559", &posts.loaded());
 }
 
 #[tokio::test]
 async fn relation__load_async__test_empty_3() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let mut posts = by_author().load_async().on(&tx).await.unwrap();
+    let cx = Cx::isolated_file(FIXTURES).await;
+    let db = multi_thread_pool(&cx).await;
+    let mut posts = by_author().load_async().on(&db).await.unwrap();
     check("L565", &posts.is_empty().await);
     check("L566", &posts.loaded());
 }

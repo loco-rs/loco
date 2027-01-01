@@ -1,6 +1,6 @@
 //! Unit XC (sprint): the `array.uniq.size` rows of `arel/nodes/*` and the node-SQL rows over comparisons.
-//! Rails compares nodes by value (`eql?`/`hash`); here two nodes are one when they compile to the same
-//! text and binds, so a count of distinct statements is the observation.
+//! Rails compares nodes by value (`eql?`/`hash`); here two nodes are one when the queries that hold them are
+//! equal (`==`) and compile to the same text and binds.
 
 use loco_orm::model;
 use loco_orm::raw;
@@ -96,16 +96,17 @@ macro_rules! uniq_rows {
         #[allow(non_snake_case)]
         async fn $name() {
             let _cx = Cx::arel().await;
-            let a = Sql::of(&$a, pg());
-            let b = Sql::of(&$b, pg());
-            let n = distinct(&[a, b]);
+            let (a, b) = ($a, $b);
+            let n = distinct(&[Sql::of(&a, pg()), Sql::of(&b, pg())]);
+            // By the builders' own `==` too, which is what Rails asks.
+            assert_eq!(a == b, n == 1);
             let _ = $want;
             check($key, &n);
         }
     )+};
 }
 
-fn select_raw(text: &'static str) -> impl Renders {
+fn select_raw(text: &'static str) -> impl Renders + PartialEq {
     User::query().select(raw_expr::<i64>(text))
 }
 /// `UnaryOperation.new(:-, operand)`.
@@ -113,24 +114,24 @@ fn minus(operand: i64) -> loco_orm::expr::Expr<(), i64, loco_orm::types::Nullabl
     loco_orm::sql::prefix::<i64, _>("-", val(operand))
 }
 /// `Grouping.new(expr)`: an operand that needs its parentheses.
-fn grouping(expr: &'static str) -> impl Renders {
+fn grouping(expr: &'static str) -> impl Renders + PartialEq {
     User::query().select((raw_expr::<i64>(expr) + 1) * 2)
 }
 /// `Equality.new(left, right)`.
-fn equality(left: &'static str, right: &'static str) -> impl Renders {
+fn equality(left: &'static str, right: &'static str) -> impl Renders + PartialEq {
     User::filter(raw_expr::<i64>(left).eq(raw_expr::<i64>(right))).select(User::id)
 }
 /// `Or.new([left, right])`.
-fn either(left: &'static str, right: &'static str) -> impl Renders {
+fn either(left: &'static str, right: &'static str) -> impl Renders + PartialEq {
     let side = |part| raw::condition(part).cond::<User>();
     User::filter(side(left) | side(right)).select(User::id)
 }
 /// `InfixOperation.new(:+, a, b)`.
-fn plus(a: i64, b: i64) -> impl Renders {
+fn plus(a: i64, b: i64) -> impl Renders + PartialEq {
     User::query().select(val(a) + val(b))
 }
 /// `SelectCore` with sources, projections, two conditions, groups, a window, a having and a comment.
-fn select_core(having: &'static str, comment: &'static str) -> impl Renders {
+fn select_core(having: &'static str, comment: &'static str) -> impl Renders + PartialEq {
     User::query()
         .filter(raw::condition("g"))
         .filter(raw::condition("h"))
@@ -141,7 +142,7 @@ fn select_core(having: &'static str, comment: &'static str) -> impl Renders {
         .select((User::id, User::name, User::age))
 }
 /// `SelectStatement` with an offset, a limit, three orders and the `WITH` table `with`.
-fn select_statement(with: i64) -> impl Renders {
+fn select_statement(with: i64) -> impl Renders + PartialEq {
     let top = Query::<UsersTop>::cte(User::filter(User::karma.gt(with)).select(User::id));
     User::query()
         .with_cte(&top)
@@ -151,27 +152,27 @@ fn select_statement(with: i64) -> impl Renders {
         .order((User::id, User::name, User::age))
 }
 /// `COUNT(id) OVER (..)`: two orders, a frame, and the partition the caller adds.
-fn over(window: Window<User>, preceding: u32) -> impl Renders {
+fn over(window: Window<User>, preceding: u32) -> impl Renders + PartialEq {
     let window = window
         .order((User::id, User::name))
         .frame(Frame::rows_from(Bound::Preceding(preceding)));
     User::query().select(count_of(User::id).over(window))
 }
 /// `NamedWindow.new(name)` with two orders, a partition and a frame.
-fn named_window(name: &'static str) -> impl Renders {
+fn named_window(name: &'static str) -> impl Renders + PartialEq {
     let window = Window::new()
         .order((User::id, User::name))
         .partition_by(User::id)
         .frame(Frame::rows_from(Bound::Preceding(3)));
     User::query().window(name, window).select(User::id)
 }
-fn fragments(parts: &'static [&'static str]) -> impl Renders {
+fn fragments(parts: &'static [&'static str]) -> impl Renders + PartialEq {
     raw::Fragments::new(parts.iter().map(|part| raw::condition(part)))
 }
-fn call(name: &'static str) -> impl Renders {
+fn call(name: &'static str) -> impl Renders + PartialEq {
     User::query().select(function(name, [raw_expr::<i64>("zomg")]))
 }
-fn order_raw(text: &'static str, desc: bool) -> impl Renders {
+fn order_raw(text: &'static str, desc: bool) -> impl Renders + PartialEq {
     let e = raw_expr::<i64>(text);
     if desc {
         User::query().select(User::id).order(e.desc())
@@ -232,9 +233,9 @@ uniq_rows! {
     arel__nodes__sum__test_equality_is_not_equal_with_different_ivars, "L23", 2,
         User::query().select(sum(raw_expr::<i64>("foo"))), User::query().select(sum(raw_expr::<i64>("foo!")));
     arel__nodes__unary_operation__test_equality_with_same_ivars, "L32", 1,
-        loco_orm::sql::select(minus(1)), loco_orm::sql::select(minus(1));
+        User::query().select(minus(1)), User::query().select(minus(1));
     arel__nodes__unary_operation__test_inequality_with_different_ivars, "L37", 2,
-        loco_orm::sql::select(minus(1)), loco_orm::sql::select(minus(2));
+        User::query().select(minus(1)), User::query().select(minus(2));
     arel__nodes__sql_literal__test_equality_is_equal_with_equal_contents, "L44", 1,
         select_raw("foo"), select_raw("foo");
     arel__nodes__sql_literal__test_equality_is_not_equal_with_different_contents, "L49", 2,
@@ -304,6 +305,8 @@ uniq_rows! {
 #[tokio::test]
 async fn arel__nodes__select_core__test_inequality_with_different_ivars() {
     let _cx = Cx::arel().await;
+    assert!(select_core("p", "comment") != select_core("l", "comment"));
+    assert!(select_core("p", "comment") != select_core("p", "other"));
     let core = || Sql::of(&select_core("p", "comment"), pg());
     let having = Sql::of(&select_core("l", "comment"), pg());
     check("L71", &distinct(&[core(), having]));

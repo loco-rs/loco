@@ -170,14 +170,12 @@ fn distinct(texts: &[String]) -> usize {
 #[tokio::test]
 async fn arel__nodes__extract__test_equality_is_equal_with_equal_ivars() {
     let _cx = Cx::arel().await;
-    let a = Sql::of(
-        &UserClock::query().select(extract(DatePart::Date, UserClock::timestamp)),
-        pg(),
+    let (a, b) = (
+        UserClock::query().select(extract(DatePart::Date, UserClock::timestamp)),
+        UserClock::query().select(extract(DatePart::Date, UserClock::timestamp)),
     );
-    let b = Sql::of(
-        &UserClock::query().select(extract(DatePart::Date, UserClock::timestamp)),
-        pg(),
-    );
+    assert!(a == b);
+    let (a, b) = (Sql::of(&a, pg()), Sql::of(&b, pg()));
     check(
         "L34",
         &distinct(&[a.only().to_owned(), b.only().to_owned()]),
@@ -187,14 +185,12 @@ async fn arel__nodes__extract__test_equality_is_equal_with_equal_ivars() {
 #[tokio::test]
 async fn arel__nodes__extract__test_equality_is_not_equal_with_different_ivars() {
     let _cx = Cx::arel().await;
-    let a = Sql::of(
-        &UserClock::query().select(extract(DatePart::Date, UserClock::timestamp)),
-        pg(),
+    let (a, b) = (
+        UserClock::query().select(extract(DatePart::Date, UserClock::timestamp)),
+        UserClock::query().select(extract(DatePart::Year, UserClock::timestamp)),
     );
-    let b = Sql::of(
-        &UserClock::query().select(extract(DatePart::Year, UserClock::timestamp)),
-        pg(),
-    );
+    assert!(a != b);
+    let (a, b) = (Sql::of(&a, pg()), Sql::of(&b, pg()));
     check(
         "L40",
         &distinct(&[a.only().to_owned(), b.only().to_owned()]),

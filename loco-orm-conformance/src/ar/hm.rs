@@ -235,7 +235,7 @@ crate::ser_model!(HmTaggedPost);
 pub struct HmTagging {
     pub id: Id<HmTagging>,
     pub tag_id: Option<i32>,
-    #[polymorphic(HmTaggedPost = "Post")]
+    #[polymorphic(HmTaggedPost = "Post", HmHuman = "ShouldNotChange")]
     pub taggable: HmTaggingTaggable,
 }
 crate::ser_model!(HmTagging);

@@ -602,14 +602,11 @@ async fn associations__has_many_associations__test_build_with_polymorphic_has_ma
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = HmTaggedPost::find(1).on(&tx).await.unwrap();
-    // `build(taggable_id: 99, taggable_type: "ShouldNotChange")`: the pair is one typed value here,
-    // so another type cannot be named; another post can.
+    // `build(taggable_id: 99, taggable_type: "ShouldNotChange")`: the pair is one typed value here, and
+    // `HmHuman` is the model stored under that other type.
     let mut taggings = welcome.assoc(HmTaggedPost::taggings).collection();
     let tagging = taggings
-        .build(HmTagging::new().set(
-            HmTagging::taggable,
-            HmTaggingTaggable::HmTaggedPost(Id::new(99)),
-        ))
+        .build(HmTagging::new().set(HmTagging::taggable, HmTaggingTaggable::HmHuman(Id::new(99))))
         .clone();
     let built = crate::common::new_record(&tagging, &tx).await;
     check("L2658", &built["attributes"]["taggable_id"]);

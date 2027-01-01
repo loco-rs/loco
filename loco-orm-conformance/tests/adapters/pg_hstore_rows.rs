@@ -351,7 +351,7 @@ async fn adapters__postgresql__hstore__test_column() {
     check_held(
         "L58",
         &["refute_predicate"],
-        !is_binary::<HstoreRow>("settings"),
+        !is_binary::<HstoreRow>("tags"),
     );
 }
 

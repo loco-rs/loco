@@ -233,7 +233,8 @@ async fn am__serialization__test_should_use_read_attribute_for_serialization() {
 #[tokio::test]
 async fn am__serialization__test_include_option_with_singular_association() {
     let _cx = Cx::active_model().await;
-    let record = with_address();
+    // The friends are loaded too, as in Rails' `setup`, and stay out: only what is included is written.
+    let record = with_all();
     check(
         "L106",
         &hash(&user(&record).include(User::address, Spec::new())),

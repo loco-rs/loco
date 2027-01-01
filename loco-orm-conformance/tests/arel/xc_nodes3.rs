@@ -1,5 +1,5 @@
 //! Unit XC (sprint, D2227): `Cte` / `Fragments` / raw statements as values, and the rows that read them.
-//! Two builders are one node when they render the same SQL and binds.
+//! Two builders are one node when they are equal (`==`) and render the same SQL and binds.
 
 use loco_orm::raw::{self, InsertValue};
 use loco_orm::sql::{raw_expr, Cte};
@@ -44,9 +44,10 @@ macro_rules! uniq_rows {
         #[tokio::test]
         async fn $name() {
             let _cx = Cx::arel().await;
-            let a = Sql::of(&$a, pg());
-            let b = Sql::of(&$b, pg());
-            check($key, &distinct(&[a, b]));
+            let (a, b) = ($a, $b);
+            let n = distinct(&[Sql::of(&a, pg()), Sql::of(&b, pg())]);
+            assert_eq!(a == b, n == 1);
+            check($key, &n);
         }
     )+};
 }
