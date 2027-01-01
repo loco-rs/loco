@@ -68,10 +68,14 @@ pub async fn list(Query(params): Query<ListQueryParams>) -> Result<Response> {
 Because `paginate` is just a terminal, there is nothing special about a query you composed elsewhere — a model method that returns the query, joins, eager loads with `.includes(..)`:
 
 ```rust
-let page = Post::filter(Post::user_id.eq(user.id))
-    .order(Post::created_at.desc())
-    .paginate(2, 25)
-    .await?;
+use crate::models::{post::Post, user::User};
+
+async fn second_page_of(user: &User) -> orm::Result<orm::Page<Post>> {
+    Post::filter(Post::user_id.eq(user.id))
+        .order(Post::created_at.desc())
+        .paginate(2, 25)
+        .await
+}
 ```
 
 ### With a cursor

@@ -24,10 +24,14 @@ For tenant-owned data, declare `TenantModel` and add `.in_tenant(tenant_id)` to 
 ## 2. Build a simple filter
 
 ```rust
-let user = User::find_by(User::email.eq("user1@example.com")).on(&db).await?;
+use crate::models::user::User;
+
+async fn first_user(db: &Db) -> orm::Result<Option<User>> {
+    User::find_by(User::email.eq("user1@example.com")).on(db).await
+}
 ```
 
-The samples on this page run outside a request, so they name the database with `.on(&db)`. In a handler, a worker or a task, leave `.on(..)` out: the statement runs on the database in scope (see [how a query finds its database](/docs/explanation/finding-the-database)).
+The other samples on this page are the lines inside such a function. They run outside a request, so they name the database with `.on(&db)`. In a handler, a worker or a task, leave `.on(..)` out: the statement runs on the database in scope (see [how a query finds its database](/docs/explanation/finding-the-database)).
 
 `find_by` returns `Option<User>`: not finding a row is an ordinary outcome. Add `.required()` after the `.await` to turn `None` into a not-found error (a 404 in a handler). A lookup you use often belongs on the model, like `User::find_by_email` in the starter's `src/models/user.rs`:
 

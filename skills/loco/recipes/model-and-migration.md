@@ -37,11 +37,18 @@ Foreign keys use `references`, and **invert the convention on purpose**:
 | `user:references` | FK to `users`, `NOT NULL` |
 | `user:references?` | FK to `users`, nullable |
 | `author:references{to_table=users}` | FK to `users`, column `author_id` |
+| `parent:references?{to_table=categories}` | a category's parent: FK to the model's own table, column `parent_id` |
 | `attachable:morph{Post,Comment}` | polymorphic, `NOT NULL` (`attachable_type`, `attachable_id`) |
 
 ```sh
 cargo loco generate model comment content:text! post:references user:references?
 ```
+
+A model that refers to itself gets `#[belongs_to(parent: Category, foreign_key = parent_id, optional)]`; add
+`#[has_many(children: Category, foreign_key = parent_id)]` yourself for the other direction.
+
+The table is the plural by Rails' rules (`taxon` → `taxons`), and no option changes it. For another name, edit
+before migrating: the table in the migration, `#[model(table_name = "taxa")]`, and the fixture file's name.
 
 ## The two files, and which one you touch
 
@@ -239,8 +246,8 @@ gives the message; only a unique index (`email:string^`) stops two requests at o
 from storing the same value, and the second one is then a **409**. Always add both.
 `find_or_create_by` needs the index too. Derived
 fields that Rails fills in `before_create` are `#[column(generate = Uuid::new_v4)]`
-(called on create when the field is not set) or, for logic, `#[model(callbacks)]`
-plus `impl Callbacks for Post`. A callback that queues a job or sends mail gets its
+(called on create when the field is not set) or, for logic, 
+`#[model(crate = loco_rs::orm, callbacks)]` plus `impl Callbacks for Post`. A callback that queues a job or sends mail gets its
 `ctx` from `AppContext::current()` (`background-job.md`).
 
 A failed validation becomes a validation error, which the framework already
@@ -284,6 +291,9 @@ options and the other kinds by hand. Read through `related` / `includes` / `join
 nothing loads lazily:
 
 ```rust
+use crate::models::{comment::Comment, user::User};
+use loco_rs::prelude::*;
+
 #[model(crate = loco_rs::orm)]
 #[belongs_to(user: User)]
 #[has_many(comments: Comment, dependent = delete, counter_cache = comments_count)]
@@ -298,9 +308,13 @@ Two more kinds: `#[has_many(attachments: Attachment, as = attachable)]` (polymor
 `#[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]`.
 
 ```rust
-let comments = post.related(Post::comments).order(Comment::created_at.desc()).all().await?;
-let posts = Post::query().includes(Post::comments).all().await?; // then post.comments()
-let commented = Post::query().joins(Post::comments).filter(Comment::body.contains("x")).distinct().all().await?;
+async fn read(post: &Post) -> orm::Result<()> {
+    let comments = post.related(Post::comments).order(Comment::created_at.desc()).all().await?;
+    let posts = Post::query().includes(Post::comments).all().await?; // then post.comments()
+    let commented =
+        Post::query().joins(Post::comments).filter(Comment::body.contains("x")).distinct().all().await?;
+    Ok(())
+}
 ```
 
 With `database.strict_loading_by_default: true` the first line is an error on a
@@ -414,7 +428,9 @@ for photo in user.photos().blobs().await? {
 user.avatar().purge().await?;
 ```
 
-Files go to `ctx.storage`. `destroy` purges a record's attachments; `delete`
+Files go to `ctx.storage`. A new app has none, and every upload fails until
+`config/<env>.yaml` has one: `storage: { kind: Local, path: storage/uploads }`
+(the test config too). `destroy` purges a record's attachments; `delete`
 does not. Do not add `avatar_path` columns or write your own upload tables.
 Browser-to-storage uploads: `loco_rs::attachments::direct_upload_routes(..)`.
 Anyone who reaches it can store files, so draw it inside a scope that requires

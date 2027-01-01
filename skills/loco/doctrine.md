@@ -147,7 +147,7 @@ Rails uses `include Concern`. Loco uses traits, and the important ones are:
 | Trait | Rails ancestor | Purpose |
 |---|---|---|
 | `#[validate(..)]` on a field | `validates :email, ...` | declarative validation, run by every `create`/`update` |
-| `Callbacks` (opt in with `#[model(callbacks)]`) | `before_save` callbacks | lifecycle hooks: fill derived fields, halt a write |
+| `Callbacks` (opt in with `#[model(crate = loco_rs::orm, callbacks)]`) | `before_save` callbacks | lifecycle hooks: fill derived fields, halt a write |
 | `SessionUser` | Devise's user contract | lets `CurrentUser` find your user, whatever the strategy (session, JWT, API key) |
 | `Hooks` | `config/application.rb` | app-level wiring: routes, jobs, tasks, seeds |
 
@@ -222,6 +222,10 @@ possible and Loco took another one.
 | `integer` in a generator is 4 bytes on PostgreSQL | a bigint, `i64` in the model; `small_int` for less, and `t.integer(..)` in a migration is 4 bytes | Choice: a counter does not run out, a sum in Rust needs no cast, and SQLite has one integer anyway |
 | a column in a migration takes `NULL` unless it says `null: false` | `t.string("title")` is `NOT NULL`; add `.null()`. A generated field is still optional without `!` | Choice: `String` and `Option<String>` are two types, and the plain one is the safe one |
 | `db:reset` loads `db/schema.rb` | `db reset` runs every migration again, then the seeds; `db schema load` loads the schema | Choice: `db/schema.rs` is written only when you ask, so the migrations are the truth |
+| `rails server` listens on port 3000 | `cargo loco start` listens on 5150; `server.port` in the config or `--port` | Choice: a Loco app and a Rails or Node app can run side by side |
+| the development SQLite file is in `storage/` | it is in the app's folder, as `database.uri` says | Choice of place |
+| `g migration CreateJoinTable..` writes its indexes as comments | it writes a unique index on the two columns | Choice: a pair is joined once, and the database keeps it so |
+| `db:encryption:init`, `log:clear`, `tmp:clear` | none | Choice: not built |
 | `date_time` does not exist | Loco's `date_time` has no time zone; Rails' `datetime` becomes `tstz` | Choice |
 | generators `resource`, `helper`, `channel`, `mailbox`, `system_test`, `integration_test`, `jbuilder` | none | Choice: not built |
 

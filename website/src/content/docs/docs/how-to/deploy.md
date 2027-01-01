@@ -254,6 +254,7 @@ While a new version is rolled out, the old one still runs against the migrated d
 - **Change a column's type.** The old version fails on every read and write of the table when its field cannot hold the new type. Do as for a rename: add a column of the new type, write to both, copy, read from the new one, and remove the old one in a later deploy. For `integer` to `bigint` two deploys are enough, because an `i64` field also reads and writes an `integer` column, while an `i32` field cannot read a `bigint` one on PostgreSQL: first deploy the field as `i64`, then run the migration in the next deploy. It rewrites the table, and nothing reads or writes it until that is done. A connection that read the table before the change can fail once more in a transaction, with `cached plan must not change result type`; the request succeeds when it is sent again.
 - **Add a value to an enum.** The old version cannot read a row that has the new value. First deploy the code that knows the value and does not write it yet. Write it from the next deploy on. A migration with `add_enum_value` cannot be rolled back.
 - **Add a `NOT NULL` column without a default.** On a table with rows the migration is refused. On an empty table it runs, and the old version's inserts fail. Give the column a default, or add it as `NULL`able, and make it `NOT NULL` in a later deploy with `change_column_null`.
+- **Add a unique index.** On a table with duplicates the migration is refused. After it has run, the old version's writes of a duplicate get a `409`.
 
 Adding a column that is `NULL`able or has a default, and adding a table, are safe.
 
@@ -303,7 +304,7 @@ Every app answers these, for any `Host` and without a sign-in:
 
 A cache of `kind: Database` has no check of its own. Do not restart a process because of `/_readiness`: a restart does not bring a database back. Every check is written to the request log at `INFO`, like any other request.
 
-Give the probe a timeout of its own, such as 2 seconds (`timeoutSeconds` in Kubernetes). When every connection is in use, or the server does not answer, the check waits as long as a request does, `database.connect_timeout`, which is 5 seconds in a new app.
+Give the probe a timeout of its own, such as 2 seconds (`timeoutSeconds` in Kubernetes). When every connection is in use, or the server does not answer, the check waits as long as a query does, `database.connect_timeout`, which is 5 seconds in a new app.
 
 ## 10. Run one scheduler
 

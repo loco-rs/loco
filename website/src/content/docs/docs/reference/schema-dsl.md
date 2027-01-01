@@ -58,7 +58,7 @@ Columns are `NOT NULL` unless `.null()` is written — the opposite of Rails, ma
 
 ## The i64 auto primary key
 
-`t.id()` adds an auto-incrementing 64-bit primary key (`bigserial` on PostgreSQL, `integer .. AUTOINCREMENT` on SQLite), so the model's key is `Id<Self>` over an `i64`. Every foreign key `t.references(..)` adds is also `bigint` (`integer` on SQLite, where both hold 64 bits), so it matches. `t.uuid_id()` is the alternative: a `uuid` primary key (pair it with `.uuid()` on references that point at it). A table keyed by other columns names them with `t.primary_key(["book_id", "tag_id"])`.
+`t.id()` adds an auto-incrementing 64-bit primary key (`bigserial` on PostgreSQL, `integer .. AUTOINCREMENT` on SQLite), so the model's key is `Id<Self>` over an `i64`. Every foreign key `t.references(..)` adds is also `bigint` (`integer` on SQLite, where both hold 64 bits), so it matches. `t.uuid_id()` is the alternative: a `uuid` primary key without a default (the model supplies the key with `#[column(generate = Uuid::new_v4)]`, or PostgreSQL does with `.default_sql("gen_random_uuid()")`; pair it with `.uuid()` on references that point at it). A table keyed by other columns names them with `t.primary_key(["book_id", "tag_id"])`.
 
 ## Column types
 

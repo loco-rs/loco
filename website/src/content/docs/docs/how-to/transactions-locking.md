@@ -112,6 +112,8 @@ To write to a database that is not the app's, call `transaction` on it: `reports
 Read-then-write on a row another request may change needs a lock. `lock()` turns the query into `SELECT .. FOR UPDATE`; the row stays locked until the transaction ends:
 
 ```rust
+use crate::models::post::Post;
+
 async fn rename_locked(id: Id<Post>) -> Result<()> {
     transaction(async |_tx| {
         let post = Post::filter(Post::id.eq(id)).lock().one().await?;

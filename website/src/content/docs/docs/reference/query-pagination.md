@@ -60,7 +60,7 @@ Every operator is a method on a column constant (or any expression), returning `
 | Not in list | `col.not_in_list(values)` | `col NOT IN (...)`; with one value `col <> ?`, as `in_list` gives `col = ?` |
 | Is null | `col.is_null()` | `col IS NULL` |
 | Is not null | `col.is_not_null()` | `col IS NOT NULL` |
-| Like | `col.like(pattern)` | `col LIKE ?` — the caller writes `%`/`_` wildcards |
+| Like | `col.like(pattern)` | `col LIKE ?` — the caller writes `%`/`_` wildcards. SQLite ignores the case of ASCII letters, PostgreSQL does not |
 | Not like | `col.not_like(pattern)` | `col NOT LIKE ?` |
 | Case-insensitive like | `col.ilike(pattern)` / `col.not_ilike(pattern)` | `ILIKE` on PostgreSQL, `LOWER(col) LIKE LOWER(?)` on SQLite |
 | Starts with | `col.starts_with(s)` | compares the first characters (`left(..)`, `substr(..)`) with `s` |

@@ -222,6 +222,8 @@ and your tests run against rules that production does not have.
 | `add_column(m, "posts", "slug", ColType::StringNull)` | `s.add_column("posts", "slug", \|c\| { c.string().null(); })` |
 | `remove_column(m, "posts", "slug")`, `rename_column`, `drop_table` | the same names on `s`, without `m` |
 | `add_reference(m, "posts", "users", "")` | `s.add_reference("posts", "user_id", "users")` with the options above |
+| `alter(table)` with `TableAlterStatement` | one call for each change (`s.add_column(..)`, `s.rename_column(..)`, ..), or `s.execute("ALTER TABLE ..")` |
+| `enum_type_with_default(name, ..)` | `t.enum_native(.., name).default(v)` |
 | `remove_reference(m, "posts", "users", "")` | `s.remove_foreign_key("posts", "users")`: like 1.x, it keeps the column |
 | `create_join_table(m, "tags_posts", ..)` | `s.create_table(..)` with both references and `t.primary_key(["tag_id", "post_id"])` |
 | `create_table_without_timestamps` | `s.create_table(..)` without the two timestamp columns |
@@ -859,7 +861,8 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
   | `auth: auth::JWTWithUser<User>`, `auth::ApiToken<User>`, then `auth.user` | the same |
 
   A route that must accept only API keys needs its own check, because
-  `auth.strategies` holds for the whole app.
+  `auth.strategies` holds for the whole app. With `session` among them, the
+  session cookie also opens the routes that took only a token in 1.x.
 - A handler that only used `ctx` for `&ctx.db` can drop `State(ctx)`; the
   compiler warns about each one.
 - `#[debug_handler]` needs `(state = AppContext)` in a handler that no longer
@@ -880,6 +883,10 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
   answered `{"errors": {"name": [{"code": .., "message": ..}]}}`. Change the
   clients that read it, or keep the old answer with
   `errors: { validation_response: bad_request }` in `config/*.yaml`.
+- A body that cannot be read answers `{"error": .., "description": ..}` with an error that names the status:
+  `payload_too_large` (`413`), `unsupported_media_type` (`415`), `unprocessable_entity` (`422`). All three were
+  `{"error": "Bad Request"}`.
+- `/posts/` is the route `/posts`. In 1.x it was a `404` of its own.
 - `ErrorDetail::errors` holds a box: `Some(Box::new(value))`.
 - `JsonValidate` and the other old extractors are gone
   ([replacements](#removed-extractors)).
@@ -1193,6 +1200,9 @@ async fn can_find_by_email() {
   the first; importing both warns. That replaces the `sea_orm` imports of the tests too.
 - A helper that returned an `ActiveModel` to insert returns a `loco_rs::orm::Build<Post>`,
   what `Post::new().set(..)` gives, and the test calls `.create()` on it.
+- The rows of `tests/fixtures/` are there in every test, where 1.x loaded them
+  in the tests that called `seed`. A test that needs an empty table starts with
+  `User::query().all_rows().delete_all().await?`.
 - Many tests no longer use `ctx`: write `_ctx` where the compiler says so.
 - A `serde_json::Value` keeps the order of its keys, where 1.x sorted them. A snapshot of one changes, and so
   does the order of the keys in a response made with `json!`.
@@ -1205,7 +1215,9 @@ async fn can_find_by_email() {
   `name`.
 - On PostgreSQL, tests run in parallel on one database. Two that insert the
   same unique value wait for each other, so they pass but take longer; give each
-  its own email to avoid that. The ids of new rows go on counting from one run to the next: find a row
+  its own email to avoid that. Two that take the same locks in another order can
+  deadlock, and PostgreSQL then fails one of them: in a test that also clears
+  the database cache, insert the unique value first and clear the cache after. The ids of new rows go on counting from one run to the next: find a row
   by another column, and filter ids out of snapshots.
 
 Test data moves from a list, `src/fixtures/users.yaml` (now
@@ -1859,7 +1871,7 @@ where `ok_or(ModelError::EntityNotFound)` stood.
 | `.limit(n)`, `.offset(n)`, `.distinct()`, `.having(c)`, `.group_by(C)` | the same, but `.group(Post::user_id)`, with `having` after it and before `select` |
 | several columns in one of these | a tuple: `.order((Post::user_id, Post::id.desc()))`, `.group((Post::user_id, Post::title))`, and `.update((Post::title, Post::views))` of an upsert |
 | `.select_only().column(C).into_tuple()` | `.select(Post::title)`, `.select((Post::id, Post::title))`; `.ids()` for the keys |
-| `C.sum()`, `.max()`, `.count()`, `Func::..`, `Expr::cust(..)` | `sql::sum(Post::views)`, `sql::max(..)`, `sql::count()`, `sql::lower(..)`; `raw::condition("..").bind(v)` |
+| `C.sum()`, `.max()`, `.count()`, `Func::..`, `Expr::cust(..)` | `sql::sum(Post::views)`, `sql::max(..)`, `sql::count_of(Post::id)`, `sql::lower(..)`; `sql::count()` is `COUNT(*)`, which counts 1 for a row that a left join found no match for; `raw::condition("..").bind(v)` |
 | `DerivePartialModel` + `.into_partial_model()` | `#[projection(Post, crate = loco_rs::orm)]` + `.select_as::<PostLine>()` |
 | `.count(db)` (`PaginatorTrait`), `.exists(db)` | `.count()`, `.exists()` |
 | `.paginate(db, per_page).fetch_page(n)` | `.paginate(n + 1, per_page)` → `orm::Page<T>`: pages start at 1, not 0 |

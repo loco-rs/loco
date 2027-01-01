@@ -595,14 +595,18 @@ into `Error` automatically, so a model call is just `.await?`.
 Return typed errors so the right status comes out:
 
 ```rust
-if title.is_empty() {
-    return bad_request("title is required");
-}
-if token != expected {
-    return unauthorized("bad token");
-}
-if !found {
-    return not_found();
+#[debug_handler]
+pub async fn show(Path(title): Path<String>, headers: HeaderMap) -> Result<Response> {
+    if title.len() > 100 {
+        return bad_request("the title is too long");
+    }
+    if !headers.contains_key("x-api-key") {
+        return unauthorized("no key");
+    }
+    let Some(post) = Post::find_by(Post::title.eq(&title)).await? else {
+        return not_found();
+    };
+    format::json(PostView::new(&post))
 }
 ```
 

@@ -269,10 +269,15 @@ A field typed `references` (not in the table above) generates `t.references("<na
 | `name:references?` | Nullable FK to the `names` table |
 | `name:references?:custom_id` | Nullable FK, explicit FK column name |
 | `name:references{to_table=users}` | Required FK `name_id` to the `users` table |
+| `parent:references?{to_table=categories}` | On `categories` itself: a nullable `parent_id` to the same table |
 | `name:references{polymorphic}` | `name_type` and `name_id` columns, in a `migration` only: `model` refuses it, because a model has to name what it can belong to |
 | `'name:morph{Post,Article}'` | The same columns, and in a `model` the field with those models. Quote it: a shell expands `{a,b}` |
 
 A `scaffold` refuses the polymorphic ones, because a form cannot edit them: generate the model, and write the controller by hand.
+
+The model of `parent:references?{to_table=categories}` gets `#[belongs_to(parent: Category, foreign_key = parent_id, optional)]`. For the other direction add `#[has_many(children: Category, foreign_key = parent_id)]` yourself.
+
+The table's name is the plural of the model's, by Rails' rules (`person` → `people`, `taxon` → `taxons`), and no option changes it. For another name, edit three places before you migrate: `create_table` in the migration, `#[model(table_name = "taxa")]` on the struct, and the name of the file in `tests/fixtures/`.
 
 Example: `director:references award:references:prize_id` on a `movies` model adds a required `director_id` FK to `directors` and a required `prize_id` FK to `awards`.
 

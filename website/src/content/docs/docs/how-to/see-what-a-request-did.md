@@ -171,7 +171,7 @@ Write `--environment` before the parameters of a `task` and before the arguments
 | `start`, `scheduler` without `--config`, `watch` | runs: it starts the app itself |
 | everything else | runs: it changes nothing |
 
-The rule for the commands that write files: they change your source code or save a copy of data, and leave the running app's database, queue and credentials as they are. `db seed --dump --reset` empties the database, so it needs `--write`.
+The rule for the commands that write files: they change your source code or save a copy of data, and leave the running app's database, queue and credentials as they are.
 
 ### The audit file
 

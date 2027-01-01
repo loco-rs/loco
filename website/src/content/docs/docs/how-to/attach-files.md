@@ -66,6 +66,19 @@ Images and PDFs are shown in the browser, anything else is a download. HTML, SVG
 
 A URL is signed and does not expire: whoever has it and may reach the route can read the file. The log shows it as `[FILTERED]`. The generator draws the route outside `allow_unauthenticated`, so in a new app with sign-in a visitor who is not signed in gets `401`. For files anyone with the URL may read, move `loco_rs::attachments::routes(routes)` into an `allow_unauthenticated` block. `destroy` purges a record's attachments; `delete` and `delete_all` run no callbacks, so they purge nothing.
 
+To learn which records of a page have a file, read the attachments of all of them in one query. `record_type` holds the table name, not the model's name as in Rails, and `record_id` the key as text:
+
+```rust
+use loco_rs::attachments::Attachment;
+
+let ids: Vec<String> = users.iter().map(|user| user.id.to_string()).collect();
+let with_avatar: Vec<String> = Attachment::filter(Attachment::record_type.eq("users"))
+    .filter(Attachment::name.eq("avatar"))
+    .filter(Attachment::record_id.in_list(ids))
+    .pluck(Attachment::record_id)
+    .await?;
+```
+
 ## 5. Upload from the browser
 
 To send files straight to storage, draw the direct upload routes in `src/routes.rs`; they answer in the shape `activestorage.js` speaks. Anyone who reaches their `POST` can store files, so draw them behind your authentication:

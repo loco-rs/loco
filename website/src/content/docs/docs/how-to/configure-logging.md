@@ -136,6 +136,7 @@ pub struct SignInParams {
 - A value after a name and a colon in running text, `tracing::info!("password: {password}")`, when it is not the value of a filtered param or job argument. `password=..`, `"password": ..` in JSON and the fields of a printed struct are filtered.
 - An unquoted value in a line your code writes, when the filtered value of the request is too long to look for (more than 2 MB of them in one body, 64 KB in one multipart field) or its body is too broken to read. The text of an error is then left out altogether, and your own line is cut at its first quote.
 - A path no route takes. `/passwords/<token>` is logged with the token filtered, because the route names that part; `/passwords/<token>/nope` is logged as it came, because nothing names it. Rails logs the path in clear in both cases, and filters only the query string.
+- The same value in the path of the address a sign-in page sends people back to, `/session/new?return_to=/passwords/<token>`. The parameters in the query of such an address are filtered.
 
 ## 6. Verify
 
