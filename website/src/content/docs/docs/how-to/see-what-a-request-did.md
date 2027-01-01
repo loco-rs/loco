@@ -35,7 +35,7 @@ The text of SQL statements and their bound values are in the log in development 
 
 `db_ms` includes the time a request waits for a free connection from the pool. If requests with one small query show a high `db_ms`, the pool may be used up rather than the SQL slow. Look in `pg_stat_activity` for connections that are `idle in transaction`: they often belong to a handler that keeps a transaction open while it calls another service.
 
-A failed request says why in its own line and nowhere else. A `4xx` is at level `info` and has `error` (`Error:` in `rails`). A `5xx` is at level `error` and also has `error_details`, `error_causes`, `error_source`, the line that raised it, and `error_sql`, the statement that failed without its bound values. In development and in tests a `4xx` has its details too; in production they are left out, since they may show what the client sent. To find refusals in a `json` log, look at `status`:
+A failed request says why in its own line and nowhere else. A `4xx` is at level `info` and has `error` (`Error:` in `rails`), except when no handler ran: an unknown path, a method the path does not take, or a missing static file. A `5xx` is at level `error` and also has `error_details`, `error_causes`, `error_source`, the line that raised it, and `error_sql`, the statement that failed without its bound values. In development and in tests a `4xx` has its details too; in production they are left out, since they may show what the client sent. To find refusals in a `json` log, look at `status`:
 
 ```sh
 jq -c 'select(.event == "request" and .status >= 400)' log/development.jsonl

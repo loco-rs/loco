@@ -136,7 +136,7 @@ cargo install cargo-insta
 cargo insta review
 ```
 
-Without `cargo-insta` installed, the same job is one environment variable — it rewrites every stale snapshot in place, so review the resulting `git diff` before committing:
+Without `cargo-insta` installed, the same job is one environment variable — it rewrites every stale snapshot file (a snapshot written inside the test needs `cargo-insta`), so review the resulting `git diff` before committing:
 
 ```sh
 INSTA_UPDATE=always cargo test
