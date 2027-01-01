@@ -252,21 +252,49 @@ async fn pg_names_what_it_cannot_dump() {
     let Some(db) = common::pg("st_sd_cannot").await else {
         return;
     };
-    let (dump, _) = dump(
+    let (dump, text) = dump(
         &db,
         &[
             "CREATE AGGREGATE total(int) (sfunc = int4pl, stype = int)",
             "CREATE COLLATION german (provider = icu, locale = 'de')",
             "CREATE UNLOGGED TABLE quick (id bigserial PRIMARY KEY)",
+            "CREATE OPERATOR <<< (leftarg = int, rightarg = int, function = int4lt)",
+            "CREATE TABLE less (a int CONSTRAINT less_check CHECK (a <<< 1), b bool DEFAULT (1 <<< 2), c int)",
+            "CREATE INDEX less_index ON less ((a <<< 2))",
+            "CREATE INDEX less_plain ON less (c)",
+            "CREATE VIEW less_view AS SELECT a <<< 1 AS x FROM less",
+            "CREATE VIEW less_again AS SELECT x FROM less_view",
         ],
     )
     .await;
     let named = |name: &str| dump.not_dumped.iter().any(|n| n.contains(name));
-    assert!(
-        named("total") && named("german") && named("UNLOGGED of table quick"),
-        "{:?}",
-        dump.not_dumped
-    );
+    for name in [
+        "UNLOGGED of table quick",
+        "operator <<<",
+        "less_check",
+        "default",
+        "less_index",
+        "less_view",
+        "less_again",
+    ] {
+        assert!(named(name), "{name}: {:?}", dump.not_dumped);
+        assert!(!text.contains(name), "{name}\n{text}");
+    }
+    assert!(!text.contains("<<<"), "{text}");
+    // These are written.
+    for (kind, name) in [
+        ("aggregate ", "total(integer)"),
+        ("collation ", "german"),
+        ("index ", "less_plain"),
+    ] {
+        let whole = format!("{kind}{name}");
+        assert!(
+            !dump.not_dumped.iter().any(|n| n.starts_with(&whole)),
+            "{whole}: {:?}",
+            dump.not_dumped
+        );
+        assert!(text.contains(name), "{name}\n{text}");
+    }
 }
 
 /// Tables that need the DSL's keys changed: what they say stands before the foreign keys that use

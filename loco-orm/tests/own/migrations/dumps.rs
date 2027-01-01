@@ -1,8 +1,8 @@
 //! What a dump writes for the parts of an index or a constraint the DSL has no word for.
-use loco_orm::migrate::DumpOptions;
+use loco_orm::migrate::{DumpOptions, DumpSchemas};
 use loco_orm::{Db, Reflect};
 
-use super::common::{pg, sqlite};
+use super::common::{pg, pg_database, sqlite};
 use super::up;
 
 async fn dump(db: &Db) -> String {
@@ -311,4 +311,47 @@ async fn postgres_keeps_what_hangs_on_a_primary_key() {
         let at = text[from..].find(call);
         from += at.unwrap_or_else(|| panic!("{call}\n{text}"));
     }
+}
+
+/// Each schema is read on its own: what one has from the other is not missing from the dump.
+#[tokio::test]
+async fn a_dump_of_two_schemas_holds_what_they_have_from_each_other() {
+    let Some((db, _)) = pg_database("mg_two_schemas").await else {
+        return;
+    };
+    up(&db, 1, |s| {
+        for sql in [
+            "CREATE SCHEMA app",
+            "CREATE TYPE app.\"mood.now\" AS ENUM ('ok')",
+            "CREATE COLLATION app.nocase (provider = icu, locale = 'und-u-ks-level2', deterministic = false)",
+            "CREATE TABLE app.parents (id serial PRIMARY KEY, name text COLLATE app.nocase)",
+            "CREATE TABLE app.empty ()",
+            "CREATE TABLE kids (mood app.\"mood.now\", name text COLLATE app.nocase) INHERITS (app.parents)",
+            "ALTER TABLE ONLY app.parents ALTER COLUMN name SET STATISTICS 40",
+            "CREATE VIEW \"all.kids\" AS SELECT mood FROM kids",
+            "CREATE VIEW app.moods AS SELECT mood FROM \"all.kids\"",
+        ] {
+            s.execute(sql);
+        }
+    })
+    .await
+    .unwrap();
+    let options = DumpOptions::new().schemas(DumpSchemas::All);
+    let dump = db.dump_schema(&options).await.unwrap();
+    let text = dump.render();
+    for part in [
+        r#"s.create_table("app.parents""#,
+        r#"t.serial("id").primary_key();"#,
+        r#"t.text("name").collation(Collation::Named("app.\"nocase\"".into())).null();"#,
+        r#"s.create_table("app.empty""#,
+        r#"s.create_table("public.kids""#,
+        r#"INHERITS (app.parents)"#,
+        r#"CREATE VIEW "public"."all.kids""#,
+        r#"CREATE VIEW "app"."moods""#,
+        r#"ALTER TABLE ONLY \"app\".parents ALTER COLUMN name SET STATISTICS 40"#,
+    ] {
+        assert!(text.contains(part), "{part}\n{text}");
+    }
+    assert!(!text.contains(".pg_"), "{text}");
+    assert!(dump.not_dumped.is_empty(), "{:?}", dump.not_dumped);
 }

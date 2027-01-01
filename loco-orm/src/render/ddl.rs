@@ -460,6 +460,10 @@ fn collation_sql(collation: &CollationDef, dialect: Dialect) -> Result<String> {
             ));
         }
         (CollationDef::NoCase, _) => "COLLATE NOCASE".to_owned(),
+        // `app."german"` has its schema; the dot of `en_US.utf8` is part of the name.
+        (CollationDef::Named(name), _) if name.ends_with('"') => {
+            format!("COLLATE {}", quote_table(name))
+        }
         (CollationDef::Named(name), _) => format!("COLLATE {}", quote(name)),
     })
 }

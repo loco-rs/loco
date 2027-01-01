@@ -3208,7 +3208,7 @@ Inherent methods and trait methods are listed under their type; trait
 ### `Collation`
 
 - `variant` **Binary** — PostgreSQL `"C"`, SQLite `BINARY`
-- `variant` **Named** — Passed through, quoted
+- `variant` **Named** — Passed through, quoted: `de_DE`, or `app."german"` with its schema
 - `variant` **NoCase** — SQLite `NOCASE`; PostgreSQL `Unsupported`
 
 ### `ColumnBuilder`

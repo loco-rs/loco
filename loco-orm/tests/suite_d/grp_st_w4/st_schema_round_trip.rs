@@ -412,6 +412,57 @@ fn pg_settings(s: &mut Schema) {
     }
 }
 
+/// What no word of the DSL says, or only with its parts in another order.
+fn pg_odd(s: &mut Schema) {
+    for sql in [
+        "CREATE TABLE searched (id bigserial PRIMARY KEY, body tsvector, n int)",
+        "CREATE INDEX searched_sig ON searched USING gist (body tsvector_ops(siglen=32))",
+        "CREATE INDEX searched_range ON searched USING brin (n int4_minmax_multi_ops(values_per_range=16))",
+        "CREATE INDEX searched_twice ON searched (n, n DESC)",
+        "CREATE TABLE ancestor (id int NOT NULL, note text DEFAULT 'x' CHECK (note <> ''))",
+        "CREATE TABLE \"Other Ancestor\" (z int)",
+        "CREATE TABLE heir () INHERITS (ancestor)",
+        "CREATE TABLE heirs (own int) INHERITS (ancestor, \"Other Ancestor\")",
+        "CREATE INDEX heir_note ON heir (note)",
+        "CREATE TABLE marker ()",
+        "COMMENT ON TABLE marker IS 'no columns'",
+        "CREATE TABLE checked_marker (CHECK (1 < 2))",
+        "CREATE TABLE rowed (id int PRIMARY KEY, a int)",
+        "CREATE FUNCTION a_of(rowed) RETURNS int LANGUAGE sql IMMUTABLE AS 'SELECT $1.a'",
+        "CREATE INDEX rowed_a ON rowed (a_of(rowed))",
+        "COMMENT ON INDEX rowed_a IS 'of the row'",
+        "ALTER TABLE rowed ADD CONSTRAINT rowed_positive CHECK (a_of(rowed) > 0)",
+        "ALTER TABLE rowed ALTER a SET DEFAULT a_of(NULL::rowed)",
+        "CREATE COLLATION no_case (provider = icu, locale = 'und-u-ks-level2', deterministic = false)",
+        "COMMENT ON COLLATION no_case IS 'any case'",
+        "CREATE DOMAIN any_case AS text COLLATE no_case",
+        "CREATE TABLE collated (id int PRIMARY KEY, name text COLLATE no_case UNIQUE, tag any_case)",
+        "CREATE VIEW collated_names AS SELECT name, 'a' COLLATE no_case AS a FROM collated",
+        "CREATE AGGREGATE total(int) (sfunc = int4pl, stype = int, initcond = '0')",
+        "CREATE VIEW totals AS SELECT total(a) AS a FROM rowed",
+        "CREATE TABLE bits (a varbit DEFAULT B'101', b bit(3) DEFAULT B'101' NOT NULL, c varbit(5) DEFAULT B'', \
+         d real DEFAULT 1e10)",
+        "CREATE TYPE \"dotted.enum\" AS ENUM ('a b')",
+        "CREATE TABLE \"dotted.table\" (e \"dotted.enum\" DEFAULT 'a b', es \"dotted.enum\"[])",
+        "CREATE VIEW \"dotted.view\" AS SELECT e FROM \"dotted.table\"",
+        "CREATE DOMAIN small AS int CONSTRAINT small_low CHECK (VALUE > 0)",
+        "ALTER DOMAIN small ADD CONSTRAINT small_high CHECK (VALUE < 9) NOT VALID",
+        "COMMENT ON CONSTRAINT small_high ON DOMAIN small IS 'not yet'",
+        "CREATE TABLE loose (id serial, n serial)",
+        "ALTER TABLE loose ALTER n DROP NOT NULL",
+        "CREATE TABLE parted (a int, b text) PARTITION BY RANGE (a)",
+        "CREATE TABLE parted_low PARTITION OF parted FOR VALUES FROM (0) TO (10)",
+        "CREATE TABLE parted_high PARTITION OF parted FOR VALUES FROM (10) TO (20)",
+        "CREATE INDEX parted_b ON ONLY parted (b)",
+        "CREATE INDEX parted_low_b ON parted_low (b)",
+        "ALTER INDEX parted_b ATTACH PARTITION parted_low_b",
+        "CREATE INDEX parted_a ON parted (a)",
+        "CREATE INDEX a_twin ON parted_low (a)",
+    ] {
+        s.execute(sql);
+    }
+}
+
 fn migrations(dialect: Dialect) -> Migrations {
     let mut all = Migrations::new()
         .add(20_260_101_000_001, "tables", F(tables))
@@ -427,7 +478,8 @@ fn migrations(dialect: Dialect) -> Migrations {
             .add(20_260_101_000_006, "enums", F(enums))
             .add(20_260_101_000_010, "pg_types", F(pg_types))
             .add(20_260_101_000_011, "pg_raw_sql", F(pg_raw_sql))
-            .add(20_260_101_000_012, "pg_settings", F(pg_settings));
+            .add(20_260_101_000_012, "pg_settings", F(pg_settings))
+            .add(20_260_101_000_013, "pg_odd", F(pg_odd));
     }
     all
 }
@@ -490,6 +542,14 @@ const PG_CATALOG: &[&str] = &[
      FROM pg_statistic_ext WHERE stxnamespace = current_schema()::regnamespace",
     "SELECT 'constraint comment ' || conname || ' ' || coalesce(obj_description(oid, 'pg_constraint'), '') \
      FROM pg_constraint WHERE connamespace = current_schema()::regnamespace AND contype <> 'n'",
+    "SELECT 'inherits ' || inhrelid::regclass || ' ' || inhparent::regclass || ' ' || inhseqno \
+     FROM pg_inherits JOIN pg_class c ON c.oid = inhrelid WHERE relnamespace = current_schema()::regnamespace",
+    "SELECT 'collation ' || collname || ' ' || collprovider::text || ' ' || collisdeterministic \
+       || ' ' || coalesce(obj_description(oid, 'pg_collation'), '') \
+     FROM pg_collation WHERE collnamespace = current_schema()::regnamespace",
+    "SELECT 'aggregate ' || aggfnoid::regprocedure || ' ' || aggtransfn || ' ' || aggtranstype::regtype \
+       || ' ' || coalesce(agginitval, '') \
+     FROM pg_aggregate JOIN pg_proc p ON p.oid = aggfnoid WHERE pronamespace = current_schema()::regnamespace",
 ];
 
 const SQLITE_CATALOG: &[&str] = &[
@@ -589,6 +649,8 @@ async fn round_trip(from: Db, to: Db, schema: fn(&mut Schema), file: &str, commi
     );
 
     let migrator = Migrator::new(&to, migrations(dialect));
+    migrator.load_schema(schema).await.unwrap();
+    // Again, over what the first one built.
     migrator.load_schema(schema).await.unwrap();
     assert!(
         migrator.up().await.unwrap().is_empty(),

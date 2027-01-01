@@ -360,6 +360,8 @@ struct Session {
     cancel: Option<i64>,
     /// The migrator's.
     no_old_ledger: Option<Arc<std::sync::atomic::AtomicBool>>,
+    /// Set while one transaction holds the whole run ([`Session::in_one_transaction`]).
+    whole: AtomicBool,
 }
 
 impl Drop for Session {
@@ -456,6 +458,14 @@ const POSTGRES_DROPS: &[(&str, &str)] = &[
         pg_types!(
             "(t.typtype IN ('e', 'r') OR (t.typtype = 'c' AND EXISTS \
              (SELECT 1 FROM pg_class c WHERE c.oid = t.typrelid AND c.relkind = 'c')))"
+        ),
+    ),
+    (
+        "COLLATION",
+        concat!(
+            "SELECT quote_ident(o.collname) FROM pg_collation o \
+             WHERE o.collnamespace = current_schema()::regnamespace",
+            not_of_extension!("pg_collation", "o.oid")
         ),
     ),
 ];
@@ -677,6 +687,9 @@ impl Session {
     }
 
     async fn begin(&self) -> Result<()> {
+        if self.whole.load(Ordering::Relaxed) {
+            return Ok(());
+        }
         let sql = match self.dialect {
             Dialect::Sqlite => "BEGIN IMMEDIATE",
             _ => "BEGIN",
@@ -688,9 +701,33 @@ impl Session {
         }
     }
 
+    async fn commit(&self) -> Result<()> {
+        if self.whole.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        self.execute("COMMIT").await.map(|_| ())
+    }
+
     async fn rollback(&self) {
+        if self.whole.load(Ordering::Relaxed) {
+            return;
+        }
         // The error that caused the rollback is the one reported.
         let _ = self.execute("ROLLBACK").await;
+    }
+
+    /// Run `f` in one transaction: what it begins, commits and rolls back is part of it.
+    async fn in_one_transaction<T>(&self, f: impl AsyncFnOnce() -> Result<T>) -> Result<T> {
+        self.begin().await?;
+        self.whole.store(true, Ordering::Relaxed);
+        let result = f().await;
+        self.whole.store(false, Ordering::Relaxed);
+        if result.is_ok() {
+            self.commit().await?;
+        } else {
+            self.rollback().await;
+        }
+        result
     }
 
     /// SQLite rebuilds run with foreign keys off; violations are checked before
@@ -1102,6 +1139,7 @@ impl<'a> Migrator<'a> {
             lock_id: 0,
             cancel,
             no_old_ledger: self.no_old_ledger.clone(),
+            whole: AtomicBool::new(false),
         })
     }
 
@@ -1438,14 +1476,27 @@ impl<'a> Migrator<'a> {
     /// ([`Schema::versions`]) are recorded as applied; one that is newer than the dump stays
     /// pending. A schema that names none records every migration. The schema runs as one
     /// migration under the latest version it records (version `0` when there are none); the
-    /// result is that one run.
+    /// result is that one run. On PostgreSQL a schema that fails leaves the database as it was,
+    /// unless it builds an index `CONCURRENTLY`.
     #[boxed]
     pub async fn load_schema(&self, schema: fn(&mut Schema)) -> Result<Vec<Applied>> {
         let versions = schema_versions(schema);
         let loader = self.loader(schema, versions)?;
+        let mut whole = true;
+        for entry in loader.entries()? {
+            whole &= entry.transactional(&entry.record(Direction::Up)?, Dialect::Postgres);
+        }
         self.with_session(async |s| {
-            self.drop_everything(s).await?;
-            loader.up_in(s, i64::MAX, None).await
+            let load = async || {
+                self.drop_everything(s).await?;
+                loader.up_in(s, i64::MAX, None).await
+            };
+            if !whole || s.dialect == Dialect::Sqlite {
+                return load().await;
+            }
+            let loaded = s.in_one_transaction(load).await;
+            self.db.clear_schema_cache();
+            loaded
         })
         .await
     }
@@ -2264,7 +2315,7 @@ impl<'a> Migrator<'a> {
         };
         match body.await {
             Ok(done) => {
-                s.execute("COMMIT").await?;
+                s.commit().await?;
                 Ok(done)
             }
             Err(e) => {
@@ -2290,7 +2341,7 @@ impl<'a> Migrator<'a> {
         let claimed = self.record_half_way(s, entry, direction, plan).await;
         if claim {
             if matches!(claimed, Ok(Ran::Done)) {
-                s.execute("COMMIT").await?;
+                s.commit().await?;
             } else {
                 s.rollback().await;
             }
@@ -2381,7 +2432,7 @@ impl<'a> Migrator<'a> {
             }
         }
         match dropped {
-            Ok(()) => s.execute("COMMIT").await.map(|_| ()),
+            Ok(()) => s.commit().await,
             Err(e) => {
                 s.rollback().await;
                 Err(e)
