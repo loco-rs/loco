@@ -27,7 +27,7 @@
     "@types/jsdom": "^30.0.0",
     "jsdom": "^30.0.1",
     "smol-toml": "^1.9.0",
-    "typescript": "^5.5.0",
+    "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
   "pnpm": {
@@ -42,7 +42,10 @@
       "zod": "^4.6.6",
       "fast-xml-parser": "^5.12.1",
       "css-what": "^8.1.0",
-      "postcss-selector-parser": "^6.1.5"
+      "postcss-selector-parser": "^6.1.5",
+      "semver@7": "^7.8.6",
+      "domutils": "^4.1.0",
+      "parse5": "^8.1.1"
     }
   }
 }
