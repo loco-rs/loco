@@ -117,6 +117,7 @@ fn credential(kwargs: Kwargs, _state: &State<'_>) -> TeraResult<Value> {
         Some((creds, file)) => creds
             .get(&name)
             .map(|value| {
+                crate::instrumentation::scrub::credential_read(&value);
                 record(variable, &value);
                 Value::from(value)
             })

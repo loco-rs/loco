@@ -1089,6 +1089,8 @@ database:
   auto_migrate: false
   dangerously_truncate: false
   dangerously_recreate: false
+settings:
+  partner: "<%= credential(name="partner") %>"
 "#;
         let tree = TreeBuilder::default()
             .drop(true)
@@ -1106,7 +1108,7 @@ database:
 
         assert!(files.ensure_key().unwrap());
         files
-            .write("smtp:\n  password: correct-horse-battery\n")
+            .write("smtp:\n  password: correct-horse-battery\npartner: settings-only-battery\n")
             .unwrap();
         let config = Config::from_folder(&Environment::Test, &tree.root).unwrap();
         assert_eq!(
@@ -1125,6 +1127,11 @@ database:
         for printed in [format!("{config}"), format!("{config:?}")] {
             assert!(!printed.contains("correct-horse-battery"), "{printed}");
         }
+        // Nothing read it with `config.credential(..)` here, and a log hides it.
+        assert!(
+            !crate::instrumentation::scrub::text("signed in with settings-only-battery")
+                .contains("settings-only-battery")
+        );
 
         // A key that does not open the file names where it came from.
         std::fs::write(&files.key, "00".repeat(32)).unwrap();

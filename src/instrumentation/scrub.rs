@@ -55,7 +55,7 @@ pub(super) fn longest_first(mut found: Vec<String>) -> Vec<String> {
     found
 }
 
-/// The credentials the app has read (`ctx.credential(..)`), the longest first.
+/// The credentials the app or its config files have read, the longest first.
 static CREDENTIALS: RwLock<Vec<String>> = RwLock::new(Vec::new());
 
 /// The app got hold of a credential: from now on it is a secret everywhere in
