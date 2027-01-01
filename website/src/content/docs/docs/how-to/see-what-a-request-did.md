@@ -167,7 +167,7 @@ Write `--environment` before the parameters of a `task` and before the arguments
 | `jobs cancel`, `tidy`, `purge`, `import`, `retry`, `requeue` | needs `--write` |
 | `credentials edit`, `task <name>`, `runner`, `scheduler --config <file>` | needs `--write` |
 | `console`, `eval` | read-only without `--write` |
-| `generate`, `destroy`, `app update`, `skills`, `db schema`, `db schema dump`, `db seed --dump`, `jobs dump` | runs: it only writes or deletes files in the folder you are in |
+| `generate`, `destroy`, `app update`, `skills`, `db schema`, `db schema dump`, `db seed --dump`, `jobs dump` | runs: it only writes or deletes files in the folder you are in, or the one you name |
 | `start`, `scheduler` without `--config`, `watch` | runs: it starts the app itself |
 | everything else | runs: it changes nothing |
 

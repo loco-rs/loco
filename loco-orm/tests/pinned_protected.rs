@@ -259,6 +259,8 @@ async fn functions_with_effects_are_refused() {
         "SELECT pg_ls_dir('.')",
         "SELECT lo_create(0)",
         "SELECT nextval('s')",
+        "SELECT txid_current()",
+        "SELECT pg_current_xact_id()",
         "SELECT pg_reload_conf()",
         "SELECT pg_sleep(0)",
         "SELECT query_to_xml('SELECT pg_notify(''a'', ''b'')', true, true, '')",

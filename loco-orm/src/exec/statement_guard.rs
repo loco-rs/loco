@@ -244,6 +244,10 @@ const PG_RUNS_TEXT: [&str; 20] = [
     "xpath_table",
 ];
 
+/// Functions of PostgreSQL that are declared stable and use up a transaction id, which a rollback
+/// does not give back.
+const PG_TAKES_ID: [&str; 2] = ["pg_current_xact_id", "txid_current"];
+
 /// SQLite functions not marked deterministic that change nothing.
 const SQLITE_HARMLESS: [&str; 51] = [
     "avg",
@@ -1293,7 +1297,9 @@ impl StatementGuard {
             found.insert(name);
         }
         for name in called {
-            if PG_RUNS_TEXT.contains(&name.as_str()) && found.contains(name) {
+            let refused =
+                PG_RUNS_TEXT.contains(&name.as_str()) || PG_TAKES_ID.contains(&name.as_str());
+            if refused && found.contains(name) {
                 return Err(self.refuse(effects(name)));
             }
             // The server may fold or convert such a name in ways not repeated here.
