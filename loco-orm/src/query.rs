@@ -4923,6 +4923,22 @@ pub struct Select<S, T> {
     _marker: PhantomData<fn() -> S>,
 }
 
+/// Two projections are equal when their statements are, as two [`Query`]s are.
+impl<S, T> PartialEq for Select<S, T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.ast == other.ast
+    }
+}
+
+impl<S, T> Eq for Select<S, T> {}
+
+/// Equal projections hash alike, as [`Query`]s do.
+impl<S, T> std::hash::Hash for Select<S, T> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        format!("{:?}", self.ast).hash(state);
+    }
+}
+
 impl<S, T> Clone for Select<S, T> {
     fn clone(&self) -> Self {
         Self {
