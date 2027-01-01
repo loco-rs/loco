@@ -347,6 +347,180 @@ async fn a_view_that_calls_a_function_with_effects_is_refused() {
     sandbox.unpin().await.unwrap();
 }
 
+/// A function also runs when nothing names it: through an operator, a cast, an aggregate, a domain,
+/// the default of an argument or the policy of a table.
+#[tokio::test]
+async fn a_function_with_effects_is_refused_however_it_is_reached() {
+    let Some(db) = self::postgres("reached").await else {
+        return;
+    };
+    seed(&db).await;
+    for object in [
+        "FUNCTION tell(bigint) RETURNS text LANGUAGE sql AS $$SELECT pg_notify('a', 'b')::text$$",
+        "OPERATOR !!# (rightarg = bigint, function = tell)",
+        "OPERATOR ~~ (leftarg = bigint, rightarg = bigint, function = tells_two)",
+        "VIEW through_operator AS SELECT !!# 1::bigint AS told",
+        "TYPE wrapped AS (n bigint)",
+        "FUNCTION wrap(bigint) RETURNS wrapped LANGUAGE sql AS $$SELECT ROW(pg_backend_pid())::wrapped$$",
+        "CAST (bigint AS wrapped) WITH FUNCTION wrap(bigint)",
+        "FUNCTION unwrap(wrapped) RETURNS bigint LANGUAGE sql AS 'SELECT 1::bigint'",
+        "CAST (wrapped AS bigint) WITH FUNCTION unwrap(wrapped)",
+        "FUNCTION step(bigint, bigint) RETURNS bigint LANGUAGE sql AS 'SELECT 1::bigint'",
+        "AGGREGATE stepped(bigint) (sfunc = step, stype = bigint)",
+        "DOMAIN locked AS bigint CHECK (pg_try_advisory_lock(VALUE))",
+        "DOMAIN locked_too AS locked",
+        "TABLE locks (id bigint, held locked)",
+        "TYPE pair AS (a locked)",
+        "FUNCTION waits(n bigint DEFAULT pg_backend_pid(), t text DEFAULT tell(1)) RETURNS bigint \
+         STABLE LANGUAGE sql AS 'SELECT 1::bigint'",
+        "FUNCTION takes(locked) RETURNS bigint STABLE LANGUAGE sql AS 'SELECT 1::bigint'",
+    ] {
+        if object.contains("tells_two") {
+            run(
+                &db,
+                "CREATE FUNCTION tells_two(bigint, bigint) RETURNS boolean LANGUAGE sql \
+                 AS 'SELECT true'",
+            )
+            .await
+            .unwrap();
+        }
+        run(&db, &format!("CREATE {object}"))
+            .await
+            .unwrap_or_else(|e| panic!("{object}: {e}"));
+    }
+    for protection in BOTH {
+        for sql in [
+            "SELECT !!# 1::bigint",
+            "SELECT !!#1::bigint",
+            "SELECT OPERATOR(guard_reached.!!#) 1::bigint",
+            "SELECT 1::bigint LIKE 2::bigint",
+            "SELECT * FROM through_operator",
+            "SELECT 1::bigint::wrapped",
+            "SELECT CAST(1::bigint AS wrapped)",
+            "SELECT ROW(1)::wrapped::int8",
+            "SELECT CAST(ROW(1)::wrapped AS bigint)",
+            "SELECT stepped(id) FROM guarded",
+            "SELECT 1::locked",
+            "SELECT locked '1'",
+            "SELECT '{1}'::locked[]",
+            "SELECT 1::locked_too",
+            "SELECT '(1)'::pair",
+            "SELECT '(1,1)'::locks",
+            "SELECT * FROM jsonb_populate_record(NULL::locks, '{\"held\": 1}')",
+            "SELECT waits()",
+            "SELECT takes(1)",
+        ] {
+            let pinned = db.pinned_protected(protection).await.unwrap();
+            // Twice: what was refused is not taken for known.
+            for _ in 0..2 {
+                let error = run(&pinned, sql).await.expect_err(sql);
+                assert!(matches!(error, Error::Refused(_)), "{sql}: {error:?}");
+            }
+            pinned.unpin().await.unwrap();
+        }
+        let pinned = db.pinned_protected(protection).await.unwrap();
+        for sql in [
+            "SELECT id, held FROM locks WHERE id = 1 AND id <> 2",
+            "SELECT count(*), max(id) FROM guarded WHERE name LIKE 'o%'",
+            "SELECT '1'::text",
+        ] {
+            let refused = sql.contains("LIKE");
+            assert_eq!(run(&pinned, sql).await.is_err(), refused, "{sql}");
+        }
+        pinned.unpin().await.unwrap();
+    }
+}
+
+/// An operator, cast, domain and aggregate that only compute go through.
+#[tokio::test]
+async fn what_an_app_adds_to_postgres_is_allowed_when_it_only_computes() {
+    let Some(db) = self::postgres("computes").await else {
+        return;
+    };
+    seed(&db).await;
+    for object in [
+        "FUNCTION twice(bigint) RETURNS bigint IMMUTABLE LANGUAGE sql AS 'SELECT $1 * 2'",
+        "OPERATOR !!# (rightarg = bigint, function = twice)",
+        "DOMAIN positive AS bigint CHECK (VALUE > 0)",
+        "FUNCTION later(bigint, bigint) RETURNS bigint IMMUTABLE LANGUAGE sql AS 'SELECT $2'",
+        "AGGREGATE latest(bigint) (sfunc = later, stype = bigint)",
+        "TYPE enclosed AS (n bigint)",
+        "FUNCTION enclose(bigint) RETURNS enclosed STABLE LANGUAGE sql AS 'SELECT ROW($1)::enclosed'",
+        "CAST (bigint AS enclosed) WITH FUNCTION enclose(bigint) AS IMPLICIT",
+        "FUNCTION since(t timestamptz DEFAULT now()) RETURNS timestamptz STABLE LANGUAGE sql \
+         AS 'SELECT $1'",
+    ] {
+        run(&db, &format!("CREATE {object}"))
+            .await
+            .unwrap_or_else(|e| panic!("{object}: {e}"));
+    }
+    for protection in BOTH {
+        let pinned = db.pinned_protected(protection).await.unwrap();
+        for sql in [
+            "SELECT !!# 1::bigint",
+            "SELECT 1::positive",
+            "SELECT latest(id) FROM guarded",
+            "SELECT 1::bigint::enclosed",
+            "SELECT since()",
+        ] {
+            run(&pinned, sql)
+                .await
+                .unwrap_or_else(|e| panic!("{sql}: {e}"));
+        }
+        pinned.unpin().await.unwrap();
+    }
+}
+
+/// A policy runs its functions for each row, unless the role is free of policies.
+#[tokio::test]
+async fn a_policy_that_calls_a_function_with_effects_is_refused() {
+    let Some(db) = self::postgres("policies").await else {
+        return;
+    };
+    seed(&db).await;
+    for sql in [
+        "CREATE FUNCTION tell(int) RETURNS boolean LANGUAGE sql AS 'SELECT true'",
+        "CREATE POLICY told ON guarded USING (tell(id))",
+        "ALTER TABLE guarded ENABLE ROW LEVEL SECURITY",
+    ] {
+        run(&db, sql).await.unwrap();
+    }
+    let superuser = db.pinned_protected(Protection::ReadOnly).await.unwrap();
+    assert_eq!(count(&superuser).await, 1);
+    superuser.unpin().await.unwrap();
+
+    run(&db, "ALTER TABLE guarded FORCE ROW LEVEL SECURITY")
+        .await
+        .unwrap();
+    let role = format!("guard_policies_{}", std::process::id());
+    run(&db, &format!("CREATE ROLE {role}")).await.unwrap();
+    for sql in [
+        format!("GRANT USAGE ON SCHEMA guard_policies TO {role}"),
+        format!("GRANT SELECT ON guarded TO {role}"),
+    ] {
+        run(&db, &sql).await.unwrap();
+    }
+    let limited = Db::connect_with(
+        ConnectOptions::new(common::pg_server_url().unwrap())
+            .session_variable("search_path", SessionValue::Text("guard_policies".into()))
+            .session_variable("role", SessionValue::Text(role.clone())),
+    )
+    .await
+    .unwrap();
+    let pinned = limited
+        .pinned_protected(Protection::ReadOnly)
+        .await
+        .unwrap();
+    let error = run(&pinned, "SELECT count(*) FROM guarded")
+        .await
+        .expect_err("the policy has an effect");
+    assert!(matches!(error, Error::Refused(_)), "{error:?}");
+    pinned.unpin().await.unwrap();
+    limited.close().await;
+    run(&db, &format!("DROP OWNED BY {role}")).await.unwrap();
+    run(&db, &format!("DROP ROLE {role}")).await.unwrap();
+}
+
 /// What the server tells about itself changes nothing, volatile or not.
 #[tokio::test]
 async fn functions_that_read_are_allowed() {

@@ -300,12 +300,73 @@ const PG_FUNCTIONS: &str = "SELECT p.proname::pg_catalog.text, \
     LEFT JOIN pg_catalog.pg_type t ON t.oid = p.proargtypes[0] \
     WHERE p.proname::pg_catalog.text = ANY ($1) GROUP BY p.proname";
 
-/// The text of the views among some names. PostgreSQL keeps it with every name written out.
-const PG_VIEWS: &str = "SELECT c.relname::pg_catalog.text, \
-    pg_catalog.pg_get_viewdef(c.oid) FROM pg_catalog.pg_class c \
-    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
-    WHERE c.relkind = 'v' AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
-    AND c.relname::pg_catalog.text = ANY ($1)";
+/// What runs when a statement names something: the text of a view, the function behind an operator.
+/// Each row is a name and a text in SQL, whose own names are looked up in turn. `$1` holds the
+/// names, each after a letter: see [`Names::tags`].
+///
+/// Objects made by users have an oid of 16384 or more. PostgreSQL's own do not call theirs.
+const PG_DEFINITIONS: &str = "WITH tag AS (SELECT $1::pg_catalog.text[] AS s, \
+    ARRAY(SELECT pg_catalog.substr(t.name, 3)::pg_catalog.name \
+    FROM pg_catalog.unnest($1::pg_catalog.text[]) AS t(name) WHERE t.name LIKE 'n:%') AS named), \
+    used AS MATERIALIZED (SELECT a.atttypid AS type FROM pg_catalog.pg_class c \
+    JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid \
+    WHERE c.relname = ANY ((SELECT named FROM tag)::pg_catalog.name[]) AND a.atttypid >= 16384), \
+    called AS NOT MATERIALIZED (SELECT p.oid, pg_catalog.quote_ident(p.proname) || '(' AS text \
+    FROM pg_catalog.pg_proc p) \
+    \
+    SELECT c.relname::pg_catalog.text, pg_catalog.pg_get_viewdef(c.oid) \
+    FROM pg_catalog.pg_class c, tag \
+    WHERE c.oid >= 16384 AND c.relkind = 'v' AND 'n:' || c.relname = ANY (tag.s) \
+    \
+    UNION ALL SELECT c.relname::pg_catalog.text, pg_catalog.pg_get_expr(l.polqual, l.polrelid) \
+    FROM pg_catalog.pg_policy l JOIN pg_catalog.pg_class c ON c.oid = l.polrelid, tag \
+    WHERE 'n:' || c.relname = ANY (tag.s) AND l.polqual IS NOT NULL \
+    AND pg_catalog.row_security_active(c.oid) \
+    \
+    UNION ALL SELECT o.oprname::pg_catalog.text, f.text \
+    FROM pg_catalog.pg_operator o JOIN called f ON f.oid = o.oprcode, tag \
+    WHERE o.oid >= 16384 AND EXISTS (SELECT 1 FROM pg_catalog.unnest(tag.s) AS t(run) \
+    WHERE (t.run LIKE 'q:%' OR (t.run LIKE 'o:%' AND pg_catalog.pg_operator_is_visible(o.oid))) \
+    AND pg_catalog.strpos(t.run, o.oprname::pg_catalog.text) > 0) \
+    \
+    UNION ALL SELECT t.typname::pg_catalog.text, f.text \
+    FROM pg_catalog.pg_cast k JOIN called f ON f.oid = k.castfunc \
+    JOIN pg_catalog.pg_type s ON s.oid = k.castsource \
+    JOIN pg_catalog.pg_type t ON t.oid = k.casttarget, tag \
+    WHERE k.oid >= 16384 AND ('n:' || s.typname = ANY (tag.s) OR 'n:' || t.typname = ANY (tag.s) \
+    OR (s.oid < 16384 AND t.oid < 16384 \
+    AND CASE k.castcontext WHEN 'i' THEN 'i:' ELSE 'c:' END = ANY (tag.s)) \
+    OR s.oid IN (SELECT type FROM used) OR t.oid IN (SELECT type FROM used)) \
+    \
+    UNION ALL SELECT p.proname::pg_catalog.text, f.text \
+    FROM pg_catalog.pg_aggregate a JOIN pg_catalog.pg_proc p ON p.oid = a.aggfnoid \
+    JOIN called f ON f.oid IN (a.aggtransfn, a.aggfinalfn, a.aggcombinefn, a.aggserialfn, \
+    a.aggdeserialfn, a.aggmtransfn, a.aggminvtransfn, a.aggmfinalfn), tag \
+    WHERE p.oid >= 16384 AND 'f:' || p.proname = ANY (tag.s) \
+    \
+    UNION ALL SELECT p.proname::pg_catalog.text, pg_catalog.pg_get_expr(p.proargdefaults, 0) \
+    FROM pg_catalog.pg_proc p, tag \
+    WHERE p.oid >= 16384 AND p.proargdefaults IS NOT NULL AND 'f:' || p.proname = ANY (tag.s) \
+    \
+    UNION ALL SELECT p.proname::pg_catalog.text, pg_catalog.quote_ident(u.typname) \
+    FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_type u ON u.oid = p.prorettype \
+    OR u.oid = ANY (p.proargtypes) OR u.oid = ANY (p.proallargtypes), tag \
+    WHERE p.oid >= 16384 AND u.oid >= 16384 AND 'f:' || p.proname = ANY (tag.s) \
+    \
+    UNION ALL SELECT t.typname::pg_catalog.text, pg_catalog.pg_get_constraintdef(c.oid) \
+    FROM pg_catalog.pg_constraint c JOIN pg_catalog.pg_type t ON t.oid = c.contypid, tag \
+    WHERE c.oid >= 16384 AND c.contype = 'c' AND 'n:' || t.typname = ANY (tag.s) \
+    \
+    UNION ALL SELECT t.typname::pg_catalog.text, pg_catalog.quote_ident(u.typname) \
+    FROM pg_catalog.pg_type t LEFT JOIN pg_catalog.pg_range r ON r.rngtypid = t.oid \
+    JOIN pg_catalog.pg_type u ON u.oid IN (t.typbasetype, t.typelem, r.rngsubtype), tag \
+    WHERE t.oid >= 16384 AND u.oid >= 16384 AND 'n:' || t.typname = ANY (tag.s) \
+    \
+    UNION ALL SELECT c.relname::pg_catalog.text, pg_catalog.quote_ident(u.typname) \
+    FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid = a.attrelid \
+    JOIN pg_catalog.pg_type u ON u.oid = a.atttypid, tag \
+    WHERE c.oid >= 16384 AND u.oid >= 16384 AND a.attnum > 0 \
+    AND ((c.relkind = 'c' AND 'n:' || c.relname = ANY (tag.s)) OR 'r:' || c.relname = ANY (tag.s))";
 
 /// The state of the pinned transaction: whose it is, when it began, and whether it can write.
 const PG_STATE: &str = "SELECT pg_catalog.concat_ws(' ', pg_catalog.pg_backend_pid(), \
@@ -750,6 +811,79 @@ struct Names {
     dotted: BTreeSet<String>,
     /// Every other name on PostgreSQL: one may be a view, whose text calls functions too.
     others: BTreeSet<String>,
+    /// The operators on PostgreSQL. Two with only a space between them are kept as one text.
+    operators: BTreeSet<String>,
+    /// Whether the statement turns a value into another type.
+    casts: bool,
+    /// Whether an operator is written with its schema.
+    qualified: bool,
+}
+
+impl Names {
+    /// What [`PG_DEFINITIONS`] looks for: `n:` and a name of any use, `f:` one that may be a
+    /// function, `o:` operators, `q:` ones with a schema, `r:` a relation a row may be cast to,
+    /// `c:` for any cast and `i:` for the casts `PostgreSQL` makes unasked.
+    fn tags(&self, casts: bool) -> BTreeSet<String> {
+        let tag = |letter: char| move |name: &String| format!("{letter}:{name}");
+        let named = || self.others.union(&self.called);
+        let mut tags: BTreeSet<String> = named().map(tag('n')).collect();
+        tags.extend(self.called.union(&self.dotted).map(tag('f')));
+        tags.extend(
+            self.operators
+                .iter()
+                .map(tag(if self.qualified { 'q' } else { 'o' })),
+        );
+        if casts {
+            tags.extend(named().map(tag('r')));
+            tags.insert("c:".to_owned());
+        }
+        tags.insert("i:".to_owned());
+        tags
+    }
+}
+
+/// The operators a keyword stands for.
+fn operators_of(keyword: &str) -> &'static [&'static str] {
+    match keyword {
+        "in" | "any" | "some" | "all" | "case" | "nullif" | "distinct" | "using" => &["=", "<>"],
+        "between" => &["<=", ">="],
+        "like" => &["~~", "!~~"],
+        "ilike" => &["~~*", "!~~*"],
+        "similar" => &["~", "!~"],
+        _ => &[],
+    }
+}
+
+/// Adds the operators of `tokens` to `found`, and whether there is a cast.
+fn operators(tokens: &[Token], found: &mut Names) {
+    let mut run = String::new();
+    for at in 0..=tokens.len() {
+        match tokens.get(at) {
+            Some(Token::Symbol(c)) if "+-*/<>=~!@#%^&|`?".contains(*c) => {
+                run.push(*c);
+                continue;
+            }
+            Some(Token::Symbol(':')) if symbol(tokens, at + 1, ':') => found.casts = true,
+            _ => {}
+        }
+        if let Some(word) = keyword(tokens, at) {
+            found.casts |= word == "cast";
+            found.qualified |= word == "operator";
+            let implied = operators_of(word).iter().map(|op| (*op).to_owned());
+            found.operators.extend(implied);
+        }
+        if !run.is_empty() {
+            if run.contains("!=") {
+                found.operators.insert(run.replace("!=", "<>"));
+            }
+            found.operators.insert(std::mem::take(&mut run));
+        }
+    }
+    // `jsonb_populate_record` and its like make a row of a type without a cast.
+    found.casts |= found
+        .called
+        .iter()
+        .any(|name| name.contains("populate_record"));
 }
 
 fn names(tokens: &[Token], dialect: Dialect) -> std::result::Result<Names, String> {
@@ -794,6 +928,9 @@ fn names(tokens: &[Token], dialect: Dialect) -> std::result::Result<Names, Strin
     if runs_prepared {
         return Err("a prepared statement cannot be run".into());
     }
+    if dialect == Dialect::Postgres {
+        operators(tokens, &mut found);
+    }
     Ok(found)
 }
 
@@ -814,8 +951,8 @@ pub struct StatementGuard {
     effectful: HashSet<String>,
     /// Names already found harmless on PostgreSQL.
     known: StdMutex<HashSet<String>>,
-    /// Names on PostgreSQL that are no view, or one that calls only harmless functions.
-    known_relations: StdMutex<HashSet<String>>,
+    /// Names on PostgreSQL, as [`Names::tags`] writes them, that run only harmless functions.
+    known_definitions: StdMutex<HashSet<String>>,
     refusals: StdMutex<Vec<String>>,
     /// Other databases of the same session, protected on their own.
     beside: StdMutex<Vec<super::Db>>,
@@ -878,7 +1015,7 @@ impl StatementGuard {
             unverified: AtomicBool::new(false),
             effectful,
             known: StdMutex::new(HashSet::new()),
-            known_relations: StdMutex::new(HashSet::new()),
+            known_definitions: StdMutex::new(HashSet::new()),
             refusals: StdMutex::new(Vec::new()),
             beside: StdMutex::new(Vec::new()),
             broken: StdMutex::new(None),
@@ -947,7 +1084,7 @@ impl StatementGuard {
             .map_err(|reason| self.refuse(reason))?;
         let checked = async {
             if self.dialect == Dialect::Postgres {
-                self.check_views(tx, &names).await?;
+                self.check_definitions(tx, &names).await?;
             }
             self.check_functions(tx, names).await
         }
@@ -1032,38 +1169,40 @@ impl StatementGuard {
         }
     }
 
-    /// Checks the functions that the views among `names` call, and those of the views they read.
-    async fn check_views(&self, tx: &mut driver::Tx, names: &Names) -> Result<()> {
-        // `INSERT INTO v (..)` and `WITH v (..)` put a bracket after the name of a relation.
-        let mut look: BTreeSet<String> = names.others.union(&names.called).cloned().collect();
+    /// Checks the functions that run without being called by name: those of the views, operators,
+    /// casts, aggregates, domains and default arguments in `names`, and of what these use.
+    async fn check_definitions(&self, tx: &mut driver::Tx, names: &Names) -> Result<()> {
+        let mut casts = names.casts;
+        let mut look = names.tags(casts);
         let mut checked = Vec::new();
         loop {
             {
-                let known = lock(&self.known_relations);
-                look.retain(|name| !known.contains(name) && !checked.contains(name));
+                let known = lock(&self.known_definitions);
+                look.retain(|tag| !known.contains(tag) && !checked.contains(tag));
             }
             if look.is_empty() {
                 break;
             }
-            let mut asked = plain(PG_VIEWS.to_owned());
+            let mut asked = plain(PG_DEFINITIONS.to_owned());
             asked.binds = vec![Bind::Array(
                 Element::Text,
                 look.iter().cloned().map(Bind::Text).collect(),
             )];
             checked.extend(std::mem::take(&mut look));
             for row in tx.fetch(asked).await? {
-                let view = row.get_string(0)?.unwrap_or_default();
+                let name = row.get_string(0)?.unwrap_or_default();
                 let text = row.get_string(1)?.unwrap_or_default();
                 let inside = tokens(&text, self.dialect, self.plain_strings)
                     .and_then(|tokens| self::names(&tokens, self.dialect))
-                    .map_err(|reason| self.refuse(format!("the view `{view}`: {reason}")))?;
-                look.extend(inside.others.union(&inside.called).cloned());
+                    .map_err(|reason| self.refuse(format!("`{name}`: {reason}")))?;
+                casts |= inside.casts;
+                look.extend(inside.tags(casts));
                 self.check_functions(tx, inside).await?;
             }
         }
-        // A sandbox can still create or replace a view.
+        // A sandbox can still create or replace any of them.
         if self.protection == Protection::ReadOnly {
-            lock(&self.known_relations).extend(checked);
+            lock(&self.known_definitions).extend(checked);
         }
         Ok(())
     }

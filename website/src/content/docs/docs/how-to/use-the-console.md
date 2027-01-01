@@ -89,7 +89,7 @@ What you type is kept in `tmp/console_history`. New apps ignore `tmp/` in `.giti
 ### What a read-only session does
 
 - The database refuses writes. On SQLite the connection is opened for reading only, on PostgreSQL the session is one read-only transaction.
-- `sql(..)` takes one statement at a time. Statements that end or change the transaction or a setting are refused, and so are functions that act outside the transaction, such as `pg_advisory_lock`, `pg_notify`, `nextval` or `dblink_exec`. A PostgreSQL function passes when it is declared stable or immutable, or is known to be harmless. A sandbox also takes the advisory locks that end with a transaction, such as `pg_advisory_xact_lock`.
+- `sql(..)` takes one statement at a time. Statements that end or change the transaction or a setting are refused, and so are functions that act outside the transaction, such as `pg_advisory_lock`, `pg_notify`, `nextval` or `dblink_exec`. A PostgreSQL function passes when it is declared stable or immutable, or is known to be harmless. The same goes for one that runs without being named: behind a view, an operator, a cast, an aggregate, a domain, the default of an argument or a row security policy. A sandbox also takes the advisory locks that end with a transaction, such as `pg_advisory_xact_lock`.
 - `app` sends only `GET`, `HEAD` and `OPTIONS` requests. Any other gets status 403 without reaching the app.
 - A second database that the app opened with [`multi_db`](/docs/how-to/multi-database) or `loco_rs::db::connect` is held in the same way, also in a spawned task and while the app starts.
 - So is what the app makes with `create_queue_provider`, `create_cache_provider` (Redis) and `create_storage_provider`, and an SMTP mailer of its own refuses to send. This begins before `Hooks::after_context`: an app that queues a job when it starts gets an error there.
@@ -108,7 +108,7 @@ A job started in a sandbox outside production depends on `workers.mode`. `Backgr
 
 ### What it cannot promise
 
-- **Your own SQL functions.** A function, operator, cast or view of yours that is declared stable but calls something with an effect gets through. PostgreSQL trusts the declaration, and so does Loco.
+- **Your own SQL functions.** A function, operator, cast or view of yours that is declared stable but calls something with an effect gets through. PostgreSQL trusts the declaration, and so does Loco. A function behind an index, an operator class or a type's own input and output is not looked at.
 - **A superuser role.** A superuser can read and write files on the server and end other sessions. Loco refuses the ways it knows, but the database does not stop such a role.
 - **The app's own code.** A handler or `Hooks::after_context` that opens a connection without Loco (`loco_orm::Db::connect`, `sqlx`, a Redis client), calls another service, starts a process or writes a file without `ctx.storage` does so in a read-only session as well. So do sessions kept in Redis.
 - **`dblink` and foreign tables.** Loco refuses `dblink_exec` and its like. A function of yours that reaches another server is one of your own SQL functions, see above.
