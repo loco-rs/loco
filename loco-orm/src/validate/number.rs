@@ -317,8 +317,18 @@ pub struct NumberRules<'a> {
     pub within: Option<NumberRange>,
     /// The value was given as a float: it is read at 15 significant digits, as a float bound is.
     pub floated: bool,
-    /// The text the value was cast from. It is what has to be a number, or an integer.
-    pub given: Option<&'a str>,
+    /// What the value was cast from. It is what has to be a number, or an integer.
+    pub given: Option<GivenNumber<'a>>,
+}
+
+/// What a number column was given, before its cast.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct GivenNumber<'a> {
+    /// The text, or the number as Ruby writes it.
+    pub text: &'a str,
+    /// It was a number and not a text.
+    pub number: bool,
 }
 
 /// `numericality`: the value is a number. NULL is not one.
@@ -341,8 +351,9 @@ pub fn numeric_errors<T: Numeric>(
     value: Option<&T>,
     rules: &NumberRules<'_>,
 ) -> Vec<(ErrorKind, Option<serde_json::Value>)> {
-    let given = value.and(rules.given);
-    let texts = given.is_some() || value.is_some_and(|v| v.text().is_some());
+    let texts = rules.given.is_some_and(|given| !given.number)
+        || value.is_some_and(|v| v.text().is_some());
+    let given = value.and(rules.given).map(|given| given.text);
     let number = value
         .filter(|_| !(rules.only_numeric && texts))
         .and_then(|v| match (given.map(parse), v.number()) {

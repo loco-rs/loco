@@ -2375,8 +2375,16 @@ where
             _ => None,
         })
         .collect();
-    sets.extend(lock_moved(crate::facts::facts::<P>()));
-    let listens = P::HOOKED || P::TOUCHES;
+    let listens = listens_for::<P>();
+    // A parent that is touched at once still moves its lock version once in the transaction, as
+    // Rails' one `UPDATE` at the commit does.
+    let once = later
+        .as_deref()
+        .filter(|_| listens && P::LOCK_VERSION.is_some() && db.__in_block());
+    let again = once.is_some_and(|key| db.__lock_moved(key, false));
+    if !again {
+        sets.extend(lock_moved(crate::facts::facts::<P>()));
+    }
     let ast = UpdateAst {
         table: P::TABLE,
         sets,
@@ -2410,7 +2418,14 @@ where
         return Ok(());
     }
     let rows = db.__fetch(statement).await?;
-    watch::moved_named(name.as_deref(), &stamped, false);
+    if let Some(key) = once.filter(|_| !rows.is_empty()) {
+        db.__lock_moved(key, true);
+    }
+    if again {
+        watch::stamped_named(name.as_deref(), &stamped);
+    } else {
+        watch::moved_named(name.as_deref(), &stamped, false);
+    }
     for row in Names::whole::<P>().rows(rows)? {
         let touched = P::__from_row(&row, 0)?;
         if P::HOOKED {
@@ -4205,10 +4220,9 @@ impl<M: Model, T> Changes<M, T> {
         value: input::Cast<C>,
     ) -> Self {
         let bind = value.bind();
-        let text = match &given {
-            Some(AttributeInput::Text(text)) => crate::validate::textual(column, text, &bind),
-            _ => None,
-        };
+        let text = given
+            .as_ref()
+            .and_then(|given| crate::validate::assigned(column, given, &bind));
         self.inputs.note(column, given, bind.clone(), value);
         let mut changes = self.put_node(column, Node::Bind(bind));
         if let Some(text) = text {

@@ -46,6 +46,9 @@ macro_rules! forward_core {
         fn __take_later(&self, key: &str, for_good: bool) -> Option<Vec<&'static str>> {
             self.inner.__take_later(key, for_good)
         }
+        fn __lock_moved(&self, key: &str, note: bool) -> bool {
+            self.inner.__lock_moved(key, note)
+        }
         fn __in_transaction(&self) -> bool {
             self.inner.__in_transaction()
         }

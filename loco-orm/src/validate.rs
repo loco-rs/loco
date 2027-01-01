@@ -18,7 +18,7 @@ pub use comparison::{
     acceptance, accepts, comparison, Acceptable, BoundDisplay, BoundText, Comparable, RubyText,
 };
 pub use number::{
-    numeric_errors, numericality, Compare, Number, NumberRange, NumberRules, Numeric,
+    numeric_errors, numericality, Compare, GivenNumber, Number, NumberRange, NumberRules, Numeric,
 };
 
 /// What Rails calls `blank?`.
@@ -240,7 +240,7 @@ impl From<i32> for DecimalInput {
     }
 }
 impl DecimalInput {
-    /// The [`TEXTUAL`] marker for this value of `column`, if it is a text.
+    /// The [`TEXTUAL`] marker for this value of `column`, if it is a text or a float.
     pub(crate) fn textual(
         &self,
         column: &str,
@@ -248,7 +248,8 @@ impl DecimalInput {
     ) -> Option<crate::types::Bind> {
         match self {
             Self::Text(text) => textual(column, text, cast),
-            _ => None,
+            Self::Float(f) => written(column, &ruby_float(*f), cast),
+            Self::Nil | Self::Number(_) => None,
         }
     }
 
@@ -850,9 +851,9 @@ pub(crate) const FLOATED: &str = "~\0float";
 /// a later value for the column revokes it. The write drops it as it drops [`FLOATED`].
 pub(crate) const UNKNOWN: &str = "~\0unknown";
 
-/// The marker of a number column that was given a text: the column's name, a NUL and the text, which `numericality`
-/// checks as Rails does, before the cast. A later value for the column revokes it. The write drops it as it drops
-/// [`FLOATED`].
+/// The marker of a number column whose cast loses what `numericality` checks, as Rails checks the value before the
+/// cast: the column's name, a NUL and the text it was given, or the name, a `\x01` and a number as Ruby writes it. A
+/// later value for the column revokes it. The write drops it as it drops [`FLOATED`].
 pub(crate) const TEXTUAL: &str = "~\0text";
 
 /// The [`TEXTUAL`] marker of `column`, given `text` that was cast to `cast`; `None` unless that is a number.
@@ -861,6 +862,46 @@ pub(crate) fn textual(
     text: &str,
     cast: &crate::types::Bind,
 ) -> Option<crate::types::Bind> {
+    is_number(cast).then(|| crate::types::Bind::Text(format!("{column}\0{text}")))
+}
+
+/// The [`TEXTUAL`] marker of `column`, given the number `text` writes.
+fn written(column: &str, text: &str, cast: &crate::types::Bind) -> Option<crate::types::Bind> {
+    is_number(cast).then(|| crate::types::Bind::Text(format!("{column}\u{1}{text}")))
+}
+
+/// A float as Ruby writes it, without an exponent: `7.5`, `10.0`.
+fn ruby_float(f: f64) -> String {
+    let text = f.to_string();
+    if text.contains('.') || !f.is_finite() {
+        return text;
+    }
+    text + ".0"
+}
+
+/// The [`TEXTUAL`] marker of `column`, assigned `input` that was cast to `cast`: for a text, for `true`, which is no
+/// number, and for a number whose fraction the cast drops.
+pub(crate) fn assigned(
+    column: &str,
+    input: &crate::types::AttributeInput,
+    cast: &crate::types::Bind,
+) -> Option<crate::types::Bind> {
+    use crate::types::{AttributeInput, Bind};
+    let whole = matches!(cast, Bind::I16(_) | Bind::I32(_) | Bind::I64(_));
+    let input = match input {
+        AttributeInput::Json(_) => &input.clone().ruby_value(),
+        other => other,
+    };
+    match input {
+        AttributeInput::Text(text) => textual(column, text, cast),
+        AttributeInput::Bool(true) => textual(column, "true", cast),
+        AttributeInput::Float(f) => written(column, &ruby_float(*f), cast),
+        AttributeInput::Decimal(d) if whole => written(column, &Number::from(*d).to_string(), cast),
+        _ => None,
+    }
+}
+
+fn is_number(cast: &crate::types::Bind) -> bool {
     use crate::types::Bind;
     matches!(
         cast,
@@ -872,7 +913,6 @@ pub(crate) fn textual(
             | Bind::Numeric(_)
             | Bind::Decimal(_)
     )
-    .then(|| Bind::Text(format!("{column}\0{text}")))
 }
 
 /// Where a `uniqueness` rule looks: the column, the scope columns and the options.

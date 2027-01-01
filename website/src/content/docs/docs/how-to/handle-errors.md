@@ -109,7 +109,7 @@ async fn create(Json(params): Json<CreateParams>) -> Result<Response> {
 }
 ```
 
-`Error::CustomError(StatusCode, ErrorDetail)` passes both the status and the body through **unchanged**. `ErrorDetail::new(error, description)` sets both fields (an empty description collapses to `None`); `ErrorDetail::with_reason(error)` sets only `error`. The response body is always `{error, description, errors}` with `None` fields omitted from the JSON. For an error enum of your own, implement `HttpError` (in the prelude, with a derive) and `?` converts it, with the status you give it.
+`Error::CustomError(StatusCode, ErrorDetail)` passes both the status and the body through **unchanged**. `ErrorDetail::new(error, description)` sets both fields (an empty description collapses to `None`); `ErrorDetail::with_reason(error)` sets only `error`. The response body is always `{error, description, errors}` with `None` fields omitted from the JSON. For an error enum of your own, implement `HttpError` (in the prelude, with a derive) and `?` converts it, with the status you give it. To answer as a failed validation does (422 with `errors`), return [`orm::Error::Validation`](/docs/how-to/model-validations-callbacks#2-read-the-errors).
 
 ## 4. Convert a foreign error without a dedicated variant
 

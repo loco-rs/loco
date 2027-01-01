@@ -51,7 +51,7 @@ A request that an extractor refuses (`Json`, `Form`, `Multipart`, `Query`, `Path
 | 415 | `{"error":"unsupported_media_type","description":"The content type of the request is not supported"}` |
 | 422 | `{"error":"unprocessable_entity","description":"The request body does not have the expected content"}` |
 
-The reason (``missing field `title` ``) can hold what was sent, so it is in the log, and in development in `debug.exception`.
+The reason (``missing field `title` ``) can hold what was sent, so it is in the log, and in development in `debug.exception`. To name a missing field in the answer, [give it a default and a rule](/docs/how-to/validate-requests#4-what-the-client-sees-on-failure).
 
 ## `ErrorDetail` — the response body shape
 

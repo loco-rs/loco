@@ -449,6 +449,11 @@ read a page size or a `limit` from a request in another way: nothing caps it.
 For a cursor list, pass the same `p.page_size` to `.keyset(..).limit(..)`.
 `paginate` and `limit` called from your own code have no maximum.
 
+When the clients (or a spec) fix other names, such as `posts` and `total`,
+derive `Serialize` on a struct of your own and fill it from the same `Page`:
+`page.items`, `page.page`, `page.page_size`, `page.total_items`,
+`page.total_pages`.
+
 Note it serializes as `pagination`, not `info`. To filter, paginate a filtered
 query: `Post::filter(cond).paginate(..)`.
 

@@ -189,7 +189,7 @@ pub struct Attachment {
     pub attachable: Attachable,
 }
 
-// src/models/post.rs
+// src/models/post.rs, with `use super::attachment::{attachment, Attachment};`
 #[model(crate = loco_rs::orm)]
 #[has_many(attachments: Attachment, as = attachable)]
 pub struct Post {
@@ -197,7 +197,7 @@ pub struct Post {
     pub title: String,
 }
 
-// src/models/comment.rs
+// src/models/comment.rs, with `use super::attachment::{attachment, Attachment};`
 #[model(crate = loco_rs::orm)]
 #[has_many(attachments: Attachment, as = attachable)]
 pub struct Comment {
@@ -205,6 +205,8 @@ pub struct Comment {
     pub body: String,
 }
 ```
+
+`as = ..` needs two imports from the other file: the struct `Attachment` and the module `attachment`, which `#[model]` makes next to it. Without the module the compiler says ``cannot find `attachment` in `super` ``.
 
 <div class="infobox">
 The <code>Attachable</code> enum that <code>#[polymorphic]</code> generates does not implement <code>Deserialize</code>, so a model with a polymorphic column cannot have <code>#[derive(serde::Deserialize)]</code>, and the generator leaves it out. When you add such a column to an existing model, remove the derive.

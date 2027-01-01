@@ -690,6 +690,10 @@ impl<E: Executor> Executor for Cached<'_, E> {
         self.inner.__take_later(key, for_good)
     }
 
+    fn __lock_moved(&self, key: &str, note: bool) -> bool {
+        self.inner.__lock_moved(key, note)
+    }
+
     fn __no_touch(&self, table: &str) -> bool {
         self.inner.__no_touch(table)
     }

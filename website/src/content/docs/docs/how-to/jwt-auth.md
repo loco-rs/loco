@@ -76,6 +76,26 @@ So a generated `scaffold` or `controller` is closed without any code in its hand
 
 A signed-out request never reaches the handler. A browser is redirected to `auth.session.sign_in_path` when that is set; anything else gets `401`.
 
+### Close a prefix to everyone but some users
+
+`RequireUser::that(..)` takes a test on the user. A user who is signed in and fails it gets `403`; a signed-out request is answered as above:
+
+```rust
+// src/routes.rs
+use loco_rs::prelude::*;
+
+use crate::{controllers, models::user::User};
+
+pub fn draw(routes: &mut RouteSet) {
+    routes.scope("/admin", |admin| {
+        admin.layer(RequireUser::that(|user: &User| user.admin));
+        admin.get("/reports", controllers::reports::index);
+    });
+}
+```
+
+`User` has no `admin` column until you add one: `cargo loco generate migration AddAdminToUsers admin:bool!`, `.default(false)` on that column in the migration, and `pub admin: bool` in `src/models/user.rs`. For a test that needs the database or the record (may *this* user edit *this* post?), check in the handler and [return a 403](/docs/how-to/handle-errors#3-return-an-arbitrary-status-errorcustomerror).
+
 ## 3. Read who is signed in
 
 ```rust

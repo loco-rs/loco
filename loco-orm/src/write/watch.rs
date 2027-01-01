@@ -257,10 +257,19 @@ pub(super) fn holds_parent(name: &str) -> bool {
 /// Note that a statement moved the lock version of the row called `name`, and set `stamps`. `later`: it is sent at
 /// the end of the transaction.
 pub(super) fn moved_named(name: Option<&str>, stamps: &[(&'static str, Bind)], later: bool) {
+    note_named(name, stamps, |ends| ends || !later);
+}
+
+/// [`moved_named`] for a statement that set `stamps` and left the lock version alone.
+pub(super) fn stamped_named(name: Option<&str>, stamps: &[(&'static str, Bind)]) {
+    note_named(name, stamps, |_| false);
+}
+
+fn note_named(name: Option<&str>, stamps: &[(&'static str, Bind)], moves: impl Fn(bool) -> bool) {
     let Some(name) = name else { return };
     each_held(|held| {
         held.with(name, |row| {
-            row.moves += u32::from(held.ends || !later);
+            row.moves += u32::from(moves(held.ends));
             row.stamps
                 .retain(|(column, _)| !stamps.iter().any(|(name, _)| name == column));
             row.stamps.extend(stamps.iter().cloned());

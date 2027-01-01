@@ -123,6 +123,29 @@ pub struct Page<T> {
 
 Map the items onto a view before you serialize — `page.map(|post| PostView::new(&post))` — rather than putting the model itself on the wire.
 
+For clients that expect other names, fill a struct of your own from the page:
+
+```rust
+#[derive(serde::Serialize)]
+pub struct PostList {
+    pub posts: Vec<PostView>,
+    pub page: u64,
+    pub per_page: u64,
+    pub total: u64,
+}
+
+let page = Post::query()
+    .order(Post::id)
+    .paginate(query.page, query.page_size)
+    .await?;
+format::json(PostList {
+    posts: page.items.iter().map(PostView::new).collect(),
+    page: page.page,
+    per_page: page.page_size,
+    total: page.total_items,
+})
+```
+
 A scaffold's `index` answers with the same `Pager`. In an app with a TypeScript frontend, `frontend/src/pager.ts` is its type there: `Pager<PostView>`.
 
 ## Result

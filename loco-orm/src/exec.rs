@@ -1071,6 +1071,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __take_later(&self, _key: &str, _for_good: bool) -> Option<Vec<&'static str>> {
         None
     }
+    /// Whether the transaction already moved the lock version of the row `key` for a touch: Rails
+    /// sends the touches of one row as one `UPDATE`. `note`: it does now.
+    #[doc(hidden)]
+    fn __lock_moved(&self, _key: &str, _note: bool) -> bool {
+        false
+    }
     /// Whether statements run inside a transaction or savepoint.
     #[doc(hidden)]
     fn __in_transaction(&self) -> bool {
@@ -3465,6 +3471,7 @@ impl Db {
                 pending: StdMutex::new(Vec::new()),
                 later: StdMutex::new(Vec::new()),
                 later_taken: StdMutex::new(Vec::new()),
+                locks_moved: StdMutex::new(Vec::new()),
                 later_seq: AtomicU64::new(0),
                 fixture: AtomicBool::new(false),
                 joinable: options.is_joinable(),
@@ -5100,6 +5107,9 @@ pub(crate) struct TxCore {
     /// The updates taken back from the queue, each with the number of the taking: a savepoint that is rolled back
     /// puts back what it took and did not queue itself.
     later_taken: StdMutex<Vec<(u64, Later)>>,
+    /// The rows with callbacks whose lock version a touch moved, each with its number from `later_seq`: the next touch
+    /// of the row leaves it alone.
+    locks_moved: StdMutex<Vec<(u64, String)>>,
     /// The sequence number the next queued touch takes; a savepoint remembers it when it opens.
     later_seq: AtomicU64,
     /// A test harness's transaction (Rails' non-joinable fixture transaction): a savepoint opened
@@ -5472,8 +5482,20 @@ impl TxCore {
         Some(columns)
     }
 
+    /// See [`Executor::__lock_moved`].
+    fn lock_moved(&self, key: &str, note: bool) -> bool {
+        let mut moved = lock(&self.locks_moved);
+        let before = moved.iter().any(|(_, row)| row == key);
+        if note && !before {
+            let seq = self.later_seq.fetch_add(1, Ordering::Relaxed);
+            moved.push((seq, key.to_owned()));
+        }
+        before
+    }
+
     /// Send what a savepoint's block queued with `touch_later`, once the block ends well.
     async fn flush_later(&self, from: u64) -> Result<()> {
+        lock(&self.locks_moved).retain(|(seq, _)| *seq < from);
         let queued: Vec<Later> = {
             let mut later = lock(&self.later);
             let (flush, keep) = std::mem::take(&mut *later)
@@ -5490,6 +5512,7 @@ impl TxCore {
 
     /// Drop what a rolled-back savepoint's block queued, and queue again what it took.
     fn drop_later(&self, from: u64) {
+        lock(&self.locks_moved).retain(|(seq, _)| *seq < from);
         let (back, taken): (Vec<_>, Vec<_>) = std::mem::take(&mut *lock(&self.later_taken))
             .into_iter()
             .partition(|(at, _)| *at >= from);
@@ -6586,6 +6609,9 @@ macro_rules! core_executor {
         }
         fn __take_later(&self, key: &str, for_good: bool) -> Option<Vec<&'static str>> {
             self.core.take_later(key, for_good)
+        }
+        fn __lock_moved(&self, key: &str, note: bool) -> bool {
+            self.core.lock_moved(key, note)
         }
     };
 }

@@ -348,7 +348,7 @@ impl RouteSet {
     }
 
     /// Wraps every route of the current scope in `layer`: middleware for one
-    /// namespace (`admin.layer(RequireAdmin)`). Outside any scope it wraps
+    /// namespace (`admin.layer(RequireUser::that(User::is_admin))`). Outside any scope it wraps
     /// every route in the set (but not routes added in `after_routes`).
     pub fn layer<L>(&mut self, layer: L) -> &mut Self
     where

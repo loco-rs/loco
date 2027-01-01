@@ -72,6 +72,23 @@ match result {
 
 Errors are keyed by the typed column constant — `errors.on(Post::title)` — never by a string. In a handler you rarely match on them: `?` converts the error to a `loco_rs::Error` and the response is **422 Unprocessable Entity** (`UniqueViolation` and `Stale` answer 409, a missing record 404). Your own checks add to the same list with `errors.add(Post::title, "is too long")`.
 
+A model method can refuse in the same way, without a failed rule. The caller gets the same 422, with the message under the name you give:
+
+```rust
+impl Post {
+    pub async fn publish(&self) -> orm::Result<Self> {
+        if self.title.is_empty() {
+            let mut errors = orm::error::ValidationErrors::new();
+            errors.add(Post::title, "can't be blank when published");
+            // for a rule that is not about one column
+            errors.add_base("base", "is not ready");
+            return Err(orm::Error::Validation(errors));
+        }
+        self.change().set(Post::published, true).update().await
+    }
+}
+```
+
 ## 3. Normalise or halt with callbacks
 
 Turn callbacks on with `callbacks` in the `#[model(..)]` attribute and implement the `Callbacks` trait. Every method has an empty default, so write only the ones you need:

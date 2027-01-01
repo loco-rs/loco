@@ -64,7 +64,7 @@ user.avatar().purge().await?;
 
 Images and PDFs are shown in the browser, anything else is a download. HTML, SVG, scripts and a type with a comma in it are sent as `application/octet-stream`, so an uploaded file never runs on the app's own address.
 
-A URL is signed and does not expire: whoever has it and may reach the route can read the file. The log shows it as `[FILTERED]`. The generator draws the route outside `allow_unauthenticated`, so in a new app with sign-in a visitor who is not signed in gets `401`. For files anyone with the URL may read, move `loco_rs::attachments::routes(routes)` into an `allow_unauthenticated` block. `destroy` purges a record's attachments; `delete` and `delete_all` run no callbacks, so they purge nothing.
+A URL is signed and does not expire: whoever has it and may reach the route can read the file. The log shows it as `[FILTERED]`. The generator draws the route outside `allow_unauthenticated`, so in a new app with sign-in a visitor who is not signed in gets `401`. For files anyone with the URL may read, move `loco_rs::attachments::routes(routes)` into an `allow_unauthenticated` block. `destroy` purges a record's attachments; `delete` and `delete_all` run no callbacks, so they purge nothing. A model with a `#[soft_delete]` column keeps its files when it is destroyed, since the row can come back; call `purge()` yourself when they should go.
 
 To learn which records of a page have a file, read the attachments of all of them in one query. `record_type` holds the table name, not the model's name as in Rails, and `record_id` the key as text:
 

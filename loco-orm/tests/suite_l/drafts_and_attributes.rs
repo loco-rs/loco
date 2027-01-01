@@ -6,6 +6,7 @@
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::validate::{Context, DecimalInput};
+use loco_orm::types::AttributeInput;
 use loco_orm::Dialect;
 
 use crate::common;
@@ -268,6 +269,38 @@ fn numericality_checks_a_text_before_its_cast() {
     assert!(valid(refused.set(Order::price, DecimalInput::from("3"))).is_empty());
 }
 
+#[test]
+fn numericality_checks_a_number_before_its_cast() {
+    // Rails: an integer attribute given 7.5 holds 7, and the rule reads the 7.5.
+    let order = || {
+        let order = Order::new().set(Order::price, Decimal::ONE);
+        order.set(Order::seats, 4).set(Order::weight, 2)
+    };
+    let valid = |order: loco_orm::Build<Order>| {
+        let errors = order.validate().err();
+        errors.map_or_else(Vec::new, |errors| errors.full_messages())
+    };
+    let seated = |value: AttributeInput| valid(order().assign(Order::seats, value).unwrap());
+    let integer = ["Seats must be an integer"];
+    assert!(seated(7.into()).is_empty());
+    assert_eq!(seated(7.5.into()), integer);
+    assert_eq!(seated(7.0.into()), integer);
+    assert_eq!(seated(Decimal::new(75, 1).into()), integer);
+    assert_eq!(seated(serde_json::json!(7.5).into()), integer);
+    assert!(seated(serde_json::json!(7).into()).is_empty());
+    assert_eq!(seated(serde_json::json!("7.5").into()), integer);
+    assert_eq!(seated(true.into()), ["Seats is not a number"]);
+
+    // A bound is held against the number given.
+    let weighed = |value: f64| valid(order().assign(Order::weight, value).unwrap());
+    assert!(weighed(1.5).is_empty());
+    assert_eq!(weighed(0.5), ["Weight must be greater than 1"]);
+
+    let refused = order().assign(Order::seats, 7.5).unwrap();
+    assert!(valid(refused.clone().set(Order::seats, 7)).is_empty());
+    assert!(valid(refused.assign(Order::seats, 8).unwrap()).is_empty());
+}
+
 #[tokio::test]
 async fn an_update_checks_a_text_before_its_cast() {
     for db in dbs("da_text").await {
@@ -287,6 +320,8 @@ async fn an_update_checks_a_text_before_its_cast() {
         assert_eq!(saved.price, Some(Decimal::from(7)));
 
         let changed = saved.change().assign(Order::seats, "many").unwrap();
+        assert!(changed.update().on(&db).await.is_err());
+        let changed = saved.change().assign(Order::seats, 9.5).unwrap();
         assert!(changed.update().on(&db).await.is_err());
         let changed = saved.change().assign(Order::seats, "9").unwrap();
         assert_eq!(changed.update().on(&db).await.unwrap().seats, 9);

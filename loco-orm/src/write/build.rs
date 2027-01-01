@@ -272,10 +272,9 @@ impl<M: Model> Build<M> {
         value: Cast<C>,
     ) -> Self {
         let bind = value.bind();
-        let text = match &given {
-            Some(AttributeInput::Text(text)) => crate::validate::textual(column, text, &bind),
-            _ => None,
-        };
+        let text = given
+            .as_ref()
+            .and_then(|given| crate::validate::assigned(column, given, &bind));
         self.inputs.note(column, given, bind.clone(), value);
         let values = self.values_mut();
         values.push((column, bind));

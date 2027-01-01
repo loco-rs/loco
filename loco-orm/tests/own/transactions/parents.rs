@@ -54,6 +54,14 @@ pub struct Note {
     pub text: Option<String>,
 }
 
+/// A child that only touches the middle row.
+#[model(table_name = "pr_leaves")]
+#[belongs_to(mid: Mid, optional, touch)]
+pub struct Quiet {
+    pub id: Id<Quiet>,
+    pub mid_id: Option<Id<Mid>>,
+}
+
 /// A child whose last callback fails.
 #[model(table_name = "pr_leaves", callbacks)]
 #[belongs_to(top: Top, optional, touch)]
@@ -406,5 +414,42 @@ async fn a_failed_after_callback_leaves_the_touch_with_the_row() {
             let (top, _, mid) = state(&db).await;
             assert_eq!((top, mid), (1, 1), "{op}");
         }
+    }
+}
+
+/// A parent with a `touch` parent of its own is touched by each write, but its lock version moves once in a
+/// transaction, as by Rails' one `UPDATE` at the commit.
+#[tokio::test]
+async fn a_transaction_moves_the_lock_version_of_a_touched_parent_once() {
+    for db in worlds("own_pr_once").await {
+        for sql in [
+            "INSERT INTO pr_leaves (top_id, mid_id) VALUES (NULL, 1)",
+            "INSERT INTO pr_leaves (top_id, mid_id) VALUES (NULL, 1)",
+            "INSERT INTO pr_leaves (top_id, mid_id) VALUES (NULL, 1)",
+        ] {
+            run(&db, sql).await;
+        }
+        let new = || Quiet::new().set(Quiet::mid_id, Id::new(1));
+        let tx = db.begin().await.unwrap();
+        for leaf in Quiet::all().on(&tx).await.unwrap() {
+            leaf.destroy().on(&tx).await.unwrap();
+        }
+        tx.commit().await.unwrap();
+        assert_eq!(state(&db).await, (1, 1, 1));
+
+        // Each transaction counts for itself.
+        new().create().on(&db).await.unwrap();
+        new().create().on(&db).await.unwrap();
+        assert_eq!(state(&db).await, (3, 1, 3));
+
+        // A savepoint that is rolled back takes its move with it.
+        let tx = db.begin().await.unwrap();
+        let point = tx.begin_savepoint().await.unwrap();
+        new().create().on(&point).await.unwrap();
+        point.rollback().await.unwrap();
+        new().create().on(&tx).await.unwrap();
+        new().create().on(&tx).await.unwrap();
+        tx.commit().await.unwrap();
+        assert_eq!(state(&db).await, (4, 1, 4));
     }
 }

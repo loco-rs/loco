@@ -489,6 +489,10 @@ let portrait_again = author.related(Author::picture).first().on(db).await?;
 # Ok(()) }
 ```
 
+The owner says `#[has_many(pictures: Picture, as = imageable)]`. When `Picture` is in another file, import its
+module as well as the struct, `use super::picture::{picture, Picture};`: `#[model]` makes the module next to the
+struct, and the relation reads the column names from it. `inverse_of = ..` needs the same import.
+
 The columns are `imageable_type` and `imageable_id`, as in Rails:
 
 ```rust

@@ -23,6 +23,18 @@
 //! }
 //! ```
 //!
+//! # Who may come in
+//!
+//! [`RequireUser`] asks one thing more of the user, and answers `403` to one
+//! who is signed in but may not pass:
+//!
+//! ```rust,ignore (needs an app)
+//! routes.scope("/admin", |admin| {
+//!     admin.layer(RequireUser::that(|user: &User| user.admin));
+//!     admin.resources(resources!(controllers::admin::posts));
+//! });
+//! ```
+//!
 //! # Strategies
 //!
 //! `auth.strategies` lists how a request may say who it is, tried in order;
@@ -40,14 +52,18 @@ use std::{convert::Infallible, fmt, marker::PhantomData, sync::Arc};
 use async_trait::async_trait;
 use axum::{
     extract::Request,
-    http::request::Parts,
+    http::{request::Parts, StatusCode},
     response::{IntoResponse, Response},
 };
 use futures_util::future::BoxFuture;
 use tower::{Layer, Service};
 
 use super::session::{load, SessionUser};
-use crate::{app::AppContext, controller::scope, Error};
+use crate::{
+    app::AppContext,
+    controller::{scope, ErrorDetail},
+    Error,
+};
 
 /// How the app tells who is signed in: its user model.
 /// [`Hooks::authentication`](crate::app::Hooks::authentication) returns it.
@@ -169,14 +185,139 @@ where
     }
 }
 
-async fn authenticate(parts: &mut Parts) -> Result<(), Response> {
-    let Some(ctx) = scope::context() else {
-        // Refuse: without the app there is no telling who this is.
-        return Err(Error::Message(
-            "`RequireAuthentication` ran outside the app's router".to_string(),
+/// Answers a request instead of the routes it is layered on unless its user
+/// passes a test: a signed-out one as [`RequireAuthentication`] does, a user
+/// who fails the test with `403`.
+///
+/// `allow_unauthenticated` inside the scope opens a route to everyone, as it
+/// does under [`RequireAuthentication`].
+pub struct RequireUser<U> {
+    may: fn(&U) -> bool,
+}
+
+impl<U> RequireUser<U> {
+    /// Lets through the users for whom `may` is true.
+    #[must_use]
+    pub fn that(may: fn(&U) -> bool) -> Self {
+        Self { may }
+    }
+}
+
+impl<U> Clone for RequireUser<U> {
+    fn clone(&self) -> Self {
+        Self { may: self.may }
+    }
+}
+
+impl<U> fmt::Debug for RequireUser<U> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("RequireUser")
+            .field(&std::any::type_name::<U>())
+            .finish()
+    }
+}
+
+impl<S, U> Layer<S> for RequireUser<U> {
+    type Service = Permitted<S, U>;
+
+    fn layer(&self, inner: S) -> Self::Service {
+        Permitted {
+            inner,
+            may: self.may,
+        }
+    }
+}
+
+/// The service of [`RequireUser`].
+pub struct Permitted<S, U> {
+    inner: S,
+    may: fn(&U) -> bool,
+}
+
+impl<S: Clone, U> Clone for Permitted<S, U> {
+    fn clone(&self) -> Self {
+        Self {
+            inner: self.inner.clone(),
+            may: self.may,
+        }
+    }
+}
+
+impl<S: fmt::Debug, U> fmt::Debug for Permitted<S, U> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Permitted").field(&self.inner).finish()
+    }
+}
+
+impl<S, U> Service<Request> for Permitted<S, U>
+where
+    S: Service<Request, Error = Infallible> + Clone + Send + 'static,
+    S::Response: IntoResponse,
+    S::Future: Send,
+    U: SessionUser,
+{
+    type Response = Response;
+    type Error = Infallible;
+    type Future = BoxFuture<'static, Result<Response, Infallible>>;
+
+    fn poll_ready(
+        &mut self,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Result<(), Infallible>> {
+        self.inner.poll_ready(cx)
+    }
+
+    fn call(&mut self, req: Request) -> Self::Future {
+        // The clone that was polled ready is the one that is called.
+        let fresh = self.inner.clone();
+        let mut inner = std::mem::replace(&mut self.inner, fresh);
+        let may = self.may;
+        Box::pin(async move {
+            let (mut parts, body) = req.into_parts();
+            if parts.extensions.get::<AllowUnauthenticated>().is_none()
+                && let Err(refused) = permit(&mut parts, may).await
+            {
+                return Ok(refused);
+            }
+            inner
+                .call(Request::from_parts(parts, body))
+                .await
+                .map(IntoResponse::into_response)
+        })
+    }
+}
+
+async fn permit<U: SessionUser>(parts: &mut Parts, may: fn(&U) -> bool) -> Result<(), Response> {
+    let ctx = app_of("RequireUser")?;
+    match load::<U>(parts, &ctx).await {
+        Ok(Some(user)) if may(&user) => Ok(()),
+        Ok(Some(_)) => Err(Error::CustomError(
+            StatusCode::FORBIDDEN,
+            ErrorDetail::new("forbidden", "You are not allowed to do this"),
         )
-        .into_response());
-    };
+        .into_response()),
+        Ok(None) => Err(U::on_signed_out(&ctx, parts).await),
+        Err(err) => Err(err.into_response()),
+    }
+}
+
+/// Whether the layer of this type name asks for a sign-in.
+pub(crate) fn asks_for_sign_in(layer: &str) -> bool {
+    let of_user = std::any::type_name::<RequireUser<()>>();
+    let of_user = of_user.trim_end_matches("()>");
+    layer == std::any::type_name::<RequireAuthentication>() || layer.starts_with(of_user)
+}
+
+/// The app whose router `layer` runs in. Without it there is no telling who
+/// is asking, so the request is refused.
+fn app_of(layer: &str) -> Result<Arc<AppContext>, Response> {
+    scope::context().ok_or_else(|| {
+        Error::Message(format!("`{layer}` ran outside the app's router")).into_response()
+    })
+}
+
+async fn authenticate(parts: &mut Parts) -> Result<(), Response> {
+    let ctx = app_of("RequireAuthentication")?;
     let authentication = ctx.shared_store.get::<Authentication>().unwrap_or_default();
     authentication.check(parts, &ctx).await
 }
@@ -185,7 +326,7 @@ async fn authenticate(parts: &mut Parts) -> Result<(), Response> {
 mod tests {
     use axum::{
         body::Body,
-        http::{header, StatusCode},
+        http::header,
     };
     use tower::ServiceExt;
 
@@ -202,7 +343,7 @@ mod tests {
 
     const SECRET: &str = "and0LXNlY3JldC1mb3ItdGVzdHM=";
 
-    /// Knows `ann`, by session, token and key.
+    /// Knows `ann` by session and token, and anyone by key.
     #[derive(Clone)]
     struct User(String);
 
@@ -213,7 +354,7 @@ mod tests {
         }
 
         async fn find_by_api_key(_: &AppContext, key: &str) -> Result<Option<Self>> {
-            Ok((key == "ann-key").then(|| Self("ann".to_string())))
+            Ok(key.strip_suffix("-key").map(|name| Self(name.to_string())))
         }
     }
 
@@ -272,6 +413,18 @@ mod tests {
             admin.allow_unauthenticated(|admin| {
                 admin.get("/open", open);
             });
+        });
+        routes.scope("/bob", |bob| {
+            bob.layer(RequireUser::that(|user: &User| user.0 == "bob"));
+            bob.get("/", open);
+            bob.allow_unauthenticated(|bob| {
+                bob.get("/open", open);
+            });
+        });
+        routes.allow_unauthenticated(|routes| {
+            routes
+                .get("/only-bob", open)
+                .layer(RequireUser::that(|user: &User| user.0 == "bob"));
         });
         let app = boot::build_router::<AppHook>(
             routes.with_framework_routes(&ctx.environment),
@@ -335,6 +488,25 @@ mod tests {
             get(&ctx, "/closed", &gone).await.status(),
             StatusCode::UNAUTHORIZED
         );
+    }
+
+    #[tokio::test]
+    async fn a_user_who_fails_the_test_gets_403() {
+        use AuthStrategy::ApiKey;
+        let ctx = ctx(Some(vec![ApiKey])).await;
+        for path in ["/bob", "/only-bob"] {
+            for (headers, status) in [
+                (vec![], StatusCode::UNAUTHORIZED),
+                (bearer("wrong"), StatusCode::UNAUTHORIZED),
+                (bearer("ann-key"), StatusCode::FORBIDDEN),
+                (bearer("bob-key"), StatusCode::OK),
+            ] {
+                let res = get(&ctx, path, &headers).await;
+                assert_eq!(res.status(), status, "{path} {headers:?}");
+            }
+        }
+        let res = get(&ctx, "/bob/open", &[]).await;
+        assert_eq!(res.status(), StatusCode::OK);
     }
 
     #[tokio::test]

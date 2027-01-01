@@ -172,6 +172,7 @@ dyn_exec!(for [Erased<'_>, Current]; {
     sync __destroyed dyn_destroyed() -> Option<&DeletingRows>;
     sync __later dyn_later(key: String, columns: Vec<&'static str>, own: bool, statement: Statement) -> bool;
     sync __take_later dyn_take_later(key: &str, for_good: bool) -> Option<Vec<&'static str>>;
+    sync __lock_moved dyn_lock_moved(key: &str, note: bool) -> bool;
     sync __in_transaction dyn_in_transaction() -> bool;
     sync __cache dyn_cache() -> Option<super::cache::CacheHandle>;
     sync transaction_uuid dyn_transaction_uuid() -> Option<String>;

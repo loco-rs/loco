@@ -130,7 +130,7 @@ cargo loco jobs import -f <file>      # queue every job in the file to run now
 cargo loco jobs requeue --from-age 60 # move jobs "processing" for over 60 minutes back to "queued"
 ```
 
-- `requeue` also takes jobs that a live worker is running, which then run a second time. Without `--from-age` it takes every `processing` job. On Redis the minutes count from when the job was queued.
+- `requeue` also takes jobs that a live worker is running, which then run a second time. Without `--from-age` it takes every `processing` job. The minutes count from when a worker took the job.
 - `dump` writes the arguments as they were given, in a file only its owner can read; see [secrets in arguments](/docs/how-to/add-worker#secrets-in-arguments).
 - `import` does not look at the status of a job: completed and cancelled ones run again, and a delayed one starts at once. Dump with `--status queued` to leave the finished ones out. On Redis all of them go to the `default` queue.
 

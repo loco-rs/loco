@@ -1998,10 +1998,10 @@ impl<'a> DraftCore<'a> {
             })
     }
 
-    /// The text this write gives a number column, before its cast.
+    /// What this write gives a number column, before its cast.
     #[doc(hidden)]
     #[must_use]
-    pub fn given_text(&self, name: &str) -> Option<&str> {
+    pub fn given_text(&self, name: &str) -> Option<crate::validate::GivenNumber<'_>> {
         let mark = crate::validate::TEXTUAL;
         // Few writes hold the marker.
         if !self.is_set(mark) {
@@ -2011,7 +2011,7 @@ impl<'a> DraftCore<'a> {
         let text = |bind: &'_ Bind| match bind {
             Bind::Text(both) => both
                 .strip_prefix(name)
-                .and_then(|rest| rest.strip_prefix('\0'))
+                .and_then(|rest| rest.strip_prefix(['\0', '\x01']))
                 .map(|text| both.len() - text.len()),
             _ => None,
         };
@@ -2035,7 +2035,11 @@ impl<'a> DraftCore<'a> {
         let Bind::Text(both) = marker else {
             return None;
         };
-        both.get(from?..)
+        let from = from?;
+        Some(crate::validate::GivenNumber {
+            text: both.get(from..)?,
+            number: both.as_bytes().get(from - 1) == Some(&1),
+        })
     }
 
     /// The enum columns last given a value that names no variant.

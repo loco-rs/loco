@@ -73,7 +73,7 @@ Counters, touches and lock versions:
 
 - A child does not carry its parent. `child.destroy()` moves the count of the parent and touches it, but not the parent's own `touch` parent; `post.assoc(Post::comments).destroy(&comment)`
   does all of it, with an `inverse_of`. Rails touches the grandparent when the parent happens to be loaded.
-- A parent with callbacks, or with a `touch` parent of its own, is touched by each write. Rails touches it once, at the commit, so its lock version moves less.
+- A parent with callbacks, or with a `touch` parent of its own, is touched by each write. Rails touches it once, at the commit. Its lock version moves once in a transaction, as in Rails.
 - A child touches its parent also when the same transaction saved that parent through another record. Rails then forgets the touch.
 - Children taken out of a collection move every count they keep on its owner, also when the relation names no counter. Rails then leaves the count too high.
 - A child removed by `delete_all` counts down on its other parents too. Rails leaves those counts too high.

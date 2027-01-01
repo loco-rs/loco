@@ -6,8 +6,11 @@ mod authentication;
 #[cfg(feature = "auth")]
 pub mod cookies;
 #[cfg(feature = "auth")]
+pub(crate) use authentication::asks_for_sign_in;
+#[cfg(feature = "auth")]
 pub use authentication::{
-    AllowUnauthenticated, Authenticated, Authentication, RequireAuthentication,
+    AllowUnauthenticated, Authenticated, Authentication, Permitted, RequireAuthentication,
+    RequireUser,
 };
 #[cfg(feature = "auth")]
 pub mod session;

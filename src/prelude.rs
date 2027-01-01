@@ -46,7 +46,7 @@ pub use crate::auth::oauth::{Identity, OAuthFailure, OAuthHandler, SignIn};
 pub use crate::auth::{
     cookies::SignedCookies,
     session::{CurrentUser, Flash, MaybeCurrentUser, Session, SessionUser},
-    Authentication, RequireAuthentication,
+    Authentication, RequireAuthentication, RequireUser,
 };
 #[cfg(feature = "auth")]
 pub use crate::controller::extractor::webhook::{SignedWebhook, WebhookSource};

@@ -138,6 +138,21 @@ with status `422`. An app upgraded from 1.x that wants the old answer sets `vali
 
 `ModelError::Validation` from a model's `Validatable` answers with the same shape in each mode. A body that cannot be parsed at all (bad JSON, a missing field) is not a validation failure and keeps axum's status, with [an error that says so](/docs/reference/errors#refused-requests) and no `errors`. In development the answer also has `debug.exception`, which says why (``missing field `title` ``).
 
+To name a missing field to the client, let the struct accept its absence and make a rule refuse it:
+
+```rust
+#[derive(FilteredDebug, Deserialize, Validate)]
+pub struct CreateNote {
+    #[serde(default)]
+    #[validate(length(min = 1, message = "can't be blank"))]
+    pub title: String,
+    #[validate(required(message = "can't be blank"))]
+    pub position: Option<i32>,
+}
+```
+
+`{}` is then a validation failure, with `title` and `position` in `errors`. A value of the wrong type (`"position": "first"`) is still refused while parsing, without a name; to answer that yourself, take `Result<Valid<Json<CreateNote>>, Invalid>` and match `Invalid::Body(err)`.
+
 A rule without a `message` answers in Rails' words: `is too short (minimum is 3 characters)`, `is invalid`, `can't be blank`, `must be less than or equal to 5`. A custom rule without one answers with its code.
 
 ### HTML forms
