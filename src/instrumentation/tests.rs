@@ -1687,6 +1687,128 @@ async fn assert_nothing_leaks_at(
     assert!(!reported.0.lock().expect("lock").is_empty());
 }
 
+/// What a closure given to `spawn_blocking` may say: it does not know which
+/// request or job it works for.
+async fn elsewhere(said: String) -> String {
+    tokio::task::spawn_blocking(move || {
+        let line = format!("got {said}\n");
+        let line = super::scrub::line(&line, |line| line.into(), false).into_owned();
+        line + &super::scrub::text(&format!("could not use {said}"))
+    })
+    .await
+    .expect("blocking")
+}
+
+async fn echo_elsewhere(request: axum::extract::Request) -> String {
+    let (parts, body) = request.into_parts();
+    let body = axum::body::to_bytes(body, usize::MAX).await.expect("body");
+    let mut said = vec![parts.uri.to_string(), String::from_utf8_lossy(&body).into()];
+    for value in parts.headers.values() {
+        said.push(value.to_str().expect("text").to_string());
+    }
+    let mut clean = String::new();
+    for said in said {
+        clean += &elsewhere(said).await;
+    }
+    clean
+}
+
+#[tokio::test]
+async fn a_blocking_thread_does_not_show_what_the_request_sent() {
+    crate::logger::filter::install(None);
+    let secret = "zq8-elsewhere-1";
+    let request = |path: &str| Request::post(path.to_string());
+    let json = format!(r#"{{"user":{{"password":"{secret}"}}}}"#);
+    let multipart = format!(
+        "--b\r\nContent-Disposition: form-data; name=\"password\"\r\n\r\n{secret}\r\n--b--\r\n"
+    );
+    let sized = |mime: &str, body: String| {
+        request("/a/1")
+            .header("content-type", mime)
+            .header("content-length", body.len())
+            .body(Body::from(body))
+    };
+    let empty = Body::empty;
+    for sent in [
+        sized("application/json", json.clone()),
+        sized(
+            "application/x-www-form-urlencoded",
+            format!("token={secret}"),
+        ),
+        sized("multipart/form-data; boundary=b", multipart),
+        request("/a/1").body(Body::from(json)),
+        request(&format!("/a/1?token={secret}")).body(empty()),
+        request(&format!("/reset/{secret}")).body(empty()),
+        request("/a/1")
+            .header("authorization", format!("Bearer {secret}"))
+            .body(empty()),
+        request("/a/1").header("x-api-key", secret).body(empty()),
+        request("/a/1")
+            .header("cookie", format!("theme=dark; sid={secret}"))
+            .body(empty()),
+    ] {
+        let sent = sent.expect("request");
+        let what = format!("{sent:?}");
+        let ctx = context(Format::Compact, Environment::Production).await;
+        let route = || {
+            super::instrument(
+                axum::routing::any(echo_elsewhere),
+                Some(RouteInfo::new("a", "b")),
+                None,
+            )
+        };
+        let router = Router::new()
+            .route("/a/{id}", route())
+            .route("/reset/{reset_token}", route());
+        let answer = crate::controller::scope_requests(router, &ctx)
+            .oneshot(sent)
+            .await
+            .expect("response");
+        let body = axum::body::to_bytes(answer.into_body(), usize::MAX)
+            .await
+            .expect("body");
+        let body = String::from_utf8_lossy(&body);
+        assert!(body.contains("[FILTERED]"), "{what}\n{body}");
+        assert!(!body.contains(secret), "{what}\n{body}");
+    }
+    // It is known as long as the request is served.
+    assert!(elsewhere(secret.to_string()).await.contains(secret));
+}
+
+#[tokio::test]
+async fn a_blocking_thread_does_not_show_what_a_job_was_given() {
+    let secret = "zq8-of-a-job-1";
+    let secrets = super::scrub::secrets(&serde_json::json!({ "password": secret }));
+    let said = super::scrub::with_secrets_of_job(secrets, elsewhere(secret.to_string())).await;
+    assert!(!said.contains(secret), "{said}");
+    assert!(elsewhere(secret.to_string()).await.contains(secret));
+}
+
+/// A tracing layer of the app gets the statement as the log has it.
+#[tokio::test]
+async fn a_statement_loses_a_secret_that_stands_for_a_name() {
+    let secrets = super::scrub::secrets(&serde_json::json!({ "password": "zq8canary" }));
+    let clean = super::scrub::with_secrets_of_job(secrets, async {
+        [
+            r#"SELECT * FROM "zq8canary""#,
+            r#"SELECT * FROM "old_zq8canary" WHERE a = 'b'"#,
+            "SELECT zq8canary FROM notes",
+            "SELECT * FROM notes WHERE a = 'zq8canary'",
+        ]
+        .map(super::scrub::statement)
+    })
+    .await;
+    assert_eq!(
+        clean.each_ref().map(Option::as_deref),
+        [
+            Some(r#"SELECT * FROM "[FILTERED]""#),
+            Some(r#"SELECT * FROM "old_[FILTERED]" WHERE a = 'b'"#),
+            Some("SELECT [FILTERED] FROM notes"),
+            None,
+        ]
+    );
+}
+
 #[tokio::test]
 async fn nothing_leaks_in_compact_production() {
     assert_nothing_leaks(Format::Compact, Environment::Production).await;

@@ -61,7 +61,7 @@ To find the statements of one request, add `query_log_request_id: true`. The com
 
 ## 3. Export traces
 
-The same work shows as `tracing` spans: `process_action.controller`, `sql.orm`, `perform.job` and `deliver.mailer`. `perform.job` is always on, so every line a job logs has its `job`, `job_id` and the `request_id` that queued it. The others are on with `format: rails`; with another format set `logger.spans: true`. Add an exporter, such as OpenTelemetry, in `Hooks::log_layers`, which returns extra `tracing` layers.
+The same work shows as `tracing` spans: `process_action.controller`, `sql.orm`, `perform.job` and `deliver.mailer`. `perform.job` is always on, so every line a job logs has its `job`, `job_id` and the `request_id` that queued it. The others are on with `format: rails`; with another format set `logger.spans: true`. Add an exporter, such as OpenTelemetry, in `Hooks::log_layers`, which returns extra `tracing` layers. They get your log lines unfiltered: see [what the filter covers](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log).
 
 ## 4. Read the error page in development
 

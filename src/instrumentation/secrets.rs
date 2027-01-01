@@ -8,9 +8,13 @@
 
 use std::{
     borrow::Cow,
+    cell::Cell,
     fmt,
     pin::Pin,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, PoisonError,
+    },
     task::{Context, Poll},
 };
 
@@ -25,7 +29,7 @@ use serde::{
 };
 use serde_json::Value;
 
-use super::{filter, long_body, scrub, State};
+use super::{filter, long_body, scrub, serving, State};
 
 /// What is kept of a JSON or form body: axum's own default limit for one. A
 /// longer one is read as it passes, and only its secrets are kept.
@@ -33,14 +37,23 @@ const MAX_BODY: usize = 2 * 1024 * 1024;
 /// What is kept of one multipart text field, and of a part's headers.
 const MAX_FIELD: usize = 64 * 1024;
 /// A cookie shorter than this is a preference (`theme=dark`), not a secret,
-/// unless its name is filtered.
-const COOKIE: usize = 16;
+/// unless its name is filtered. `configure-logging.md` names it.
+const COOKIE: usize = 8;
 /// The first name of a form with no content type is at most this long.
 const FIRST_NAME: usize = 256;
 
 /// The secrets of one request.
 #[derive(Default)]
-pub(super) struct Secrets(Mutex<Sources>);
+pub(super) struct Secrets {
+    sources: Mutex<Sources>,
+    /// It is in [`serving`]'s list.
+    listed: AtomicBool,
+}
+
+thread_local! {
+    /// This thread reads or changes the secrets of a request.
+    static BUSY: Cell<bool> = const { Cell::new(false) };
+}
 
 #[derive(Default)]
 struct Sources {
@@ -70,31 +83,63 @@ enum Holds {
 impl Secrets {
     /// What is known before the request is routed.
     pub(super) fn new(req: &Request) -> Self {
-        Self(Mutex::new(Sources::of(req.headers(), req.uri())))
+        Self {
+            sources: Mutex::new(Sources::of(req.headers(), req.uri())),
+            listed: AtomicBool::new(false),
+        }
     }
 
-    /// `f` on the values, the longest first. Nothing while they are in use:
-    /// a panic hook may ask from inside.
+    /// Nothing from inside itself: a panic hook may ask there.
+    fn locked<R>(&self, f: impl FnOnce(&mut Sources) -> R) -> Option<R> {
+        if BUSY.replace(true) {
+            return None;
+        }
+        let _free = FreeAgain;
+        let mut sources = self.sources.lock().unwrap_or_else(PoisonError::into_inner);
+        Some(f(&mut sources))
+    }
+
+    /// `f` on the values, the longest first.
     pub(super) fn with(&self, f: impl FnOnce(&[String])) {
-        if let Ok(mut sources) = self.0.try_lock() {
+        self.locked(|sources| {
             sources.refresh();
             f(&sources.values);
-        }
+        });
     }
 
     /// Whether the request sent, or may have sent, a value under a filtered
     /// name that [`with`](Self::with) does not have.
     pub(super) fn missed(&self) -> bool {
-        self.0.try_lock().is_ok_and(|mut sources| {
+        self.locked(|sources| {
             sources.refresh();
             sources.missed
         })
+        .unwrap_or_default()
+    }
+
+    /// Whether the request sent anything that can hold a secret.
+    pub(super) fn any(&self) -> bool {
+        self.locked(|sources| sources.stale || !sources.values.is_empty())
+            .unwrap_or_default()
+    }
+
+    /// Says that it is listed, and whether it was not yet.
+    pub(super) fn list(&self) -> bool {
+        !self.listed.swap(true, Ordering::Relaxed)
+    }
+
+    pub(super) fn is_listed(&self) -> bool {
+        self.listed.load(Ordering::Relaxed)
     }
 
     fn change(&self, f: impl FnOnce(&mut Sources)) {
-        let mut sources = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        f(&mut sources);
-        sources.stale = true;
+        self.locked(|sources| {
+            f(sources);
+            sources.stale = true;
+        });
+        if !self.is_listed() {
+            serving::list_current();
+        }
     }
 
     /// The parameters in the path of the route `parts` matched.
@@ -130,6 +175,14 @@ impl Secrets {
         if !values.is_empty() {
             self.change(|sources| sources.found.extend(values));
         }
+    }
+}
+
+struct FreeAgain;
+
+impl Drop for FreeAgain {
+    fn drop(&mut self) {
+        BUSY.set(false);
     }
 }
 

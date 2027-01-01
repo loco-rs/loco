@@ -15,12 +15,12 @@
 use std::{
     borrow::Cow,
     future::Future,
-    sync::{Arc, PoisonError, RwLock},
+    sync::{PoisonError, RwLock},
 };
 
 use serde_json::Value;
 
-use super::{filter, CURRENT};
+use super::{filter, serving, CURRENT};
 use crate::logger::filter::FILTERED;
 
 /// A value shorter than this, or a blank one, is only replaced between quotes,
@@ -39,7 +39,7 @@ pub(super) const UNREAD: &str =
 
 tokio::task_local! {
     /// The values of the filtered arguments of the running job.
-    static ARGUMENTS: Option<Arc<[String]>>;
+    static ARGUMENTS: Option<serving::Listed>;
 }
 
 /// The values `params` holds under filtered names, at any depth, the longest
@@ -114,7 +114,8 @@ pub fn with_secrets_of_job<F: Future>(
     secrets: Vec<String>,
     job: F,
 ) -> impl Future<Output = F::Output> {
-    ARGUMENTS.scope((!secrets.is_empty()).then(|| secrets.into()), job)
+    let listed = (!secrets.is_empty()).then(|| serving::Listed::new(secrets.into()));
+    ARGUMENTS.scope(listed, job)
 }
 
 /// `text` without the values of filtered names.
@@ -169,7 +170,8 @@ pub fn line(line: &str, scan: impl Fn(&str) -> Cow<'_, str>, ours: bool) -> Cow<
 }
 
 /// Whether the running request sent a value under a filtered name that is not
-/// known here.
+/// known here. Outside a request it is not asked: the text is then hidden whole,
+/// and one odd request would hide the errors of everything else.
 fn missed() -> bool {
     CURRENT
         .try_with(|state| state.secrets.missed())
@@ -213,16 +215,42 @@ fn named(text: &str, scan: impl Fn(&str) -> Cow<'_, str>, json: bool) -> Cow<'_,
 }
 
 /// A statement without the secrets known here that a quote or a space could
-/// make look like more than one value; `None` when it has none. Any other is
-/// inside its literal, where it is hidden with it.
+/// make look like more than one value, and without those that stand where a
+/// name does; `None` when it has none. Any other is inside its literal, where
+/// it is hidden with it.
 #[cfg(loco_db)]
 pub fn statement(sql: &str) -> Option<String> {
     let mut found = false;
-    with_secrets(|secrets| found = found || holds_any(sql, secrets, Which::Broken));
+    with_secrets(|secrets| {
+        found = found
+            || holds_any(sql, secrets, Which::Broken)
+            || secrets
+                .iter()
+                .any(|secret| Which::Words.takes(secret) && is_name(sql, secret));
+    });
     found.then(|| {
         let mut clean = sql.to_owned();
-        with_secrets(|secrets| replace_all(&mut clean, secrets, Which::Broken, false));
+        with_secrets(|secrets| {
+            replace_all(&mut clean, secrets, Which::Broken, false);
+            for secret in secrets {
+                if Which::Words.takes(secret) && is_name(&clean, secret) {
+                    replace(&mut clean, secret, false);
+                }
+            }
+        });
         clean
+    })
+}
+
+/// Whether `secret` stands in `sql` outside a literal.
+#[cfg(loco_db)]
+fn is_name(sql: &str, secret: &str) -> bool {
+    sql.match_indices(secret).any(|(at, _)| {
+        let (before, after) = (&sql[..at], &sql[at + secret.len()..]);
+        let quote = |c: &char| matches!(c, '"' | '\'');
+        let in_literal = before.chars().rev().find(quote) == Some('\'')
+            && after.chars().find(quote) == Some('\'');
+        !in_literal && stands_alone(before, secret, after)
     })
 }
 
@@ -274,10 +302,16 @@ fn json_known(value: Value) -> Value {
     }
 }
 
-/// `f` on each list of values known to be secret here.
+/// `f` on each list of values known to be secret here. Outside a request and a
+/// job, those of every one that runs now: a thread of `spawn_blocking` does not
+/// know for which it works.
 fn with_secrets(mut f: impl FnMut(&[String])) {
-    let _ = ARGUMENTS.try_with(|secrets| f(secrets.as_deref().unwrap_or_default()));
-    let _ = CURRENT.try_with(|state| state.secrets.with(&mut f));
+    let job =
+        ARGUMENTS.try_with(|secrets| f(secrets.as_ref().map_or(&[], |listed| listed.secrets())));
+    let request = CURRENT.try_with(|state| state.secrets.with(&mut f));
+    if job.is_err() && request.is_err() {
+        serving::each(&mut f);
+    }
     if let Ok(credentials) = CREDENTIALS.try_read()
         && !credentials.is_empty()
     {
@@ -753,9 +787,13 @@ mod tests {
     fn a_text_with_nothing_to_hide_is_not_copied() {
         let plain = "could not read the page: not found".to_string();
         let mut kept = String::new();
-        // A thread's first use copies the filter for it.
-        owned(String::new());
-        let counted = allocation_counter::measure(|| kept = owned(plain));
+        // In a job of its own: outside one, the secrets of the requests of
+        // other tests are looked for too.
+        let counted = ARGUMENTS.sync_scope(None, || {
+            // A thread's first use copies the filter for it.
+            owned(String::new());
+            allocation_counter::measure(|| kept = owned(plain))
+        });
         assert_eq!(counted.count_total, 0);
         assert_eq!(kept, "could not read the page: not found");
         for named in [

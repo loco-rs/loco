@@ -16,6 +16,7 @@ mod long_body;
 mod record;
 pub mod scrub;
 mod secrets;
+mod serving;
 #[cfg(loco_db)]
 pub mod sql;
 #[cfg(all(test, loco_db))]
@@ -664,6 +665,7 @@ where
         secrets,
         reported: std::sync::atomic::AtomicBool::new(false),
     });
+    serving::list(&state);
     let mut finish = Finish {
         state: state.clone(),
         started: Instant::now(),

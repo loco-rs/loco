@@ -845,7 +845,9 @@ pub trait Hooks: Send + 'static {
     /// More tracing layers next to Loco's own, such as an OpenTelemetry
     /// exporter reading the `process_action.controller`, `sql.orm`,
     /// `perform.job` and `deliver.mailer` spans. The `logger:` level and
-    /// filter apply to them too.
+    /// filter apply to them too, but `logger.filter_parameters` does not: they
+    /// get log lines as your code wrote them, unless they write through
+    /// [`Filtered`](crate::logger::filter::Filtered).
     ///
     /// # Errors
     /// When a layer cannot be built.
