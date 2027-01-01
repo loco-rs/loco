@@ -832,6 +832,24 @@ async fn secrets_in_the_path_are_masked() {
     assert!(!log.contains("ab%2Bc"), "{log}");
 }
 
+/// `?return_to=` carries the address a visitor asked for, parameters included.
+#[tokio::test]
+async fn secrets_of_an_address_in_a_parameter_are_masked() {
+    for format in [Format::Rails, Format::Json] {
+        let ctx = context(format.clone(), Environment::Test).await;
+        let body = r#"{"title":"new","return_to":"/notes?token=s3cr3t-b&page=3"}"#;
+        let request =
+            Request::patch("/api/notes/1?return_to=%2Fnotes%3Ftoken%3Ds3cr3t-q%26page%3D2")
+                .header("content-type", "application/json")
+                .header("content-length", body.len().to_string())
+                .body(Body::from(body))
+                .expect("request");
+        let (_, _, log) = serve(&ctx, &format, request).await;
+        assert!(log.contains("token%3D[FILTERED]%26page%3D2"), "{log}");
+        assert!(!log.contains("s3cr3t"), "{log}");
+    }
+}
+
 struct NotifyJob;
 
 impl crate::jobs::Job for NotifyJob {

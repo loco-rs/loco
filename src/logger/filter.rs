@@ -193,10 +193,21 @@ impl ParameterFilter {
                     .iter()
                     .rposition(|byte| !is_name(*byte))
                     .map_or(0, |before| before + 1);
-            at = bytes[found..]
-                .iter()
-                .position(|byte| !is_name(*byte))
-                .map_or(bytes.len(), |length| found + length);
+            let (name_end, encoded) = name_end(bytes, found);
+            at = name_end;
+            if let Some(mark) = encoded {
+                let (from, to) = (mark.end, encoded_end(bytes, &mark));
+                // Two filters may see one line: what stands in is no value.
+                if line[from..].starts_with(FILTERED) {
+                    at = from + FILTERED.len();
+                } else if mark.byte == b'=' && from < to {
+                    out.push_str(&line[copied..from]);
+                    out.push_str(FILTERED);
+                    copied = to;
+                    at = to;
+                }
+                continue;
+            }
             // `loco_rs::auth::token_store: ..` is a path, not a name.
             if start >= 2 && &bytes[start - 2..start] == b"::" {
                 continue;
@@ -231,6 +242,56 @@ const fn bit_of(index: usize) -> u16 {
 /// one name.
 const fn is_name(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.' | b'%')
+}
+
+/// A `=`, `&` or `?` that is percent-encoded, as in a URL inside a URL:
+/// `/session/new?return_to=/notes%3Ftoken%3D..`.
+struct Encoded {
+    byte: u8,
+    /// How often it is encoded again: 1 for `%253D`.
+    depth: usize,
+    /// Where it ends.
+    end: usize,
+}
+
+fn encoded_mark(line: &[u8], at: usize) -> Option<Encoded> {
+    let mut i = at + 1;
+    let mut depth = 0;
+    while line.get(i..i + 2) == Some(b"25") {
+        i += 2;
+        depth += 1;
+    }
+    let byte = match line.get(i..i + 2)? {
+        b"3D" | b"3d" => b'=',
+        b"3F" | b"3f" => b'?',
+        b"26" => b'&',
+        _ => return None,
+    };
+    let end = i + 2;
+    (line[at] == b'%').then_some(Encoded { byte, depth, end })
+}
+
+/// Where the name that holds `from` ends: after an encoded mark when there is one.
+fn name_end(line: &[u8], from: usize) -> (usize, Option<Encoded>) {
+    let mut at = from;
+    while at < line.len() && is_name(line[at]) {
+        if let Some(mark) = encoded_mark(line, at) {
+            return (mark.end, Some(mark));
+        }
+        at += 1;
+    }
+    (at, None)
+}
+
+/// Where the value after an encoded `=` ends: at the next `&` of its URL, or of one around it.
+fn encoded_end(line: &[u8], equals: &Encoded) -> usize {
+    let end = bare_end(line, equals.end);
+    (equals.end..end)
+        .find(|at| {
+            encoded_mark(line, *at)
+                .is_some_and(|mark| mark.byte == b'&' && mark.depth <= equals.depth)
+        })
+        .unwrap_or(end)
 }
 
 /// Where the value of a name is, and what stands in for it.

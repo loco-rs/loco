@@ -477,6 +477,40 @@ fn to_table_points_a_reference_at_an_existing_model() {
     );
 }
 
+/// `parent:references?{to_table=categories}` on `categories` itself.
+#[test]
+fn a_model_can_refer_to_its_own_table() {
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/mod.rs")
+        .add_empty("tests/models/mod.rs")
+        .create()
+        .unwrap();
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Model {
+            name: "category".to_string(),
+            with_tz: true,
+            fields: vec![(
+                "parent".to_string(),
+                "references?{to_table=categories}".to_string(),
+            )],
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+    let model = fs::read_to_string(tree_fs.root.join("src/models/category.rs")).unwrap();
+    assert!(
+        model.contains("#[belongs_to(parent: Category, foreign_key = parent_id, optional)]"),
+        "{model}"
+    );
+    assert!(!model.contains("use super::"), "{model}");
+}
+
 /// `references?` is a nullable key: `belongs_to(.., optional)` makes the field it adds an
 /// `Option<Id<User>>`, so the model declares no field of its own.
 #[test]

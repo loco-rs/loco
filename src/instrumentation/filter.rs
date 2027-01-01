@@ -135,7 +135,8 @@ pub fn path(path: &str, query: Option<&str>) -> String {
             shown.push('=');
             shown.push_str(FILTERED);
         } else {
-            shown.push_str(pair);
+            // A URL in a value has parameters of its own: `?return_to=/a%3Ftoken%3D..`.
+            shown.push_str(&filter.line(pair));
         }
     }
     shown
@@ -158,6 +159,22 @@ mod tests {
             "/a?token=[FILTERED]&page=2"
         );
         assert_eq!(path("/a", None), "/a");
+        for (query, shown) in [
+            (
+                "return_to=/n%3Ftoken%3Dabc%26password%3Dx%26page%3D2",
+                "return_to=/n%3Ftoken%3D[FILTERED]%26password%3D[FILTERED]%26page%3D2",
+            ),
+            (
+                "to=%2Fin%3fto%3d%252Fn%253Fa%253D1%2526token%253Dabc%2526b%253D2%26c%3d3",
+                "to=%2Fin%3fto%3d%252Fn%253Fa%253D1%2526token%253D[FILTERED]%2526b%253D2%26c%3d3",
+            ),
+            ("to=/token%26page%3D2&q=1", "to=/token%26page%3D2&q=1"),
+            ("to=/n%3Ftoken%3D&q=1", "to=/n%3Ftoken%3D&q=1"),
+        ] {
+            assert_eq!(path("/a", Some(query)), format!("/a?{shown}"));
+            // Filtered again, as by the log's own filter, it stays as it is.
+            assert_eq!(path("/a", Some(shown)), format!("/a?{shown}"));
+        }
         assert_eq!(
             segments("/u/7/reset/ab%2Bc", "/u/{id}/reset/{reset_token}"),
             "/u/7/reset/[FILTERED]"

@@ -14,7 +14,7 @@ use syn::{
 
 /// Derives `loco_rs::errors::HttpError` from `#[http(...)]` attributes.
 ///
-/// ```ignore
+/// ```ignore (needs an app)
 /// #[derive(Debug, thiserror::Error, loco_rs::HttpError)]
 /// pub enum OrderError {
 ///     #[error("order {0} already shipped")]
@@ -120,7 +120,7 @@ pub fn __erase(_args: TokenStream, _item: TokenStream) -> TokenStream {
 /// was sent, so that `{params:?}` in a log line, a panic or an error shows no
 /// password or token:
 ///
-/// ```ignore
+/// ```ignore (needs an app)
 /// #[derive(loco_rs::FilteredDebug, serde::Deserialize)]
 /// pub struct SessionParams {
 ///     pub email: String,

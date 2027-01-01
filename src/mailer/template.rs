@@ -9,7 +9,7 @@
 //!
 //! # Basic Usage
 //!
-//! ```rust, ignore
+//! ```rust,ignore (needs an app)
 //! use include_dir::{include_dir, Dir};
 //! use loco_rs::mailer::template::Template;
 //!
@@ -47,7 +47,7 @@
 //!
 //! Multiple mailers can share common templates (e.g., a base HTML layout):
 //!
-//! ```rust, ignore
+//! ```rust,ignore (needs an app)
 //! use include_dir::{include_dir, Dir};
 //! use loco_rs::mailer::template::Template;
 //!

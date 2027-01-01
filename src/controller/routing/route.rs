@@ -528,12 +528,14 @@ impl Route {
         self.layer(crate::controller::rate_limit::RateLimit::new(to, within))
     }
 
-    /// Opens the route to signed-out requests, whatever scope it is in. The
-    /// mark has to be seen by the layers around the route, so it stays the
+    /// Opens the route to signed-out requests, whatever scope it is in, unless
+    /// the route, or a scope inside the open block, asks for a sign-in itself.
+    /// The mark has to be seen by the layers around the route, so it stays the
     /// outermost one.
     #[cfg(feature = "auth")]
     pub(crate) fn allow_unauthenticated(&mut self) {
-        if !self.open {
+        let closed = |layer: &LayerFn| layer.name() == "RequireAuthentication";
+        if !self.open && !self.layers.iter().any(closed) {
             self.open = true;
             let mark = axum::Extension(crate::auth::AllowUnauthenticated);
             self.layers.insert(0, LayerFn::new(mark));

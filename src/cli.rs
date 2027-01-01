@@ -793,7 +793,7 @@ enum DbCommands {
         #[arg(short, long)]
         reset: bool,
         /// Dumps the database through `Hooks::dump`.
-        #[arg(short, long)]
+        #[arg(short, long, conflicts_with = "reset")]
         dump: bool,
         /// The folder of seed files
         #[arg(long, default_value = "db/seeds")]
@@ -4276,7 +4276,6 @@ mod tests {
             writes  db seed
             writes  db seed --reset
             files   db seed --dump
-            writes  db seed --dump --reset
             files   db schema
             files   db schema dump
             writes  db schema load

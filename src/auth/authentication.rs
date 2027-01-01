@@ -257,6 +257,14 @@ mod tests {
         routes.get("/closed", open);
         routes.allow_unauthenticated(|routes| {
             routes.get("/open", open);
+            routes.get("/shut", open).layer(RequireAuthentication);
+            routes.namespace("staff", |staff| {
+                staff.layer(RequireAuthentication);
+                staff.get("/", open);
+                staff.allow_unauthenticated(|staff| {
+                    staff.get("/open", open);
+                });
+            });
         });
         routes.scope("/admin", |admin| {
             admin.layer(RequireAuthentication);
@@ -294,14 +302,14 @@ mod tests {
     #[tokio::test]
     async fn routes_are_closed_unless_they_are_opened() {
         let ctx = ctx(None).await;
-        for path in ["/_ping", "/open", "/admin/open"] {
+        for path in ["/_ping", "/open", "/admin/open", "/staff/open"] {
             assert_eq!(
                 get(&ctx, path, &[]).await.status(),
                 StatusCode::OK,
                 "{path}"
             );
         }
-        for path in ["/before", "/me", "/closed", "/admin"] {
+        for path in ["/before", "/me", "/closed", "/admin", "/shut", "/staff"] {
             let res = get(&ctx, path, &[]).await;
             assert_eq!(res.status(), StatusCode::UNAUTHORIZED, "{path}");
         }

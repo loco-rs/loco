@@ -364,7 +364,8 @@ impl RouteSet {
 
     /// Draws `draw` with its routes open to signed-out requests, under a
     /// scope that has [`RequireAuthentication`](crate::auth::RequireAuthentication):
-    /// Rails' `allow_unauthenticated_access`.
+    /// Rails' `allow_unauthenticated_access`. A scope or a route inside `draw`
+    /// that has the layer itself stays closed.
     ///
     /// ```rust
     /// # use loco_rs::{auth::RequireAuthentication, controller::RouteSet};

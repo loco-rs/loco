@@ -32,6 +32,13 @@ impl Binary {
     fn cargo_build(&self) -> Command {
         let mut cargo = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
         cargo.arg("build");
+        // `cargo run` sets these for the app; a build script that watches one would run again, and
+        // everything that depends on it would be built again.
+        for (name, _) in env::vars_os() {
+            if name.to_str().is_some_and(set_by_cargo_run) {
+                cargo.env_remove(name);
+            }
+        }
         cargo.args(profile_args(self.dir()));
         cargo
     }
@@ -78,6 +85,19 @@ impl Binary {
     pub(super) fn restart(&self, _refused: bool) -> Error {
         Error::string("reload() cannot replace the running program here: start the console again")
     }
+}
+
+/// Whether `cargo run` sets the variable for the program it starts.
+fn set_by_cargo_run(name: &str) -> bool {
+    name.starts_with("CARGO_PKG_")
+        || name.starts_with("CARGO_BIN_")
+        || matches!(
+            name,
+            "CARGO_MANIFEST_DIR"
+                | "CARGO_MANIFEST_PATH"
+                | "CARGO_CRATE_NAME"
+                | "CARGO_PRIMARY_PACKAGE"
+        )
 }
 
 fn run_cargo(mut cargo: Command) -> Result<()> {
