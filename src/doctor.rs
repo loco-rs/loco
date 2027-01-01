@@ -749,19 +749,23 @@ pub fn check_production_safety(config: &Config) -> Check {
     }
 
     problems.extend(config::problems(config));
+    let warnings = config::warnings(config);
 
-    if problems.is_empty() {
-        Check {
-            status: CheckStatus::Ok,
-            message: "production settings: safe".to_string(),
-            description: None,
-        }
+    let (status, message) = if !problems.is_empty() {
+        (CheckStatus::NotOk, "production settings: unsafe")
+    } else if !warnings.is_empty() {
+        (
+            CheckStatus::NotConfigure,
+            "production settings: a protection is off",
+        )
     } else {
-        Check {
-            status: CheckStatus::NotOk,
-            message: "production settings: unsafe".to_string(),
-            description: Some(problems.join("\n   ")),
-        }
+        (CheckStatus::Ok, "production settings: safe")
+    };
+    problems.extend(warnings);
+    Check {
+        status,
+        message: message.to_string(),
+        description: (!problems.is_empty()).then(|| problems.join("\n   ")),
     }
 }
 
@@ -1373,6 +1377,26 @@ auth:
         let mut cfg = config("");
         cfg.database.dangerously_recreate = true;
         assert_eq!(check_production_safety(&cfg).status, CheckStatus::NotOk);
+    }
+
+    /// The app starts with them, so `doctor` names them and does not fail.
+    #[test]
+    fn a_protection_that_is_off_is_named() {
+        let mut cfg = config("");
+        cfg.server.hosts = Some(vec!["*".to_string()]);
+        cfg.server.middlewares =
+            serde_yaml::from_str("forgery_protection: { enable: false }").unwrap();
+        let check = check_production_safety(&cfg);
+        assert_eq!(check.status, CheckStatus::NotConfigure);
+        assert!(check.valid());
+        let description = check.description.unwrap();
+        assert!(description.contains("`server.hosts`"), "{description}");
+        assert!(description.contains("forgery_protection"), "{description}");
+
+        cfg.logger.pretty_backtrace = true;
+        let check = check_production_safety(&cfg);
+        assert_eq!(check.status, CheckStatus::NotOk);
+        assert!(check.description.unwrap().contains("`server.hosts`"));
     }
 
     #[test]

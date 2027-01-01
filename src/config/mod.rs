@@ -61,10 +61,11 @@ pub use webhooks::*;
 
 #[cfg(feature = "auth")]
 pub(crate) use production::session_secret_problem;
-pub(crate) use production::{problems, refuse_unsafe, DevelopmentSecrets};
+pub(crate) use production::{problems, refuse_unsafe, warnings, DevelopmentSecrets};
 #[cfg(loco_db)]
 pub(crate) use sources::key_text;
 pub(crate) use sources::{redact, Sources};
+pub(crate) use strict::distance;
 #[cfg(loco_db)]
 pub(crate) use strict::misspelled;
 
@@ -460,11 +461,13 @@ impl Config {
         let mut found = Vec::new();
         let headers = self.server.middlewares.secure_headers.as_ref();
         if let Some(overrides) = headers.and_then(|headers| headers.overrides.as_ref()) {
-            found.extend(strict::misspelled(
-                &["server", "middlewares", "secure_headers", "overrides"],
-                overrides.keys(),
-                crate::controller::middleware::secure_headers::KNOWN,
-            ));
+            let place = ["server", "middlewares", "secure_headers", "overrides"];
+            let resembling = crate::controller::middleware::secure_headers::resembling(overrides);
+            found.extend(resembling.map(|(name, known)| strict::UnknownKey {
+                path: place.into_iter().chain([name]).map(Into::into).collect(),
+                valid: vec![known],
+                list: false,
+            }));
         }
         let providers = self.auth.iter().filter_map(|auth| auth.oauth.as_ref());
         for (name, provider) in providers.flat_map(|oauth| &oauth.providers) {

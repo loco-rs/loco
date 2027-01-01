@@ -211,9 +211,12 @@ pub const MASKED: &str = "[secret]";
 ///   `authorization`, `webhook_url`, `dsn`, `.._key`, `salt`, ...) or under
 ///   `headers`;
 /// - the password in a URI's userinfo (`postgres://user:pw@host/db` becomes
-///   `postgres://user:[secret]@host/db`) and secret-named query parameters;
-/// - the password in a connection string (`host=db password=pw`) or in SQL
-///   (`ALTER ROLE app PASSWORD 'pw'`).
+///   `postgres://user:[secret]@host/db`) and secret-named query parameters,
+///   `sig` and `signature` among them, of any URL in the text;
+/// - the password in a connection string (`host=db password=pw`,
+///   `Server=db;Pwd=pw`) or in SQL (`ALTER ROLE app PASSWORD 'pw'`);
+/// - the value of an option of a command that is named like a secret
+///   (`--password pw`, `--api-token=t`).
 pub fn mask(
     value: &mut serde_json::Value,
     credentials: &Credentials,
@@ -388,7 +391,10 @@ pub fn secret_key(key: &str) -> bool {
     let last = key.rsplit('_').next().unwrap_or_default();
     if (last.ends_with("key")
         || last.ends_with("keys")
-        || matches!(last, "salt" | "pwd" | "pw" | "pass" | "pin" | "sk"))
+        || matches!(
+            last,
+            "salt" | "pwd" | "pw" | "pass" | "pin" | "sk" | "bearer"
+        ))
         && !key.contains("public")
         && !key.contains("publishable")
     {
@@ -466,8 +472,8 @@ fn walk(value: &mut serde_json::Value, secret_parent: bool, key: Option<&str>, k
     }
 }
 
-/// Masks the passwords written inside `s`: in a URI, a connection string or
-/// SQL.
+/// Masks the passwords written inside `s`: in a URI, a connection string, SQL
+/// or a command.
 pub(crate) fn mask_passwords(s: &str) -> String {
     let masked = mask_uri(s).unwrap_or_else(|| s.to_string());
     let is_uri = s.split_once("://").is_some_and(|(scheme, _)| {
@@ -478,11 +484,61 @@ pub(crate) fn mask_passwords(s: &str) -> String {
     if is_uri {
         return masked;
     }
+    let masked = mask_keyword(&mask_options(&masked));
     // A sentence may hold a colon and an address.
     let malformed = (!s.contains(char::is_whitespace))
         .then(|| mask_malformed_uri(&masked))
         .flatten();
-    malformed.unwrap_or_else(|| mask_keyword(&masked))
+    malformed.unwrap_or_else(|| mask_parameters(&masked))
+}
+
+/// The secret parameters of the URLs inside a longer text.
+fn mask_parameters(s: &str) -> String {
+    static PARAMETER: OnceLock<regex::Regex> = OnceLock::new();
+    PARAMETER
+        .get_or_init(|| {
+            regex::Regex::new(r#"([?&])([\w.-]+)=([^\s&#"'<>]+)"#).expect("a valid pattern")
+        })
+        .replace_all(s, |found: &regex::Captures<'_>| {
+            if secret_parameter(&found[2]) {
+                format!("{}{}={MASKED}", &found[1], &found[2])
+            } else {
+                found[0].to_string()
+            }
+        })
+        .into_owned()
+}
+
+/// `--password pw`, `--api-token=t`, with or without quotes.
+fn mask_options(s: &str) -> String {
+    static OPTION: OnceLock<regex::Regex> = OnceLock::new();
+    OPTION
+        .get_or_init(|| {
+            regex::Regex::new(
+                r#"(^|[\s"'])--([A-Za-z][\w-]*)(=|\s+)("(?:\\.|[^"\\])*"|'[^']*'|[^\s"'-][^\s"']*)"#,
+            )
+            .expect("a valid pattern")
+        })
+        .replace_all(s, |found: &regex::Captures<'_>| {
+            let name = found[2].to_ascii_lowercase();
+            // `--password-file /run/pw` names a place.
+            let other = ["file", "path", "stdin", "env"]
+                .iter()
+                .any(|end| name.ends_with(end));
+            if secret_key(&name) && !other && !name.starts_with("no-") {
+                format!("{}--{}{}{MASKED}", &found[1], &found[2], &found[3])
+            } else {
+                found[0].to_string()
+            }
+        })
+        .into_owned()
+}
+
+/// Whether a parameter of a URL is a secret: `sig` and `X-Amz-Signature` let
+/// whoever has the URL in.
+fn secret_parameter(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    secret_key(name) || lower == "sig" || lower.ends_with("signature")
 }
 
 /// [`mask_passwords`] of a setting that holds a URI and nothing else.
@@ -546,7 +602,7 @@ fn mask_query(query: &str) -> Option<String> {
     let pairs: Vec<String> = query
         .split('&')
         .map(|pair| match pair.split_once('=') {
-            Some((key, _)) if secret_key(key) => {
+            Some((key, _)) if secret_parameter(key) => {
                 changed = true;
                 format!("{key}={MASKED}")
             }
@@ -556,26 +612,50 @@ fn mask_query(query: &str) -> Option<String> {
     changed.then(|| pairs.join("&"))
 }
 
-/// `password=pw` as in a libpq connection string, and `PASSWORD 'pw'` as in
-/// `ALTER ROLE`.
+/// `password=pw` as in a libpq connection string, `Pwd=pw;` as in others, and
+/// `PASSWORD 'pw'` as in `ALTER ROLE`.
 fn mask_keyword(s: &str) -> String {
     static KEYWORD: OnceLock<regex::Regex> = OnceLock::new();
     let keyword = KEYWORD.get_or_init(|| {
-        regex::Regex::new(r"(?i)(?:^|[^a-z0-9_])(?:ssl)?password(?:\s*(=)\s*|\s+)")
-            .expect("a valid pattern")
+        regex::Regex::new(
+            r"(?i)(?:^|[^a-z0-9_?&])(?:[a-z0-9_]*(?:password|passwd|pwd)\s*(=)\s*|password\s+)",
+        )
+        .expect("a valid pattern")
     });
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
     while let Some(found) = keyword.captures(rest) {
         let (before, value) = rest.split_at(found.get_match().end());
         out.push_str(before);
-        let len = password_len(value, found.get(1).is_some());
+        let assigned = found.get(1).is_some();
+        let len = match pair_len(before, value) {
+            Some(len) if assigned => len,
+            _ => password_len(value, assigned),
+        };
         if len > 0 {
             out.push_str(MASKED);
         }
         rest = &value[len..];
     }
     out + rest
+}
+
+/// How many bytes the password at the start of `value` takes in a list with
+/// semicolons (`Server=db;Pwd=a b;Database=app`), or `None` when it is in no
+/// such list. A `;` ends it when another pair follows, or nothing.
+fn pair_len(before: &str, value: &str) -> Option<usize> {
+    static NEXT: OnceLock<regex::Regex> = OnceLock::new();
+    if value.starts_with('\'') {
+        return None;
+    }
+    if let Some(quoted) = value.strip_prefix('"') {
+        return Some(quoted.find('"').map_or(value.len(), |end| end + 2));
+    }
+    let next = NEXT
+        .get_or_init(|| regex::Regex::new(r";\s*(?:\w[\w .-]*=|$)").expect("a valid pattern"))
+        .find(value)
+        .map(|found| found.start());
+    next.or_else(|| before.contains(';').then_some(value.len()))
 }
 
 /// How many bytes of `s` the password at its start takes. Without `assigned`,
@@ -1155,6 +1235,68 @@ mod tests {
         ] {
             assert_eq!(shown(plain), plain);
         }
+    }
+
+    #[test]
+    fn a_secret_is_masked_in_a_connection_string_a_url_and_a_command() {
+        for (text, masked) in [
+            ("Server=db;Pwd=x", "Server=db;Pwd=[secret]"),
+            (
+                "Server=db;Password=a b@c:d;Database=app",
+                "Server=db;Password=[secret];Database=app",
+            ),
+            (
+                "Pwd=\"a;b\";Server=db;Uid=app",
+                "Pwd=[secret];Server=db;Uid=app",
+            ),
+            (
+                "PGPASSWORD=x pg_dump app",
+                "PGPASSWORD=[secret] pg_dump app",
+            ),
+            (
+                "https://h.example/a?sv=1&sig=x%2F&b=c",
+                "https://h.example/a?sv=1&sig=[secret]&b=c",
+            ),
+            (
+                "https://h.example/a?X-Amz-Signature=x",
+                "https://h.example/a?X-Amz-Signature=[secret]",
+            ),
+            (
+                "copy https://h.example/a?b=c https://h.example/b?token=x -v",
+                "copy https://h.example/a?b=c https://h.example/b?token=[secret] -v",
+            ),
+            (
+                "curl 'https://h.example/a?b=c&token=x' -o a",
+                "curl 'https://h.example/a?b=c&token=[secret]",
+            ),
+            ("backup --password x", "backup --password [secret]"),
+            (
+                "backup --password=x --to s3",
+                "backup --password=[secret] --to s3",
+            ),
+            (
+                "backup --api-token 'x y' -v",
+                "backup --api-token [secret] -v",
+            ),
+        ] {
+            assert_eq!(shown(text), masked);
+        }
+        for plain in [
+            "backup --password-file /run/pw --to s3",
+            "backup --no-password --to s3",
+            "backup --password --to s3",
+            "reset the password; then send a token to the user",
+            "Use --help for a list",
+            "https://h.example/a?design=x&page=2",
+            "PRAGMA foreign_keys=ON; PRAGMA synchronous=NORMAL",
+        ] {
+            assert_eq!(shown(plain), plain);
+        }
+        let mut v = serde_json::json!({ "bearer": "x", "location": { "from": "Bearer" } });
+        let sources = crate::config::Sources::default();
+        mask(&mut v, &Credentials::default(), &sources);
+        assert_eq!(v["bearer"], MASKED);
+        assert_eq!(v["location"]["from"], "Bearer");
     }
 
     /// `scheme:/` for `scheme://`, and other slips: the server may still take such a URL, and what

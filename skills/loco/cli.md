@@ -203,7 +203,7 @@ With `--json`: `files` (array), `fixes` (array), `left_out` (array)
 
 Describe all application endpoints
 
-- `-c, --controller <CONTROLLER>`: Only the routes of this controller (`-c posts`)
+- `-c, --controller <CONTROLLER>`: Only the routes of this controller (`-c posts` or `-c PostsController`)
 - `-g, --grep <GREP>`: Only the routes with this in their prefix, verb, path or action
 - `--expanded`: A block per route: where it is drawn, its middleware, constraints
 - `--format <FORMAT>`: How to print them (one of `table`, `json`) (default `table`)

@@ -174,6 +174,7 @@ possible and Loco took another one.
 | **Files** | | |
 | `app/models`, `app/controllers`, `app/jobs`, .. | `src/models`, `src/controllers`, `src/jobs`, .. | Choice: `src/` is where Cargo looks by default; a `path` in `Cargo.toml` could say `app/` |
 | `posts_controller.rb`, `PostsController` | `src/controllers/posts.rs`, a module of functions with no suffix | Choice of name; there is no class to name |
+| `generate model admin/thing`: `Admin::Thing` in `app/models/admin/thing.rb` | `AdminThing` in `src/models/admin_thing.rs`; the scaffold, jobs and mailers are flat too. `generate controller admin/things` does make `src/controllers/admin/` | Choice: models are found by one name, so one flat folder is simpler |
 | `config/routes.rb` | `src/routes.rs` | Choice: routes are Rust code, so they live with the rest of it |
 | the first route drawn wins | the most specific one wins; `cargo loco routes` warns where the order would matter | axum: its router does not try routes one by one |
 | `db/migrate/20240101000000_create_posts.rb` | `src/migrations/m20240101_000000_create_posts.rs` | Choice: migrations are compiled in, and a module name cannot start with a digit; `#[path = ".."]` could have kept Rails' file name |
@@ -218,6 +219,7 @@ possible and Loco took another one.
 | `rails routes -E`, `rails routes --unused` | `cargo loco routes --expanded`, with no short form; nothing for unused routes | `-E` is a choice. There are no unused routes to find: a route names its handler, and one that does not exist does not compile |
 | `db:schema:cache:dump`, `db:schema:cache:clear` | none | There is no cache file to write or clear: the columns are the fields of the `#[model]` struct, compiled in |
 | `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `SECRET_KEY_BASE` | the first two are read; `SESSION_SECRET` for the third, and `doctor` says so | Choice |
+| `generate authentication`: `users.email_address` | `users.email` | Choice: the shorter name, which Loco has always used |
 | `RAILS_ENV` | `LOCO_ENV`; `RAILS_ENV` is read when it is not set | Choice of name |
 | `belongs_to :author` refuses a missing author | `#[belongs_to(author: Author)]` leaves that to the foreign key; add `required` for Rails' check and message | Choice: a foreign key in the database refuses such a row already |
 | `dependent: :destroy`, `dependent: :delete_all` | `dependent = delete`, `dependent = delete_all` | Choice of name: `delete` takes each child through its own `delete`, callbacks included, and `delete_all` is one statement |

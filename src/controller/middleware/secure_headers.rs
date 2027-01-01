@@ -25,6 +25,7 @@ use tower::{Layer, Service};
 
 use crate::{
     app::AppContext,
+    config::distance,
     controller::middleware::{
         steps::{self, Enter, Next, Step},
         MiddlewareLayer,
@@ -32,22 +33,30 @@ use crate::{
     Error, Result,
 };
 
-/// Security headers a browser knows, to tell a misspelled override from the
-/// app's own header.
-pub(crate) const KNOWN: &[&str] = &[
+/// Headers a browser knows, to tell a misspelled override from the app's own
+/// header.
+const KNOWN: &[&str] = &[
     "Cache-Control",
     "Clear-Site-Data",
     "Content-Security-Policy",
     "Content-Security-Policy-Report-Only",
+    "Content-Type",
     "Cross-Origin-Embedder-Policy",
     "Cross-Origin-Embedder-Policy-Report-Only",
     "Cross-Origin-Opener-Policy",
     "Cross-Origin-Opener-Policy-Report-Only",
     "Cross-Origin-Resource-Policy",
+    "Document-Isolation-Policy",
+    "Document-Isolation-Policy-Report-Only",
+    "Document-Policy",
+    "Document-Policy-Report-Only",
     "Expect-CT",
     "Feature-Policy",
+    "Integrity-Policy",
+    "Integrity-Policy-Report-Only",
     "Origin-Agent-Cluster",
     "Permissions-Policy",
+    "Permissions-Policy-Report-Only",
     "Referrer-Policy",
     "Report-To",
     "Reporting-Endpoints",
@@ -59,6 +68,85 @@ pub(crate) const KNOWN: &[&str] = &[
     "X-Permitted-Cross-Domain-Policies",
     "X-XSS-Protection",
 ];
+
+/// Words that stand for one security header, whatever is around them.
+const TELLING: &[(&str, &str)] = &[
+    ("csp", "Content-Security-Policy"),
+    ("embedder", "Cross-Origin-Embedder-Policy"),
+    ("frame", "X-Frame-Options"),
+    ("hsts", "Strict-Transport-Security"),
+    ("nosniff", "X-Content-Type-Options"),
+    ("opener", "Cross-Origin-Opener-Policy"),
+    ("permissions", "Permissions-Policy"),
+    ("referrer", "Referrer-Policy"),
+    ("sniff", "X-Content-Type-Options"),
+    ("strict", "Strict-Transport-Security"),
+    ("transport", "Strict-Transport-Security"),
+    ("xss", "X-XSS-Protection"),
+];
+
+/// The names in `overrides` that were most likely meant as a known header,
+/// each with that header. They would do nothing, silently. Not when the known
+/// one is set as well: then the name is the app's own.
+pub(crate) fn resembling(
+    overrides: &BTreeMap<String, String>,
+) -> impl Iterator<Item = (&str, &'static str)> {
+    let set = |known: &str| {
+        overrides
+            .keys()
+            .any(|name| name.eq_ignore_ascii_case(known))
+    };
+    overrides
+        .keys()
+        .filter(|name| !KNOWN.iter().any(|known| known.eq_ignore_ascii_case(name)))
+        .filter_map(|name| Some((name.as_str(), meant(name)?)))
+        .filter(move |(_, known)| !set(known))
+}
+
+/// The known header that `name`, which is not one, looks like: nearly the same
+/// letters, half of the words and at least two, or a [`TELLING`] word.
+fn meant(name: &str) -> Option<&'static str> {
+    let words = |name: &str| -> Vec<String> {
+        name.split(['-', '_'])
+            .map(str::to_ascii_lowercase)
+            .filter(|word| !word.is_empty() && word != "x")
+            .collect()
+    };
+    let same = |a: &str, b: &str| distance(a, b) <= a.len().min(b.len()) / 6;
+    let written = words(name);
+    let letters = written.concat();
+
+    let spelled = KNOWN
+        .iter()
+        .map(|known| (distance(&letters, &words(known).concat()), *known))
+        .filter(|(distance, known)| {
+            let share = if known.len() < 20 { 6 } else { 4 };
+            *distance <= known.len() / share
+        })
+        .min_by_key(|(distance, _)| *distance);
+    if let Some((_, known)) = spelled {
+        return Some(known);
+    }
+    let shared = KNOWN
+        .iter()
+        // `CDN-Cache-Control` and the like are headers too.
+        .filter(|known| **known != "Cache-Control")
+        .filter_map(|known| {
+            let all = words(known);
+            let found = all
+                .iter()
+                .filter(|word| written.iter().any(|own| same(own, word)))
+                .count();
+            (found >= 2 && found * 2 >= all.len()).then(|| (found * 100 / all.len(), *known))
+        })
+        // The first of the best.
+        .rev()
+        .max_by_key(|(share, _)| *share);
+    shared.map(|(_, known)| known).or_else(|| {
+        let telling = |(word, _): &&(&str, &str)| written.iter().any(|own| same(own, word));
+        TELLING.iter().find(telling).map(|(_, known)| *known)
+    })
+}
 
 static PRESETS: OnceLock<HashMap<String, BTreeMap<String, String>>> = OnceLock::new();
 fn get_presets() -> &'static HashMap<String, BTreeMap<String, String>> {
@@ -96,6 +184,10 @@ fn get_presets() -> &'static HashMap<String, BTreeMap<String, String>> {
 ///     overrides:
 ///       foo: bar
 /// ```
+///
+/// An override may have any name, but one that looks like a known security
+/// header (`Strict-Transport-Policy`, `HSTS`) does not load. If such a name is
+/// a header of your own, set the known one as well.
 ///
 /// Or start from scratch:
 ///
@@ -351,6 +443,65 @@ mod tests {
             })
             .collect()
     }
+
+    #[test]
+    fn a_name_that_looks_like_a_known_header_is_told_from_the_app_s_own() {
+        for (name, known) in [
+            ("Strict-Transport-Policy", "Strict-Transport-Security"),
+            ("StrictTransportSecurity", "Strict-Transport-Security"),
+            ("strict_transport_security", "Strict-Transport-Security"),
+            ("Strct-Trnsprt-Scrty", "Strict-Transport-Security"),
+            ("Transport-Security", "Strict-Transport-Security"),
+            ("Transport-Policy", "Strict-Transport-Security"),
+            ("X-HSTS", "Strict-Transport-Security"),
+            ("Security-Policy", "Content-Security-Policy"),
+            ("CSP", "Content-Security-Policy"),
+            ("Frame-Options", "X-Frame-Options"),
+            ("X-Frame-Policy", "X-Frame-Options"),
+            ("Content-Type-Options", "X-Content-Type-Options"),
+            ("X-No-Sniff", "X-Content-Type-Options"),
+            ("Referer-Policy", "Referrer-Policy"),
+            ("Referrer", "Referrer-Policy"),
+            ("Permission-Policy", "Permissions-Policy"),
+            ("Cross-Origin-Opener", "Cross-Origin-Opener-Policy"),
+            ("XSS-Protection", "X-XSS-Protection"),
+        ] {
+            assert_eq!(meant(name), Some(known), "{name}");
+        }
+        for name in [
+            "X-My-Header",
+            "X-Report-Id",
+            "X-Robots-Tag",
+            "X-Api-Version",
+            "X-App-Policy",
+            "X-Flame-Graph",
+            "X-Region",
+            "any-header",
+            "foo",
+            "Access-Control-Max-Age",
+            "CDN-Cache-Control",
+            "Content-Language",
+            "Link",
+            "NEL",
+            "Permit",
+            "Server",
+            "Surrogate-Control",
+            "Timing-Allow-Origin",
+            "Vary",
+        ] {
+            assert_eq!(meant(name), None, "{name}");
+        }
+        let overrides = |names: &[&str]| -> BTreeMap<String, String> {
+            let header = |name: &&str| (name.to_string(), "a".to_string());
+            names.iter().map(header).collect()
+        };
+        let own = overrides(&["X-Frame-Id", "x-frame-options", "X-CONTENT-TYPE-OPTIONS"]);
+        assert_eq!(resembling(&own).count(), 0);
+        let wrong = overrides(&["X-Frame-Id", "X-My-Header"]);
+        let found: Vec<_> = resembling(&wrong).collect();
+        assert_eq!(found, [("X-Frame-Id", "X-Frame-Options")]);
+    }
+
     #[tokio::test]
     async fn hsts_is_not_sent_to_a_client_on_plain_http() {
         let config = SecureHeader {

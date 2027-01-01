@@ -143,17 +143,6 @@ pub(crate) fn an_allowed_host(ctx: &AppContext) -> String {
         .unwrap_or_else(|| LOCAL.to_string())
 }
 
-/// Logs that `server.hosts` accepts any host.
-pub(crate) fn warn_any_host(config: &Config) {
-    let any = |hosts: &Vec<String>| hosts.iter().any(|host| host.trim() == "*");
-    if config.server.hosts.as_ref().is_some_and(any) {
-        tracing::warn!(
-            "every Host header is accepted: `server.hosts` lists `*`. List the app's hosts \
-             instead, unless a proxy in front of it checks the header"
-        );
-    }
-}
-
 /// The host in `server.host` (`https://example.com`), unless it is this
 /// machine's.
 pub(crate) fn own_host(url: &str) -> Option<String> {
@@ -780,43 +769,6 @@ mod tests {
             let (_, body) = refused(None, &[("host", name), html]).await;
             assert!(!body.contains("<script>"), "{body}");
             assert!(!body.contains("hosts: [&quot;.localhost"), "{body}");
-        }
-    }
-
-    #[test]
-    fn accepting_any_host_is_warned_about() {
-        #[derive(Clone, Default)]
-        struct Log(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
-        impl std::io::Write for Log {
-            fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
-                self.0.lock().unwrap().extend_from_slice(data);
-                Ok(data.len())
-            }
-            fn flush(&mut self) -> std::io::Result<()> {
-                Ok(())
-            }
-        }
-
-        for (hosts, warns) in [
-            (vec!["*"], true),
-            (vec!["example.com", " * "], true),
-            (vec!["example.com"], false),
-        ] {
-            let log = Log::default();
-            let writer = log.clone();
-            let subscriber = tracing_subscriber::fmt()
-                .with_writer(move || writer.clone())
-                .finish();
-            let mut config = tests_cfg::config::test_config();
-            config.server.hosts = Some(hosts.iter().map(ToString::to_string).collect());
-            tracing::subscriber::with_default(subscriber, || warn_any_host(&config));
-
-            let log = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
-            assert_eq!(
-                log.contains("WARN") && log.contains("server.hosts"),
-                warns,
-                "{hosts:?}: {log}"
-            );
         }
     }
 }

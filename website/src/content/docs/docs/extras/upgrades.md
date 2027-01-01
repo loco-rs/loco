@@ -1469,7 +1469,7 @@ This is the state of crates.io in December 2026:
 | `loco-oauth2` | loco-rs 0.16, SeaORM | the `oauth` feature: [OAuth sign-in](/docs/how-to/oauth-sign-in) |
 | `loco-openapi` | loco-rs 0.16 | none built in |
 | `loco-extras` | loco-rs 0.4 | none needed |
-| `loco-keycloak-auth` | loco-rs 0.15 | the `oauth` feature |
+| `loco-keycloak-auth` | loco-rs 0.15 | the `oauth` feature to sign people in; it doesn't check bearer tokens that Keycloak issued |
 | `loco-inertia` | loco-rs 1.2 | `Inertia` in the prelude |
 | `activeadmin`, `activeadmin-loco`, `loco-admin`, `muy-loco-admin`, `vein-admin` | loco-rs 0.16 to 1.4, SeaORM | none built in |
 | `loco_shrine` | loco-rs 1.4 | [Attach files](/docs/how-to/attach-files) |
@@ -1641,7 +1641,7 @@ HSTS and a Content-Security-Policy are not among them, as in Rails. The `config/
 unknown key `server.middlewares.forgery_protecton`: did you mean `forgery_protection`? Valid keys: ...
 ```
 
-Only what the app owns is free-form: `settings:`, the blocks of its own initializers, and maps whose names you choose, such as job names or HTTP headers. A key that needs a cargo feature the app does not enable is refused too, and the error names the feature; so is `auth.session.store: redis` without the `redis` feature. Among the names you choose, a misspelling of a known security header (`X-Frame-Option`) or OAuth parameter (`promt`) is refused, and an OAuth provider that is not `github` or `google` needs a `strategy`.
+Only what the app owns is free-form: `settings:`, the blocks of its own initializers, and maps whose names you choose, such as job names or HTTP headers. A key that needs a cargo feature the app does not enable is refused too, and the error names the feature; so is `auth.session.store: redis` without the `redis` feature. Among the names you choose, a name that looks like a known security header (`X-Frame-Option`, `Strict-Transport-Policy`) or a misspelled OAuth parameter (`promt`) is refused, and an OAuth provider that is not `github` or `google` needs a `strategy`.
 
 **Production does not start with a secret that is not secret.** That is a missing, empty or short (under 32 characters) `auth.session.secret` or `auth.jwt.secret`, a placeholder such as `changeme`, Loco's development secret, or a secret that `config/development.yaml` or `config/test.yaml` holds. A JWT secret that is not valid base64 is refused too, because no sign-in works with it; `openssl rand -base64 64`, which older docs named, prints two lines and so makes such a secret. Generate each with `openssl rand -hex 64` and set it from the environment. Changing the session secret signs everyone out, and changing the JWT secret ends the tokens that are in use.
 

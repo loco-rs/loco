@@ -58,7 +58,7 @@ Before the first `cargo loco db prepare`, the database, its tables and the queue
 
 Blessed minimum versions: `tokio 1.33.0`, `validator 0.20.0`, `axum 0.8.1`. There is no external ORM CLI to check: migrations and the schema are handled by `cargo loco db` itself.
 
-In `production` these are replaced by a single ProductionSafety check, which flags configuration that is fine on a laptop and harmful on a server (a development or short secret, a `server.hosts` that lets every request in by accident because it is empty, a loopback `server.binding`, `logger.pretty_backtrace`, and similar). It names each setting, and any of them makes `doctor` exit with an error. `hosts: ["*"]` counts as chosen on purpose: `doctor` accepts it, and the app logs a warning at each start.
+In `production` these are replaced by a single ProductionSafety check, which flags configuration that is fine on a laptop and harmful on a server (a development or short secret, a `server.hosts` that lets every request in by accident because it is empty, a loopback `server.binding`, `logger.pretty_backtrace`, and similar). It names each setting, and any of them makes `doctor` exit with an error. A protection that is turned off on purpose is a warning, not an error: `server.hosts` with `"*"`, and `forgery_protection` with `enable: false` in an app that signs in with a session cookie. `doctor` names them, and the app logs the same warning at each start.
 
 ## 3. Check a production environment
 

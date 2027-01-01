@@ -204,7 +204,7 @@ This limits the app, not the client: how long the server waits for headers, a bo
 ### 10. `forgery_protection`
 
 - **Config key:** `forgery_protection` · **Struct:** `forgery_protection::ForgeryProtection { enable, mode, exempt, trusted_origins, field, header, cookie }` → `forgery_protection::Middleware` (`forgery_protection.rs`)
-- **Default:** **enabled** when `auth.session` is configured, because only a cookie is sent along by another site; otherwise disabled. A written block is on unless it says `enable: false`.
+- **Default:** **enabled** when `auth.session` is configured, because only a cookie is sent along by another site; otherwise disabled. A written block is on unless it says `enable: false`. In production that line logs a warning at start, and `doctor` names it, when the app signs in with a session cookie.
 - **Purpose:** refuses cross-site `POST`/`PUT`/`PATCH`/`DELETE` with `403`. Rails' `protect_from_forgery`. `GET`, `HEAD`, `OPTIONS` and `TRACE` are never checked.
 - **Modes:**
   - `header` (default): a request is cross-site when `Sec-Fetch-Site` is anything but `same-origin` or `none`; without that header, when `Origin` does not match `Host` (host case and default ports ignored; a proxy must pass `Host` through). A request with neither header (curl, a script, a server) passes. Error body: `cross_site_request`.
@@ -279,7 +279,13 @@ If neither `file` nor `not_found` is set, the bundled `fallback.html` is served.
 |---|---|---|
 | `enable` | `bool` | `true` |
 | `preset` | `String` | `"github"` — other presets: `rails`, `owasp`, `empty` (`secure_headers.json`) |
-| `overrides` | `Option<BTreeMap<String, String>>` | `None`. Names in any case; a misspelling of a known security header does not load |
+| `overrides` | `Option<BTreeMap<String, String>>` | `None`. Names in any case, your own headers included; see below for names that do not load |
+
+A name that looks like a known security header but is not one does not load, in any environment: the browser would
+ignore it, and the real header would be missing. That is a misspelling (`X-Frame-Option`), a name made of the same
+words (`Strict-Transport-Policy`), or a short name for one (`HSTS`, `CSP`). The error names the header to write. Any
+other name, such as `X-My-Header`, is sent as it is. If a header of your own looks like a known one (`X-Frame-Id`),
+set the known one next to it (`X-Frame-Options`), and both are sent.
 
 ### 15. `respond_to`
 
@@ -319,7 +325,7 @@ If neither `file` nor `not_found` is set, the bundled `fallback.html` is served.
 - **Place in the stack:** just inside `powered_by`.
 - **Default:** on in production, for the host in `server.host`; on in development, for `localhost`, names under `.localhost` and `.test`, every IP address and the host in `server.host`; elsewhere off until `server.hosts` is set. A list replaces these defaults.
 - **Purpose:** Rails' `config.hosts`. A request for a host that is not allowed gets `403`; `X-Forwarded-Host`, when sent, is checked too. The health checks (`/up`, `/_ping`, `/_health` and `/_readiness`) always answer. Outside production the answer names the refused host and the line to write in `config/<env>.yaml`.
-- **Values:** `example.com`, `example.com:8443`, `.example.com` (and subdomains), an address or a range (`10.0.0.0/8`), `*`. `["*"]` turns it off, and production logs a warning about it at start. Production does not start with an empty list, nor without a list when `server.host` names no public host (`localhost`, say).
+- **Values:** `example.com`, `example.com:8443`, `.example.com` (and subdomains), an address or a range (`10.0.0.0/8`), `*`. `["*"]` turns it off, and production logs a warning about it at start, which `doctor` repeats. Production does not start with an empty list, nor without a list when `server.host` names no public host (`localhost`, say).
 
 ### `content_security_policy`
 

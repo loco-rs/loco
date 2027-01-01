@@ -1020,6 +1020,9 @@ async fn converge_in(hooks: AnyApp, ctx: &AppContext, config: &config::Database)
     if config.dangerously_recreate || config.dangerously_truncate {
         // Before the migrations, which store this environment.
         check_environment_of_boot(&ctx.db, &ctx.environment).await?;
+        if let Some(warning) = emptied_at_start(config, &ctx.environment) {
+            tracing::warn!("{warning}");
+        }
     }
     if config.dangerously_recreate {
         record_start(ctx, || vec!["recreate the schema".to_string()]);
@@ -1051,6 +1054,25 @@ async fn converge_in(hooks: AnyApp, ctx: &AppContext, config: &config::Database)
     }
 
     refuse_old_values(&runs.migrator).await
+}
+
+/// What a start says before it empties the database. Not in development and
+/// test, where that is usual.
+fn emptied_at_start(config: &config::Database, environment: &Environment) -> Option<String> {
+    let (switch, what) = if config.dangerously_recreate {
+        ("dangerously_recreate", "drops every table")
+    } else if config.dangerously_truncate {
+        ("dangerously_truncate", "empties every table")
+    } else {
+        return None;
+    };
+    if matches!(environment, Environment::Development | Environment::Test) {
+        return None;
+    }
+    Some(format!(
+        "all data is deleted now and at every start: `database.{switch}: true` {what} in the \
+         {environment} environment. Remove that line to keep the data"
+    ))
 }
 
 /// Refuse a database that holds [`unconverted_values`]: the app reads them wrongly, and what it
@@ -1210,6 +1232,33 @@ mod replica_tests {
         config.replica_uri = Some("sqlite::memory:".to_string());
         let db = super::connect(&config, &clock).await.unwrap();
         assert_ne!(db.pool_id(Role::Reading), db.pool_id(Role::Writing));
+    }
+}
+
+#[cfg(test)]
+mod emptied_tests {
+    use crate::environment::Environment;
+
+    #[test]
+    fn a_start_that_deletes_the_data_warns_outside_development_and_test() {
+        let mut config = crate::tests_cfg::config::get_database_config();
+        config.dangerously_recreate = false;
+        config.dangerously_truncate = false;
+        let warning = super::emptied_at_start;
+        let staging = Environment::Any("staging".to_string());
+        assert_eq!(warning(&config, &Environment::Production), None);
+
+        config.dangerously_truncate = true;
+        for environment in [&Environment::Production, &staging] {
+            let said = warning(&config, environment).unwrap();
+            assert!(said.contains("`database.dangerously_truncate: true`"));
+        }
+        config.dangerously_recreate = true;
+        let said = warning(&config, &Environment::Production).unwrap();
+        assert!(said.contains("`database.dangerously_recreate: true`"));
+        for environment in [Environment::Development, Environment::Test] {
+            assert_eq!(warning(&config, &environment), None);
+        }
     }
 }
 

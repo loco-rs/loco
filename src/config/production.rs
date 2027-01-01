@@ -4,7 +4,7 @@
 //! own session, and an empty host list accepts any `Host` header. Neither shows
 //! in development, so the app does not start instead.
 //! [`refuse_unsafe`] is the check at start; `cargo loco doctor` lists the same
-//! [`problems`].
+//! [`problems`], and the [`warnings`] that a start logs.
 
 use std::{collections::BTreeSet, fs, path::Path};
 
@@ -144,6 +144,40 @@ pub fn problems(config: &Config) -> Vec<String> {
         _ => {}
     }
     problems
+}
+
+/// Settings that turn a protection off on purpose, one sentence each: the app
+/// starts with them, and says so.
+pub fn warnings(config: &Config) -> Vec<String> {
+    let mut warnings = Vec::new();
+    let any = |hosts: &Vec<String>| hosts.iter().any(|host| host.trim() == "*");
+    if config.server.hosts.as_ref().is_some_and(any) {
+        warnings.push(
+            "every Host header is accepted: `server.hosts` lists `*`. List the app's hosts \
+             instead, unless a proxy in front of it checks the header."
+                .to_string(),
+        );
+    }
+
+    // Another site can use a session cookie, not a token.
+    let signs_in_with_a_cookie = config.auth.as_ref().is_some_and(|auth| {
+        auth.session.is_some()
+            && auth
+                .strategies
+                .as_ref()
+                .is_none_or(|strategies| strategies.contains(&AuthStrategy::Session))
+    });
+    let forgery_protection = config.server.middlewares.forgery_protection.as_ref();
+    if signs_in_with_a_cookie && forgery_protection.is_some_and(|check| !check.enable) {
+        warnings.push(
+            "another site can post as a signed-in user: \
+             `server.middlewares.forgery_protection` has `enable: false`. Remove that line, and \
+             list paths for other sites under `exempt`. If the app takes only tokens, write \
+             `auth.strategies: [jwt]`, without `session`."
+                .to_string(),
+        );
+    }
+    warnings
 }
 
 /// What is wrong with `auth.session.secret`, for production.
@@ -467,6 +501,40 @@ mod tests {
         let name = format!("active_record_encryption.{key}");
         assert!(found[0].contains(&name), "{found:?}");
         assert!(found[0].contains("credentials edit"), "{found:?}");
+    }
+
+    #[rstest]
+    #[case::fine("{}", None, None, &[])]
+    #[case::any_host("{}", Some(" * "), None, &["server.hosts"])]
+    #[case::no_check("{forgery_protection: {enable: false}}", None, None, &["forgery_protection"])]
+    #[case::both(
+        "{forgery_protection: {enable: false}}",
+        Some("*"),
+        Some(vec![AuthStrategy::Jwt, AuthStrategy::Session]),
+        &["server.hosts", "forgery_protection"]
+    )]
+    #[case::only_tokens(
+        "{forgery_protection: {enable: false}}",
+        None,
+        Some(vec![AuthStrategy::Jwt]),
+        &[]
+    )]
+    fn a_protection_that_is_turned_off_is_a_warning(
+        #[case] middlewares: &str,
+        #[case] host: Option<&str>,
+        #[case] strategies: Option<Vec<AuthStrategy>>,
+        #[case] named: &[&str],
+    ) {
+        let mut config = config(Some(RANDOM), Some(RANDOM));
+        config.server.middlewares = serde_yaml::from_str(middlewares).unwrap();
+        config.server.hosts = host.map(|host| vec![host.to_string()]);
+        config.auth.as_mut().unwrap().strategies = strategies;
+        let found = warnings(&config);
+        assert_eq!(found.len(), named.len(), "{found:?}");
+        for (warning, name) in found.iter().zip(named) {
+            assert!(warning.contains(name), "{warning}");
+        }
+        assert_eq!(problems(&config), [""; 0]);
     }
 
     #[rstest]

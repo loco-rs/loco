@@ -27,6 +27,8 @@ pub struct UnknownKey {
     pub path: KeyPath,
     /// The keys that are read there.
     pub valid: Vec<&'static str>,
+    /// Whether it holds a list.
+    pub list: bool,
 }
 
 /// Why a configuration does not decode, ready to print: it holds no value that
@@ -117,10 +119,19 @@ impl Attempt<'_> {
                 path.push(field.clone());
             }
             unknown.push(UnknownKey {
+                list: matches!(self.at(&path).map(untag), Some(Value::Sequence(_))),
                 path,
                 valid: valid.to_vec(),
             });
             return Err(Failure { error, unknown });
+        }
+        if let Kind::Missing(field) = &error.kind
+            && self.refuse_unknown
+        {
+            let unknown = self.instead_of(error.path.as_deref().unwrap_or_default(), field);
+            if !unknown.is_empty() {
+                return Err(Failure { error, unknown });
+            }
         }
         if let Kind::Type { got, expected } = &error.kind
             && expected.contains("string")
@@ -153,6 +164,32 @@ impl Attempt<'_> {
             }
         }
         Err(Failure { error, unknown })
+    }
+
+    /// The keys in the mapping at `path` that somebody wrote for the missing
+    /// `field`: serde stops at a missing `from:` or `kind:` before it looks at
+    /// the other keys.
+    fn instead_of(&self, path: &[String], field: &'static str) -> Vec<UnknownKey> {
+        let Some(Value::Mapping(map)) = self.at(path).map(untag) else {
+            return Vec::new();
+        };
+        let location =
+            field == "from" && path.starts_with(&["auth", "jwt", "location"].map(Into::into));
+        let valid = if location {
+            vec![field, "name"]
+        } else {
+            vec![field]
+        };
+        map.iter()
+            .map(|(key, value)| (key_text(key), value))
+            .filter(|(key, _)| !valid.contains(&key.as_str()))
+            .filter(|(key, _)| location || !nearest(key, &valid, false).is_empty())
+            .map(|(key, value)| UnknownKey {
+                path: [path, &[key]].concat(),
+                valid: valid.clone(),
+                list: value.is_sequence(),
+            })
+            .collect()
     }
 
     fn at(&self, path: &[String]) -> Option<&Value> {
@@ -231,12 +268,13 @@ pub fn extra_keys(
         };
         if bare(kind) {
             extra.extend(
-                map.keys()
-                    .map(key_text)
-                    .filter(|k| k != tag)
-                    .map(|key| UnknownKey {
+                map.iter()
+                    .map(|(key, value)| (key_text(key), value))
+                    .filter(|(key, _)| key != tag)
+                    .map(|(key, value)| UnknownKey {
                         path: [place.as_slice(), &[key]].concat(),
                         valid: vec![tag],
+                        list: value.is_sequence(),
                     }),
             );
         }
@@ -252,18 +290,24 @@ pub fn dotted(path: &[String]) -> String {
 }
 
 /// The line for an unknown key that has a valid name near it, or none.
-fn valid_names(path: &str, key: &str, valid: &[&str]) -> String {
-    let mut valid = valid.to_vec();
+fn valid_names(unknown: &UnknownKey) -> String {
+    let path = dotted(&unknown.path);
+    let key = unknown.path.last().map(String::as_str).unwrap_or_default();
+    let mut valid = unknown.valid.clone();
     valid.sort_unstable();
-    let list = valid
-        .iter()
-        .map(|name| format!("`{name}`"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    match nearest(key, &valid) {
-        Some(name) => format!("unknown key `{path}`: did you mean `{name}`? Valid keys: {list}"),
-        None if valid.is_empty() => format!("unknown key `{path}`: no key is read here"),
-        None => format!("unknown key `{path}`: valid keys are {list}"),
+    let quoted = |names: &[&str], between: &str| {
+        let names: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();
+        names.join(between)
+    };
+    let list = quoted(&valid, ", ");
+    let near = nearest(key, &valid, unknown.list);
+    if !near.is_empty() {
+        let near = quoted(&near, " or ");
+        format!("unknown key `{path}`: did you mean {near}? Valid keys: {list}")
+    } else if valid.is_empty() {
+        format!("unknown key `{path}`: no key is read here")
+    } else {
+        format!("unknown key `{path}`: valid keys are {list}")
     }
 }
 
@@ -273,11 +317,9 @@ pub fn unknown_keys_message(unknown: &[UnknownKey], sources: &Sources) -> String
     let lines: Vec<String> = unknown
         .iter()
         .map(|unknown| {
-            let key = unknown.path.last().map(String::as_str).unwrap_or_default();
-            let path = dotted(&unknown.path);
-            let line = advice(&unknown.path).map_or_else(
-                || valid_names(&path, key, &unknown.valid),
-                |advice| format!("unknown key `{path}`: {advice}"),
+            let line = advice(unknown).map_or_else(
+                || valid_names(unknown),
+                |advice| format!("unknown key `{}`: {advice}", dotted(&unknown.path)),
             );
             // A key can be made from a variable too.
             if sources.touches(&unknown.path) {
@@ -291,10 +333,16 @@ pub fn unknown_keys_message(unknown: &[UnknownKey], sources: &Sources) -> String
 }
 
 /// What to do about a key that is not a typo: one that an earlier version
-/// read, or one that this build leaves out.
-fn advice(path: &[String]) -> Option<String> {
-    let path: Vec<&str> = path.iter().map(String::as_str).collect();
+/// read, one that this build leaves out, or a header that looks like another.
+fn advice(unknown: &UnknownKey) -> Option<String> {
+    let path: Vec<&str> = unknown.path.iter().map(String::as_str).collect();
     let text = match path.as_slice() {
+        ["server", "middlewares", "secure_headers", "overrides", _] => {
+            let known = unknown.valid.first()?;
+            return Some(format!(
+                "did you mean `{known}`? If it is a header of your own, set `{known}` as well"
+            ));
+        }
         ["server", "middlewares", "remote_ip", "trusted_proxies"] => {
             "it was removed in 1.0. Loco now trusts one source for the client address: delete the \
              key and set `server.middlewares.remote_ip.source`, for example \
@@ -346,27 +394,38 @@ pub fn misspelled<'a>(
             found.push(UnknownKey {
                 path: place.chain([key.clone()]).collect(),
                 valid: vec![name],
+                list: false,
             });
         }
     }
     found
 }
 
-/// The name in `valid` that `key` is most likely a misspelling of.
-fn nearest<'a>(key: &str, valid: &[&'a str]) -> Option<&'a str> {
+/// The name in `valid` that `key` is most likely a misspelling of: several when
+/// they are equally near. Of `host` and `hosts`, a `list` means the plural.
+fn nearest<'a>(key: &str, valid: &[&'a str], list: bool) -> Vec<&'a str> {
     let normal = |s: &str| s.to_lowercase().replace('-', "_");
     let key = normal(key);
-    valid
+    let near: Vec<(usize, &str)> = valid
         .iter()
         .map(|name| (distance(&key, &normal(name)), *name))
         .filter(|(d, name)| *d <= key.len().max(name.len()).div_ceil(3))
-        .min_by_key(|(d, _)| *d)
-        .map(|(_, name)| name)
+        .collect();
+    let best = near.iter().map(|(d, _)| *d).min();
+    let mut names: Vec<&str> = near
+        .iter()
+        .filter(|(d, _)| Some(*d) == best)
+        .map(|(_, name)| *name)
+        .collect();
+    if list && names.iter().any(|name| name.ends_with('s')) {
+        names.retain(|name| name.ends_with('s'));
+    }
+    names
 }
 
 /// How many insertions, deletions, replacements and swaps of neighbours turn
 /// `a` into `b`.
-fn distance(a: &str, b: &str) -> usize {
+pub fn distance(a: &str, b: &str) -> usize {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     let mut table = vec![vec![0; b.len() + 1]; a.len() + 1];
     for (i, row) in table.iter_mut().enumerate() {
@@ -686,6 +745,7 @@ impl<'a> Node<'a> {
                         self.ctx.unknown.borrow_mut().push(UnknownKey {
                             path: node.path,
                             valid: valid.to_vec(),
+                            list: matches!(untag(value), Value::Sequence(_)),
                         });
                     } else {
                         entries.push((key, node));

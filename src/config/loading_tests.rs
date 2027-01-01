@@ -271,6 +271,22 @@ fn an_unknown_key_names_its_path_and_the_nearest_one(#[case] path: &str, #[case]
     "server.middlewares.secure_headers.overrides.Content-Secuirty-Policy",
     "Content-Security-Policy"
 )]
+#[case(
+    "server.middlewares.secure_headers.overrides.Strict-Transport-Policy",
+    "Strict-Transport-Security"
+)]
+#[case(
+    "server.middlewares.secure_headers.overrides.Strct-Trnsprt-Scrty",
+    "Strict-Transport-Security"
+)]
+#[case(
+    "server.middlewares.secure_headers.overrides.HSTS",
+    "Strict-Transport-Security"
+)]
+#[case(
+    "server.middlewares.secure_headers.overrides.X-Frame-Policy",
+    "X-Frame-Options"
+)]
 #[case("auth.oauth.providers.github.authorize_params.promt", "prompt")]
 #[case(
     "auth.oauth.providers.github.authorize_params.alow_signup",
@@ -284,6 +300,75 @@ fn a_misspelled_header_or_parameter_is_refused(#[case] path: &str, #[case] neare
         .rsplit_once('.')
         .map(|(parent, _)| format!("{parent}.{nearest}"));
     load(&full_with(&right.unwrap(), "x".into())).expect("loads");
+}
+
+/// A name that looks like a known header loads once the known one is set too.
+#[test]
+fn a_header_of_the_app_beside_the_known_one_loads() {
+    let with = |overrides: &str| {
+        full_with(
+            "server.middlewares.secure_headers.overrides",
+            serde_yaml::from_str(overrides).unwrap(),
+        )
+    };
+    for environment in [Environment::Development, Environment::Production] {
+        let file = format!("{environment}.yaml");
+        let err = load_in(&environment, &file, &with("{ X-Frame-Id: a }"))
+            .expect_err("must not load")
+            .to_string();
+        assert!(err.contains("overrides.X-Frame-Id`"), "{err}");
+        assert!(err.contains("set `X-Frame-Options` as well"), "{err}");
+    }
+    load(&with("{ X-Frame-Id: a, x-frame-options: DENY }")).expect("loads");
+}
+
+/// Two names are as near as each other: the value tells, or both are named.
+#[test]
+fn a_key_as_near_to_two_names_suggests_the_one_that_fits() {
+    let hots = |value: &str| {
+        error_of(&full_with(
+            "server.hots",
+            serde_yaml::from_str(value).unwrap(),
+        ))
+    };
+    let err = hots("[example.com]");
+    assert!(err.contains("did you mean `hosts`?"), "{err}");
+    let err = hots("example.com");
+    assert!(err.contains("did you mean `host` or `hosts`?"), "{err}");
+}
+
+#[test]
+fn a_key_written_for_the_one_that_chooses_the_kind_is_named() {
+    for (path, block, unknown, hint) in [
+        (
+            "auth.jwt.location",
+            "{ form: Cookie, name: token }",
+            "auth.jwt.location.form",
+            "did you mean `from`",
+        ),
+        (
+            "auth.jwt.location",
+            "[{ from: Bearer }, { type: Bearer }]",
+            "auth.jwt.location.1.type",
+            "valid keys are `from`, `name`",
+        ),
+        (
+            "auth.jwt.location",
+            "{ from: Cookie, nme: token }",
+            "auth.jwt.location.nme",
+            "did you mean `name`",
+        ),
+        (
+            "cache",
+            "{ knd: InMem }",
+            "cache.knd",
+            "did you mean `kind`",
+        ),
+    ] {
+        let err = error_of(&full_with(path, serde_yaml::from_str(block).unwrap()));
+        assert!(err.contains(&format!("unknown key `{unknown}`")), "{err}");
+        assert!(err.contains(hint), "{err}");
+    }
 }
 
 #[test]
