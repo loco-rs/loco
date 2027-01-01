@@ -1105,7 +1105,8 @@ The `n_plus_one_only` mode and propagation into nested includes are [association
 dependent locks exist"): `destroy` returns it as `Error::Validation`, and `try_destroy` answers `Ok(false)` as
 Rails' `destroy` returns false. `dependent = restrict_with_exception` is `Error::DeleteRestricted`
 (label `delete_restricted`, "Cannot delete record because of dependent docks"), Rails' `DeleteRestrictionError`;
-`try_destroy` does not swallow it. `dependent = restrict` keeps answering a foreign-key violation.
+`try_destroy` does not swallow it, nor an abort by a `before_destroy` callback, which is `Error::NotDestroyed`
+where Rails' `destroy` returns false. `dependent = restrict` keeps answering a foreign-key violation.
 
 ### 8.6 `dependent = destroy_async`
 

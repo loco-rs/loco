@@ -81,6 +81,7 @@ Counters, touches and lock versions:
 - `post.assoc(Post::comments).delete(&comment)` leaves a comment of another post alone. Rails destroys it when the relation says `dependent: :destroy`.
 - `create` on a `has_one` replaces the old record in the same transaction, so the owner is touched once. Rails saves the new record first and removes the old one after that commit.
 - Emptying a collection that is empty writes nothing. Rails sends an update that moves the owner's lock version.
+- A bulk insert stamps `created_at` and `updated_at` with the time of `clock::now()`. Rails takes it from the database (`CURRENT_TIMESTAMP`).
 - `destroy_all` answers the records it destroyed. Rails also answers one that a `before_destroy` callback kept, and `destroyed?` on it is false.
 - A `destroy` that is refused inside an open transaction puts every row back, also the children an earlier `dependent` relation had already removed. Rails leaves those children deleted.
 - `dependent = restrict_with_error` and `restrict_with_exception` look at the rows. Rails looks at the counter column of the record in memory, so a wrong count can refuse the delete, or leave children without an owner.
