@@ -833,3 +833,46 @@ fn the_shown_config_has_the_defaults_in_force() {
     assert_eq!(development["hosts"][0], ".localhost");
     assert_eq!(shown(Environment::Test)["hosts"], serde_json::json!(["*"]));
 }
+
+/// An address where a section belongs holds its password in plain sight.
+#[test]
+fn a_text_in_place_of_a_section_is_not_repeated() {
+    for path in [
+        "database",
+        "queue",
+        "cache",
+        "auth",
+        "auth.jwt",
+        "auth.session",
+        "mailer",
+        "mailer.smtp",
+        "mailer.smtp.auth",
+        "notifications",
+        "notifications.slack",
+        "webhooks",
+        "webhooks.github",
+        "server",
+        "server.middlewares",
+        "logger",
+        "scheduler",
+        "scheduler.jobs",
+        "workers",
+    ] {
+        for text in [
+            "postgres://app:hunter22@db.internal:5432/app",
+            "hunter22",
+            "https://hooks.example.com/hunter22",
+        ] {
+            let err = error_of(&full_with(path, text.into()));
+            assert!(!err.contains("hunter22"), "{path}: {err}");
+            assert!(err.contains(path.split('.').next().unwrap()), "{err}");
+        }
+    }
+}
+
+/// A plain value of the wrong type is still shown, to find it by.
+#[test]
+fn a_wrong_plain_value_is_shown() {
+    let err = error_of(&full_with("server.port", "eighty".into()));
+    assert!(err.contains("eighty"), "{err}");
+}

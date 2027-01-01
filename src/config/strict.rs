@@ -457,6 +457,12 @@ impl DecodeError {
         };
         let mut message = match &self.kind {
             Kind::Type { got, expected } => {
+                // A text where a section belongs is often an address with its password.
+                let got = if got.starts_with("string") && !is_scalar(expected) {
+                    "string"
+                } else {
+                    got
+                };
                 let mut text = format!("invalid type: {}, expected {expected}", shown(got));
                 if expected.contains("string") && !from_variable {
                     text.push_str(" (put quotes around the value)");
@@ -508,6 +514,14 @@ impl DecodeError {
             format!("{}: {message}", dotted(&path))
         }
     }
+}
+
+/// Whether serde's `expected` names a plain value, not a section or a list.
+fn is_scalar(expected: &str) -> bool {
+    let number = expected
+        .strip_prefix(['i', 'u', 'f'])
+        .is_some_and(|size| size == "size" || size.parse::<u8>().is_ok());
+    number || ["a boolean", "a string", "a borrowed string", "a character"].contains(&expected)
 }
 
 /// The cargo feature that adds the variant `name` at `path`, when this build
