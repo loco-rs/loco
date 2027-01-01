@@ -42,6 +42,11 @@ fn body(api_secret: String) -> ModelResult<String> {
 {{snippet}}
 Ok(hash)
 }
+=== errors.md: fn page_path(id: i64)
+pub async fn show(Path(id): Path<i64>) -> Result<Response> {
+    format::text(&page_path(id)?)
+}
+{{snippet}}
 === recipes/auth.md: fn authentication()
 {{hooks}}
 {{snippet}}

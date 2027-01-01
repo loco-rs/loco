@@ -330,6 +330,17 @@ the handler was renamed, removed, or is private to its module (make it
 `pub`). "the trait `PathParams` is not implemented" means the params value is
 not one of the accepted shapes (see `recipes/endpoint.md`, "Building URLs").
 
+**"type annotations needed: cannot satisfy `impl Future<..>: Send`" (E0283)** at
+a `path(..)` call means a handler builds its *own* URL: the compiler cannot
+check the handler while it is still reading it. Move the call into a plain
+(not `async`) function and call that:
+
+```rust
+fn page_path(id: i64) -> Result<String> {
+    path(show, id)
+}
+```
+
 ## 15. An app upgraded from Loco 1.x
 
 Work through [the upgrade guide](https://loco.rs/docs/extras/upgrades#upgrade-from-1x-to-20) in
