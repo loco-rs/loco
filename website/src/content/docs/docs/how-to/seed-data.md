@@ -84,7 +84,21 @@ $ cargo loco db seed --from db/seeds/staging
 $ cargo loco db seed -e test
 ```
 
-A second run without `--reset` fails, because the rows are already there. `cargo loco db prepare` loads `db/seeds` too, when the database had no tables before.
+A second run without `--reset` fails, because the rows are already there. `cargo loco db reset` loads the seeds itself, so don't run `db seed` after it. `cargo loco db prepare` loads `db/seeds` too, when the database had no tables before.
+
+To write a seed that can run any number of times, look for the row first, in place of `db::seed`:
+
+```rust
+// in `impl Hooks for App`
+async fn seed(_ctx: &AppContext, _base: &Path) -> Result<()> {
+    for name in ["News", "Guides"] {
+        if Category::find_by(Category::name.eq(name)).await?.is_none() {
+            Category::new().set(Category::name, name).create().await?;
+        }
+    }
+    Ok(())
+}
+```
 
 The seeds of a new app are two users with a password anyone can read in the repository, so its `seed` hook logs a warning and loads nothing in production. To seed data production needs, load it before that check, from a file of its own.
 

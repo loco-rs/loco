@@ -741,7 +741,8 @@ let removed: u64 = Review::filter(Review::state.eq(ReviewState::Hidden)).delete_
 
 The two differ as in Rails. `destroy` runs the callbacks, the `dependent` relations, the counter caches,
 the touches and the lock check. `delete` is one `DELETE` by key (and by the lock version, when the model has one) and none of these, and
-a row already gone, or written by somebody else since, is `Ok(())`. `delete_all` on a query is one statement without callbacks; `destroy_all` destroys the rows one by one.
+a row already gone, or written by somebody else since, is `Ok(())`. `delete_all` on a query is one statement without callbacks; `destroy_all` destroys the rows one by one,
+and passes over one that an earlier one of them took with it.
 
 `update_all` takes no closure: it ends a `change()` chain, `Book::filter(..).change().set(Book::x, ..).update_all().on(db)`.
 A foreign key column is an `Id<Target>`, so `Copy::book_id.eq(..)` takes an `Id<Book>` (`Id::new(7)`),
@@ -930,6 +931,26 @@ let profile = profile
 ```
 
 `set_some` cannot clear a nullable column (`None` means "not sent"); `.set(Profile::bio, None::<String>)` does.
+
+`set_some` is for a stored record. On `new()` a nullable column takes the `Option` as it is, and a column with a
+database default is set only when there is a value:
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table_name = "guide_profiles")]
+# pub struct Profile { pub id: Id<Profile>, pub name: String, pub bio: Option<String>, #[column(default)] pub age: i32 }
+# async fn run(db: &Db, name: String, bio: Option<String>, age: Option<i32>) -> Result<()> {
+let mut profile = Profile::new()
+    .set(Profile::name, name)
+    .set(Profile::bio, bio);              // None is stored as NULL
+if let Some(age) = age {
+    profile = profile.set(Profile::age, age);   // else the column's default
+}
+let profile = profile.create().on(db).await?;
+# let _ = profile;
+# Ok(()) }
+```
 
 ### Generated columns
 

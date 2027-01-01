@@ -123,6 +123,12 @@ pub struct Page<T> {
 
 Map the items onto a view before you serialize — `page.map(|post| PostView::new(&post))` — rather than putting the model itself on the wire.
 
+When building the view can fail, as with the URL of an attached file, use `try_map`. The closure returns a `Result`, and the first error ends the request:
+
+```rust
+let page = page.try_map(|post| PostView::new(&ctx, &post))?;
+```
+
 For clients that expect other names, fill a struct of your own from the page:
 
 ```rust

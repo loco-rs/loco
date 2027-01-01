@@ -62,6 +62,8 @@ for photo in user.photos().blobs().await? {
 user.avatar().purge().await?;
 ```
 
+`user.avatar().url(&ctx)` names the slot, not the file: it answers `302` with the address of the file attached at that moment, and `404` when there is none. `photo.url(&ctx)`, on a blob, is the address of that one file and answers with its bytes, or with a `302` to the storage service for an image when the service signs its own URLs. A browser follows the redirect; a request test sees the `302` and reads the `location` header.
+
 Images and PDFs are shown in the browser, anything else is a download. HTML, SVG, scripts and a type with a comma in it are sent as `application/octet-stream`, so an uploaded file never runs on the app's own address.
 
 A URL is signed and does not expire: whoever has it and may reach the route can read the file. The log shows it as `[FILTERED]`. The generator draws the route outside `allow_unauthenticated`, so in a new app with sign-in a visitor who is not signed in gets `401`. For files anyone with the URL may read, move `loco_rs::attachments::routes(routes)` into an `allow_unauthenticated` block. `destroy` purges a record's attachments; `delete` and `delete_all` run no callbacks, so they purge nothing. A model with a `#[soft_delete]` column keeps its files when it is destroyed, since the row can come back; call `purge()` yourself when they should go.

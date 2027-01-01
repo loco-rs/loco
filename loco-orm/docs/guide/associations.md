@@ -91,6 +91,44 @@ pub struct Draft {
 }
 ```
 
+The error is listed under the relation's name, `author`, not under the key column `author_id`, as in Rails: in the
+422 answer it is `"author": [..]`.
+
+`required` also refuses an empty key. To allow an empty key and still refuse one that names no row, leave `required`
+out and look the parent up in `validate_in`:
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+# use loco_orm::guide::bookstore::Author;
+
+#[model(callbacks)]
+#[belongs_to(author: Author, foreign_key = author_id)]
+pub struct Memo {
+    pub id: Id<Memo>,
+    pub author_id: Option<Id<Author>>,
+    pub title: String,
+}
+
+impl Callbacks for Memo {
+    async fn validate_in<E: Primary>(
+        draft: &Draft<'_, Self>,
+        errors: &mut loco_orm::error::ValidationErrors,
+        db: &E,
+    ) -> Result<()> {
+        if let Some(id) = draft.get(Memo::author_id) {
+            if !Author::filter(Author::id.eq(id)).exists().on(db).await? {
+                errors.add_base("author", "must exist");
+            }
+        }
+        Ok(())
+    }
+}
+```
+
+A foreign key constraint in the table refuses such a key too, as an `Error::ForeignKeyViolation` and not as a
+validation error.
+
 `default = path` (Rails `belongs_to :x, default: -> { .. }`) names an async fn that picks the parent when the key is NULL, before validation (see [associations-loading, section 154](associations-loading.md#154-unsaved-records-translated-names-and-belongs_to-default)).
 
 Migration:

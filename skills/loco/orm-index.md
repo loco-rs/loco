@@ -5297,6 +5297,7 @@ Inherent methods and trait methods are listed under their type; trait
 ### `Page<T>`
 
 - `fn` **map**`(self: Self, f: impl Trait) -> Page<U>` — The same page with each item converted (the DTO of a model page)
+- `fn` **try_map**`(self: Self, f: impl Trait) -> Result<Page<U>, E>` — `map` with a conversion that can fail; the first error is returned
 
 ### `Query<M, M, ()>`
 
