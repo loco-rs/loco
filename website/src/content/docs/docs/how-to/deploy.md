@@ -20,16 +20,12 @@ The binary is called after your package, in snake case and with a `-cli` suffix 
 Cargo can trade build time for a smaller binary. `loco new` writes this setting; for an older app, add it to `Cargo.toml`:
 
 ```toml
-# Optimise each dependency as one unit, except the framework.
+# Optimise each dependency as one unit.
 [profile.release.package."*"]
 codegen-units = 1
-[profile.release.package.loco-core]
-codegen-units = 16
-[profile.release.package.loco-orm]
-codegen-units = 16
 ```
 
-Without the last four lines the binary is smaller again, and a clean build takes longer. Smaller still, with a longer build each time:
+Only a clean build takes longer. Smaller still, with a longer build each time:
 
 ```toml
 # Optimise the whole program at once. This replaces the settings above.
