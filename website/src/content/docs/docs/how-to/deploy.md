@@ -59,10 +59,24 @@ cargo loco generate deployment docker
 
 This writes two files to your project root:
 
-- `Dockerfile` — multi-stage build: compiles with `cargo rustc --release` in a `rust:1.100-slim-trixie` builder stage, then copies just the compiled binary and `config/` into a slim `debian:trixie-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. An `assets/` folder, which holds views and mail templates, and the folders `server.middlewares.static` and `spa` point to are copied into the final image too. When the first mailer comes later, add a `COPY` for `assets/`.
+- `Dockerfile` — multi-stage build: compiles with `cargo rustc`, optimised for size, in a `rust:1.100-slim-trixie` builder stage, then copies just the compiled binary and `config/` into a slim `debian:trixie-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. An `assets/` folder, which holds views and mail templates, and the folders `server.middlewares.static` and `spa` point to are copied into the final image too. When the first mailer comes later, add a `COPY` for `assets/`.
 - `.dockerignore` — excludes `target/`, `.git`, every `.env` file, local config files and credential keys from the Docker build context.
 
 This image runs `start --all`, which applies pending migrations when `database.auto_migrate` is on but does not create a PostgreSQL database, so run `db prepare` as a step of your release: `docker run --env-file .env.production -e LOCO_ACTOR=release myapp db prepare --write`. The image sets `LOCO_ENV=production`.
+
+### An image built for size
+
+Both images optimise the whole program at once, for size: the binary is much smaller and uses less memory than one from `cargo build --release`. The `Dockerfile` of `loco new` uses the `deploy` profile of `Cargo.toml` for this:
+
+```toml
+[profile.deploy]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+```
+
+An image compiles every dependency again after each change of the source, with either profile. An app that spends its time in its own calculations may run faster with `opt-level = 3`: measure yours. For the plain release build, write `--release` in place of `--profile deploy` in the `Dockerfile`, and `target/release` in place of `target/deploy`. The image of the generator has the same settings in a line `ENV CARGO_PROFILE_RELEASE_..`: delete it for the plain release build.
 
 ### The memory allocator
 

@@ -19,6 +19,9 @@ RUN curl -fsSL https://deb.nodesource.com/setup_current.x | bash - && \
 RUN cd frontend && npm install && npm run build
 {% endif -%}
 
+# The whole program optimised at once, for size: a much smaller binary that uses
+# less memory, and a longer build.
+ENV CARGO_PROFILE_RELEASE_OPT_LEVEL=s CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 # The linker flag makes the binary smaller. It needs glibc 2.36, which this Debian has.
 RUN cargo rustc --release --bin {{pkg_name}}-cli -- -C link-arg=-Wl,-z,pack-relative-relocs
 

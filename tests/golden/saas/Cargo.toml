@@ -166,3 +166,12 @@ codegen-units = 1
 [profile.debugging]
 inherits = "dev"
 debug = true
+
+# What the Dockerfile builds with: the whole program optimised at once, for size.
+# The binary is much smaller and uses less memory, but every build of it takes
+# minutes. `cargo build --release` stays quick to repeat.
+[profile.deploy]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1

@@ -18,9 +18,9 @@ COPY . .
 # The linker flag makes the binary smaller. It needs glibc 2.36, which this Debian has.
 {%- if settings.asset and settings.asset.kind == "server" %}
 # Templates and static files are compiled into the binary.
-RUN cargo rustc --release --bin {{settings.module_name}}-cli --features loco-rs/embedded-assets -- -C link-arg=-Wl,-z,pack-relative-relocs
+RUN cargo rustc --profile deploy --bin {{settings.module_name}}-cli --features loco-rs/embedded-assets -- -C link-arg=-Wl,-z,pack-relative-relocs
 {%- else %}
-RUN cargo rustc --release --bin {{settings.module_name}}-cli -- -C link-arg=-Wl,-z,pack-relative-relocs
+RUN cargo rustc --profile deploy --bin {{settings.module_name}}-cli -- -C link-arg=-Wl,-z,pack-relative-relocs
 # An app without a mailer has no such folder yet.
 RUN mkdir -p assets
 {%- endif %}
@@ -44,7 +44,7 @@ ENV DATABASE_URL="sqlite:///app/storage/production.sqlite?mode=rwc"
 ENV QUEUE_URL="sqlite:///app/storage/queue.sqlite?mode=rwc"
 {%- endif %}
 {%- endif %}
-COPY --from=build /app/target/release/{{settings.module_name}}-cli bin/{{settings.module_name}}-cli
+COPY --from=build /app/target/deploy/{{settings.module_name}}-cli bin/{{settings.module_name}}-cli
 COPY --chmod=755 bin/docker-entrypoint bin/docker-entrypoint
 COPY config config
 {%- if settings.asset and settings.asset.kind == "server" %}

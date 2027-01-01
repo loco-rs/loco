@@ -61,6 +61,8 @@ fn assert_dockerfile_stages_share_a_debian(dockerfile: &str) {
     assert_eq!(images[1], format!("debian:{built_on}-slim"));
     // That Debian has a glibc that reads packed relocations.
     assert!(dockerfile.contains("-- -C link-arg=-Wl,-z,pack-relative-relocs\n"));
+    // The settings of `[profile.deploy]`, which an older app lacks.
+    assert!(dockerfile.contains("\nENV CARGO_PROFILE_RELEASE_OPT_LEVEL=s "));
 }
 
 /// The stage that runs the app sets it: a process reads it only when it starts.
