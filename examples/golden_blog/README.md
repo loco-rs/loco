@@ -5,7 +5,7 @@ A small blog that shows how a Loco app is written: users have posts, posts have 
 
 ```sh
 cargo loco db prepare
-cargo loco db fixtures load   # ann@example.com and bob@example.com, password `password`
+cargo loco db fixtures load   # the test data: ann@example.com and bob@example.com, password `password`
 cargo loco start
 ```
 

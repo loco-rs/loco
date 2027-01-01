@@ -41,7 +41,7 @@ a dialect lacks is NOT excluded: the cell exists and its expected outcome is
 |---|---|---|
 | 1-way | 303 values (and all 275 S members) | 100% executed and passing |
 | 2-way | 7,650 applicable of 27,755 (578 of them wait for the hold-outs) | 100% |
-| 3-way, designated F×D×S only | 4,140 applicable of 30,267 | 100% |
+| 3-way, designated F×D×S only | the count that `tools/count.py` prints | 100% |
 
 F×D×S is the one triple enumerated: a type or clause, on one database, with one awkward
 value is where ORMs break. Other triples are sampled by the generators, without a target.

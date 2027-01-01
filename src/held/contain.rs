@@ -99,7 +99,8 @@ impl Refusals {
             let databases = self
                 .databases
                 .lock()
-                .unwrap_or_else(PoisonError::into_inner);
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone();
             let refused = databases.iter().flat_map(loco_orm::Db::take_refusals);
             all.into_iter().chain(refused).collect()
         };

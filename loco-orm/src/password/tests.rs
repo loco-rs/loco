@@ -335,7 +335,7 @@ fn the_memory_of_a_digest_does_not_outlive_its_runtime() {
 }
 
 /// Threads that hashed a password hold none of its memory afterwards.
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[cfg(all(target_os = "linux", target_env = "gnu"))] // reads `/proc`; the memory is kept by glibc
 #[test]
 fn threads_that_hashed_keep_no_memory() {
     fn resident_kib() -> usize {

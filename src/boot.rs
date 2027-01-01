@@ -877,15 +877,7 @@ async fn run_db_scoped(hooks: AnyApp, app_context: &AppContext, cmd: RunDbComman
             say_redone(done / 2, steps);
         }
         RunDbCommand::Reset => {
-            // Before the reset empties the database.
-            let seeds = Path::new(SEED_DIR);
-            refuse_old_seeds(Path::new(""), seeds)?;
-            db::check_environment(&app_context.db, &app_context.environment).await?;
-            let runs = db::cli_runs(hooks, &app_context.db);
-            runs.finish(runs.migrator.reset()).await?;
-            set_up_queue(app_context).await?;
-            unless_no_seeds(hooks.seed(app_context, seeds).await, seeds)?;
-            crate::attachments::finish_deletes().await;
+            reset_and_seed(hooks, app_context).await?;
         }
         RunDbCommand::Status => {
             tracing::warn!("status:");
@@ -928,6 +920,21 @@ async fn run_db_scoped(hooks: AnyApp, app_context: &AppContext, cmd: RunDbComman
             db::repair(hooks, &app_context.db, mark).await?;
         }
     }
+    Ok(())
+}
+
+/// `db reset`.
+#[cfg(loco_db)]
+async fn reset_and_seed(hooks: AnyApp, app_context: &AppContext) -> Result<()> {
+    // Before the reset empties the database.
+    let seeds = Path::new(SEED_DIR);
+    refuse_old_seeds(Path::new(""), seeds)?;
+    db::check_environment(&app_context.db, &app_context.environment).await?;
+    let runs = db::cli_runs(hooks, &app_context.db);
+    runs.finish(runs.migrator.reset()).await?;
+    set_up_queue(app_context).await?;
+    unless_no_seeds(hooks.seed(app_context, seeds).await, seeds)?;
+    crate::attachments::finish_deletes().await;
     Ok(())
 }
 
@@ -1297,7 +1304,9 @@ async fn run_app_in(
 ) -> Result<BootResult> {
     crate::config::refuse_unsafe(&app_context.config, &app_context.environment)?;
     if app_context.environment == Environment::Production {
-        crate::controller::middleware::host_authorization::warn_any_host(&app_context.config);
+        for warning in crate::config::warnings(&app_context.config) {
+            tracing::warn!("{warning}");
+        }
     }
     // A context made with the builder has no route table yet.
     if app_context.routes.is_empty() {
@@ -2073,7 +2082,7 @@ mod tests {
     /// Stops a real process while it runs a job, for a worker alone and for a
     /// server with a worker: the job has `shutdown_timeout` from the signal and
     /// then goes back to the queue, whether it waits or blocks its thread.
-    #[cfg(all(unix, feature = "sqlite"))]
+    #[cfg(all(unix, feature = "sqlite"))] // stops a process with SIGTERM
     #[test]
     fn a_stopping_process_returns_its_jobs_at_the_shutdown_limit() {
         use std::time::{Duration, Instant};

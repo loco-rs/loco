@@ -909,7 +909,7 @@ jobs:
     }
 
     #[cfg(loco_db)]
-    #[cfg(unix)]
+    #[cfg(unix)] // the program it compiles has no `.exe`
     #[tokio::test]
     async fn native_task_preserves_arguments_on_start_and_later_ticks() {
         let tree = TreeBuilder::default()
@@ -1011,7 +1011,7 @@ jobs:
     }
 
     /// A shell job may call the app's own commands, which ask for an actor.
-    #[cfg(unix)]
+    #[cfg(unix)] // the job runs in `sh`
     #[test]
     fn a_shell_job_gets_an_actor() {
         let job = Job {
@@ -1038,7 +1038,7 @@ jobs:
         }
     }
 
-    #[cfg(unix)]
+    #[cfg(unix)] // the job runs in `sh`
     #[test]
     fn shell_jobs_retain_output_modes_and_unsuccessful_status() {
         for output in [Output::STDOUT, Output::Silent] {
@@ -1288,7 +1288,7 @@ jobs:
             .success()
     }
 
-    #[cfg(all(loco_db, unix))]
+    #[cfg(all(loco_db, unix))] // needs `sh` and signals
     #[tokio::test]
     async fn a_job_that_outlasts_the_shutdown_limit_is_stopped() {
         let (pid, took) =
@@ -1297,7 +1297,7 @@ jobs:
         assert!(took < STOP_LIMIT, "it needed a kill: {took:?}");
     }
 
-    #[cfg(all(loco_db, unix))]
+    #[cfg(all(loco_db, unix))] // needs `sh` and signals
     #[tokio::test]
     async fn a_job_that_ignores_the_stop_is_killed() {
         let ignore = "trap '' TERM; exec sleep 30";
@@ -1306,7 +1306,7 @@ jobs:
         assert!(took >= STOP_LIMIT, "{took:?}");
     }
 
-    #[cfg(all(loco_db, unix))]
+    #[cfg(all(loco_db, unix))] // the job runs in `sh`
     #[tokio::test]
     async fn a_job_that_ends_within_the_shutdown_limit_is_left_alone() {
         let tree = TreeBuilder::default().drop(true).create().unwrap();

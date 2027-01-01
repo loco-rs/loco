@@ -42,7 +42,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 
   | Crate | What to do |
   |---|---|
-  | `loco-oauth2`, `loco-keycloak-auth` | use the `oauth` feature |
+  | `loco-oauth2`, `loco-keycloak-auth` | use the `oauth` feature to sign people in; it doesn't check bearer tokens that Keycloak issued |
   | `loco-inertia` | use `Inertia` from the prelude |
   | `loco_shrine` | use [attachments](https://loco.rs/docs/how-to/attach-files) |
   | `loco-extras` | remove it; it was made for Loco 0.4 |
@@ -223,7 +223,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - A request that the most specific path has no route for (another verb, or a constraint that refuses it) goes to the next route that matches, as in Rails: with `POST /v/search` and `GET /v/{id}`, `GET /v/search` shows `search`. 1.x answered `405`.
 - The PostgreSQL queue's own pool has at most 10 connections by default (`queue.max_connections`), 20 before. They are on top of `database.max_connections`. Any number of workers shares them, as a job holds none while it runs.
 - The `static` middleware answers `404` for a missing file, with the `fallback` page. An `index.html` fallback still gives `200` for paths without a file extension.
-- A misspelled security header in `secure_headers.overrides`, a misspelled OAuth parameter in `authorize_params`, and an OAuth provider that is not `github` or `google` and has no `strategy` stop the start.
+- A name in `secure_headers.overrides` that looks like a known security header but is not one, a misspelled OAuth parameter in `authorize_params`, and an OAuth provider that is not `github` or `google` and has no `strategy` stop the start.
 
 ### Added
 
@@ -468,7 +468,7 @@ These work in 2.x and are removed in 3.0:
 - Routes: `path(..)` with a value of the wrong kind or count for its route, or a `Path<Struct>` with a field that is not a `{param}` of the route, is found when the link is built or the request arrives, not when the app starts.
 - Attachment URLs do not expire, as in Rails. No `Content-Security-Policy` is sent until you configure one, and HSTS is also sent over plain HTTP.
 - A page that spends its time in the database gains little over Rails: with many clients and the database on the same machine, an index of posts with their authors was only slightly faster than in Rails 8.1 with YJIT.
-- On PostgreSQL, with more tasks than connections in the pool (32 tasks on four cores), the slowest 1% of reads took longer than with plain `sqlx`: 1.7 times as long to find one row and 1.6 times for a list of 100, in the repository's own benchmark.
+- On PostgreSQL, with more tasks than connections in the pool (32 tasks on four cores), the slowest 1% of reads took longer than with plain `sqlx`: in the repository's own benchmark up to about 1.7 times as long, to find one row or to list 100. This varies a lot from run to run.
 - Memory: an idle app uses a little more than on 1.4; built with the `deploy` profile it uses less. A burst of sign-ins takes more for some seconds, which is what hashing a password safely costs.
 - On SQLite a short read runs on the thread that asks for it, without giving way to other tasks. Tasks that do nothing but short reads in a loop, one on every worker thread, hold up timers and other tasks; call `tokio::task::yield_now().await` in such a loop.
 - `let _post = post.publish();`, where `publish` is your own `async fn` and `.await` is missing, does nothing and no tool reports it. The compiler, clippy or the log reports the other forms of this mistake.
@@ -483,9 +483,11 @@ These work in 2.x and are removed in 3.0:
 - `db migrate` warns about an applied migration that is missing from the code, and goes on, as Rails does.
 - Some things can be written in two or more ways, as in Rails:
   - Commands: `db migrate` and `db:migrate`; `db seed` and `db fixtures load`.
-  - Routes and links: routes in `draw` and in `after_routes`; `path(..)`, `ctx.path(..)` and `ctx.routes.path(..)`; `Path<i64>` and `Path<Id<Post>>`.
-  - Responses: `format::json` and `render().json`; a `match` on `RespondTo`, `respond_to` and `respond_with`.
-  - Models: `Post::new().set(..).create()` and `Post::create(NewPost { .. })`; `post.change().set(..).update()` and `post.update(PostChanges { .. })`; a finder of the model and the same call on `query()`; `transaction` and `db.transaction`.
+  - Pages: templates, Inertia pages or a separate frontend, as you choose in `loco new`.
+  - Routes and links: routes in `draw` and in `after_routes`; `path(..)`, `ctx.path(..)` and `ctx.routes.path(..)`; `Path<i64>`, `Path<Id<Post>>` and `Record<Post>`.
+  - Responses: `format::json` and `render().json`; a `match` on `RespondTo`, `respond_to` and `respond_with`; `not_found()`, `Error::NotFound` and `.or_404()`.
+  - Settings and services: `ctx.settings` and `Settings<T>`; `ctx.shared_store.get` and `Service<T>`.
+  - Models: `Post::new().set(..).create()` and `Post::create(NewPost { .. })`; `post.change().set(..).update()` and `post.update(PostChanges { .. })`; a finder of the model and the same call on `query()`; `transaction` and `db.transaction`; `NoteView::new(&note)` and a `From` of your own.
   - Tests: `app.ctx` and `app.app_context`; `app.scope(..)` and `app.ctx.db.scope(..)`.
 - Not every Active Record feature that the Rails Guides describe has the same name and shape in Loco. Some differ where Rust does not force it, most often `author.related(Author::books)` for `author.books`, and a few are missing. The [list of differences](https://github.com/loco-rs/loco/blob/master/loco-orm/docs/guide/differences.md) has those of the ORM.
 - Coding agents still call functions that do not exist. The compiler refuses them; `api-index.md` and `orm-index.md` in the app's skill files list the real names.

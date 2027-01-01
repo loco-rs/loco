@@ -8,7 +8,7 @@
 //! app's command line, otherwise it is the test. It runs on `SQLite`, and on
 //! PostgreSQL when `ORM_PG_URL` names one.
 
-#![cfg(not(windows))]
+#![cfg(not(windows))] // never tried there
 
 use std::{
     fmt::Write as _,

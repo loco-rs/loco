@@ -959,7 +959,7 @@ async fn an_interrupt_stops_the_line_and_keeps_the_session() {
 
 /// The line editor puts back what handled the signal before it opened, so the signal must be taken
 /// by then and not some time later.
-#[cfg(target_os = "linux")]
+#[cfg(target_os = "linux")] // reads `/proc`
 #[tokio::test]
 async fn ctrl_c_is_taken_before_the_line_editor_opens() {
     let ctx = databases("ctrl_c").await.remove(0);

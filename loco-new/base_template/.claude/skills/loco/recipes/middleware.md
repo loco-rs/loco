@@ -74,7 +74,8 @@ server:
       enable: true
       preset: github           # rails (without this block) | github | owasp | empty
     # HSTS is `overrides: { Strict-Transport-Security: .. }`, written by `loco new`
-    # in production.yaml. A CSP is `server.csp`, off until you write it.
+    # in production.yaml. Your own headers go there too; a name that looks like a
+    # known header but is not (`Strict-Transport-Policy`) does not load. A CSP is `server.csp`, off until you write it.
     static:
       enable: true
       must_exist: true
@@ -94,7 +95,7 @@ server:
 ## Forms and CSRF: `forgery_protection`
 
 Rails' `protect_from_forgery`. On by default when `auth.session` is configured;
-`enable: false` turns it off. It refuses a cross-site `POST`/`PUT`/`PATCH`/`DELETE` with `403`. Do not
+`enable: false` turns it off, with a warning at each production start. It refuses a cross-site `POST`/`PUT`/`PATCH`/`DELETE` with `403`. Do not
 hand-write a CSRF layer or add a crate for it.
 
 ```yaml

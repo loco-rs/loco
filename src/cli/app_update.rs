@@ -732,7 +732,7 @@ mod tests {
         run_files(&tree.root, &plan()[3..], Mode::Yes, &mut prompt("")).unwrap();
     }
 
-    #[cfg(unix)]
+    #[cfg(unix)] // makes a symbolic link
     #[test]
     fn yes_refuses_a_link_out_of_the_repository() {
         use std::os::unix::fs::symlink;

@@ -1,7 +1,7 @@
 //! `scripts/gate.sh` says "pass" only when every command it names ran and
 //! every test in it did. These run the script in a scratch repository with
 //! stand-ins for cargo, `PostgreSQL` and redis, and read what it called.
-#![cfg(unix)]
+#![cfg(unix)] // `gate.sh` is a shell script
 
 use std::collections::BTreeSet;
 use std::os::unix::fs::PermissionsExt;

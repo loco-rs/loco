@@ -666,7 +666,7 @@ fn a_record_names_its_model() {
 /// An app compiles these again whenever a model changes, for each of its models: what does not
 /// depend on the model's fields belongs in the crate.
 #[test]
-#[cfg(all(target_os = "linux", debug_assertions))]
+#[cfg(all(target_os = "linux", debug_assertions))] // reads the symbols of an ELF program
 fn a_model_adds_few_functions_to_the_console() {
     let program = std::fs::read(std::env::current_exe().unwrap()).unwrap();
     let functions = program

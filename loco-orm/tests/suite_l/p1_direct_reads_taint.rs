@@ -1,7 +1,7 @@
 //! A TEMP object (or an ATTACH) lives on one connection, which a read connection of its own cannot see.
 //! Once any statement makes one, every read of that pool goes back to sqlx for the pool's lifetime. Other pools
 //! keep reading on connections of their own: the switch belongs to the pool, not the process.
-#![cfg(all(feature = "sqlite", target_os = "linux"))]
+#![cfg(all(feature = "sqlite", target_os = "linux"))] // reads `/proc/self/fd`
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use crate::scratch;
