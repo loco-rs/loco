@@ -27,14 +27,15 @@ tables that are derived from Ruby on Rails (<https://github.com/rails/rails>):
 | `src/db/mod.rs` | the message for a database that does not exist | `loco-core` |
 | `facade/testing/response.rs` | the failure messages of `assert_response` (Action Dispatch) | `loco-rs` |
 | `src/controller/middleware/request_id.rs` | how a request id is cleaned (Action Dispatch) | `loco-core` |
+| `src/controller/middleware/remote_ip.rs` | the warning about a proxy's header (Action Dispatch) | `loco-core` |
 | `src/attachments/mod.rs`, `src/attachments/routes.rs` | how a filename is cleaned, and the types served as binary (Active Storage) | `loco-core` |
 | `loco-gen/src/templates/authentication/` | wording and structure of the authentication generator | `loco-gen` |
 | `loco-gen/src/templates/attachments/migration.t` | tables and columns of Active Storage | `loco-gen` |
 | `loco-gen/tests/templates/snapshots/*@authentication.snap` | output of those templates | no |
 | `tests/orm_seam/schema_dump/schema.rs` | the comment at the top of a schema dump | no |
 | `loco-new/base_template/frontend/src/auth/` | wording of the sign-in and password reset pages | `loco` |
-| `examples/reference_spa/frontend/src/auth/`, `examples/reference_spa/src/controllers/sessions.rs`, `examples/golden_blog/src/controllers/api/sessions.rs` | the same text in the example apps | no |
-| `src/validation.rs` | the messages of Active Model's validations | `loco-core` |
+| `examples/reference_spa/frontend/src/auth/`, `examples/reference_spa/src/controllers/sessions.rs`, `examples/reference_spa/assets/views/passwords_mailer/`, `examples/golden_blog/src/controllers/api/sessions.rs` | the same text in the example apps | no |
+| `src/validation.rs`, `src/controller/extractor/valid.rs` | the messages of Active Model's validations | `loco-core` |
 | `loco-new/base_template/assets/views/errors/` | wording of the error pages | `loco` |
 | `tests/golden/*/src/controllers/{sessions,passwords}.rs`, `tests/golden/*/assets/views/` | the same text in generated apps | no |
 
