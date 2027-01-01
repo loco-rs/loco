@@ -15,6 +15,7 @@
 use std::{
     borrow::Cow,
     future::Future,
+    ops::Range,
     sync::{PoisonError, RwLock},
 };
 
@@ -245,12 +246,22 @@ pub fn statement(sql: &str) -> Option<String> {
 /// Whether `secret` stands in `sql` outside a literal.
 #[cfg(loco_db)]
 fn is_name(sql: &str, secret: &str) -> bool {
+    let quote = |byte: &u8| matches!(byte, b'"' | b'\'');
+    let bytes = sql.as_bytes();
+    // The quotes next to a match are looked for from where the last ones were.
+    let (mut read, mut before, mut after) = (0, None, 0);
     sql.match_indices(secret).any(|(at, _)| {
-        let (before, after) = (&sql[..at], &sql[at + secret.len()..]);
-        let quote = |c: &char| matches!(c, '"' | '\'');
-        let in_literal = before.chars().rev().find(quote) == Some('\'')
-            && after.chars().find(quote) == Some('\'');
-        !in_literal && stands_alone(before, secret, after)
+        let end = at + secret.len();
+        before = bytes[read..at].iter().rev().copied().find(quote).or(before);
+        read = at;
+        if after < end {
+            after = bytes[end..]
+                .iter()
+                .position(quote)
+                .map_or(bytes.len(), |next| end + next);
+        }
+        let in_literal = before == Some(b'\'') && bytes.get(after) == Some(&b'\'');
+        !in_literal && stands_alone(&sql[..at], secret, &sql[end..])
     })
 }
 
@@ -400,110 +411,288 @@ fn core(secret: &str) -> &str {
         .unwrap_or_default()
 }
 
-/// Where `text` has a long value only up to a quote, cut short by what wrote it.
-fn cut(text: &str, secret: &str, json: bool) -> Option<std::ops::Range<usize>> {
-    if secret.len() <= CUT || !text.contains(core(&secret[..secret.floor_char_boundary(CUT)])) {
-        return None;
+/// Where `text` has a long value only up to a quote, cut short by what wrote
+/// it, as one of the [`forms`] of `secret`.
+fn cut(text: &str, form: &str, json: bool) -> Vec<Range<usize>> {
+    let head = form.floor_char_boundary(CUT);
+    if form.len() <= CUT || !text.contains(&form[..head]) {
+        return Vec::new();
     }
-    if is_plain(secret) {
-        return cut_form(text, secret, json);
-    }
-    forms(secret)
-        .iter()
-        .find_map(|form| cut_form(text, form, json))
-}
-
-fn cut_form(text: &str, form: &str, json: bool) -> Option<std::ops::Range<usize>> {
-    let head = form.get(..form.floor_char_boundary(CUT))?;
-    text.match_indices(head).find_map(|(start, _)| {
-        let same: usize = text[start..]
-            .chars()
-            .zip(form.chars())
-            .take_while(|(a, b)| a == b)
-            .map(|(a, _)| a.len_utf8())
-            .sum();
-        let (found, after) = text[start..].split_at(same);
+    let (bytes, kept) = (text.as_bytes(), kept(form, json));
+    let mut found: Vec<Range<usize>> = Vec::new();
+    let mut slashes = 0;
+    each_start(form.as_bytes(), bytes, |at, same| {
+        let escaped = slashes % 2 == 1;
+        slashes = if bytes[at] == b'\\' { slashes + 1 } else { 0 };
+        if same < head || json && escaped || found.last().is_some_and(|last| at < last.end) {
+            return;
+        }
+        let same = form.floor_char_boundary(same);
         // The quote that ends the text can also be the next of the value.
-        let ends = after.starts_with(['"', '\\']) || found.ends_with('"');
-        let found = found.trim_end_matches('"').trim_end_matches('\\');
-        let escaped = text[..start].bytes().rev().take_while(|b| *b == b'\\');
-        let whole = !json || (is_in_json(found) && escaped.count() % 2 == 0);
-        (ends && whole && found.len() >= CUT / 2).then(|| start..start + found.len())
-    })
+        let ends =
+            matches!(bytes.get(at + same), Some(b'"' | b'\\')) || form[..same].ends_with('"');
+        if ends && kept[same] >= CUT / 2 {
+            found.push(at..at + kept[same]);
+        }
+    });
+    found
 }
 
-/// Whether a JSON string can hold `text` as it is written.
-fn is_in_json(text: &str) -> bool {
-    serde_json::from_str::<serde::de::IgnoredAny>(&format!("\"{text}\"")).is_ok()
+/// For each length of a start of `form`, how much of it is the value: without
+/// the quotes at its end and the backslashes before them. 0 with `json` when a
+/// JSON string cannot hold that as it is written.
+fn kept(form: &str, json: bool) -> Vec<usize> {
+    let bytes = form.as_bytes();
+    let whole = if json {
+        in_json(bytes)
+    } else {
+        vec![true; bytes.len() + 1]
+    };
+    let (mut kept, mut without_slashes) = (vec![0], vec![0]);
+    for (at, byte) in bytes.iter().enumerate() {
+        let end = at + 1;
+        without_slashes.push(if *byte == b'\\' {
+            without_slashes[at]
+        } else {
+            end
+        });
+        kept.push(if *byte == b'"' {
+            kept[at]
+        } else {
+            without_slashes[end]
+        });
+    }
+    for length in &mut kept {
+        if !whole[*length] {
+            *length = 0;
+        }
+    }
+    kept
 }
 
-/// Where `secret` stands in `text` percent-encoded, whatever is encoded of it
-/// and in either case; a space may be a `+`.
-fn encoded(text: &str, secret: &str) -> Option<std::ops::Range<usize>> {
-    let bytes = text.as_bytes();
-    let hex = |at: usize| char::from(*bytes.get(at)?).to_digit(16);
-    let ends = |start: usize| {
-        let (mut at, mut any) = (start, false);
-        for &wanted in secret.as_bytes() {
-            match (*bytes.get(at)?, wanted) {
-                (b'%', _)
-                    if hex(at + 1).zip(hex(at + 2))
-                        == Some((u32::from(wanted >> 4), u32::from(wanted & 15))) =>
+/// For each length of a start of `text`, whether a JSON string can hold it as
+/// it is written.
+fn in_json(text: &[u8]) -> Vec<bool> {
+    let mut whole = vec![false; text.len() + 1];
+    let mut at = 0;
+    loop {
+        whole[at] = true;
+        at += match text.get(at) {
+            None | Some(b'"' | ..=0x1f) => return whole,
+            Some(b'\\') => match text.get(at + 1) {
+                Some(b'"' | b'\\' | b'/' | b'b' | b'f' | b'n' | b'r' | b't') => 2,
+                Some(b'u')
+                    if text
+                        .get(at + 2..at + 6)
+                        .is_some_and(|code| code.iter().all(u8::is_ascii_hexdigit)) =>
                 {
-                    any = true;
-                    at += 3;
+                    6
                 }
-                (b'+', b' ') => at += 1,
-                (byte, _) if byte == wanted => at += 1,
-                _ => return None,
+                _ => return whole,
+            },
+            Some(_) => 1,
+        };
+    }
+}
+
+/// Gives each place of `text` with how much of the start of `wanted` stands
+/// there. It reads each byte about once, however much of either repeats: a
+/// request can send a value that is long and all the same.
+fn each_start(wanted: &[u8], text: &[u8], mut place: impl FnMut(usize, usize)) {
+    fn walk(
+        wanted: &[u8],
+        text: &[u8],
+        known: &mut Vec<usize>,
+        own: bool,
+        place: &mut impl FnMut(usize, usize),
+    ) {
+        // `text[from..to]` is the start of `wanted` that reaches furthest.
+        let (mut from, mut to) = (0, 0);
+        for at in usize::from(own)..text.len() {
+            let mut same = if at < to {
+                known[at - from].min(to - at)
+            } else {
+                0
+            };
+            if at + same >= to {
+                while same < wanted.len() && text.get(at + same) == Some(&wanted[same]) {
+                    same += 1;
+                }
+                (from, to) = (at, at + same);
+            }
+            if own {
+                known.push(same);
+            } else {
+                place(at, same);
             }
         }
-        any.then_some(at)
-    };
-    (0..bytes.len()).find_map(|start| ends(start).map(|end| start..end))
+    }
+    let mut known = vec![wanted.len()];
+    walk(wanted, wanted, &mut known, true, &mut place);
+    walk(wanted, text, &mut known, false, &mut place);
+}
+
+/// Whether a start of `secret`, in any of its [`forms`], is in `text`. Those of
+/// a whole long value are much to write for each line.
+fn may_be_cut(text: &str, secret: &str) -> bool {
+    if secret.len() <= CUT || !text.contains(core(&secret[..secret.floor_char_boundary(CUT)])) {
+        return false;
+    }
+    // Enough for the start of a form to be the whole of what `cut` looks for.
+    let start = &secret[..secret.floor_char_boundary(2 * CUT)];
+    forms(start)
+        .iter()
+        .any(|form| text.contains(&form[..form.floor_char_boundary(CUT)]))
+}
+
+/// A text with what is percent-encoded in it decoded, and where each byte of it
+/// was. A `+` is a space here.
+struct Decoded {
+    bytes: Vec<u8>,
+    places: Vec<usize>,
+}
+
+impl Decoded {
+    fn new(text: &str) -> Self {
+        let text = text.as_bytes();
+        let hex = |at: usize| char::from(*text.get(at)?).to_digit(16);
+        let (mut bytes, mut places) = (Vec::new(), Vec::new());
+        let mut at = 0;
+        while let Some(&byte) = text.get(at) {
+            places.push(at);
+            let code = hex(at + 1)
+                .zip(hex(at + 2))
+                .and_then(|(high, low)| u8::try_from(high * 16 + low).ok())
+                .filter(|_| byte == b'%');
+            at += if code.is_some() { 3 } else { 1 };
+            bytes.push(code.unwrap_or(byte));
+        }
+        places.push(at);
+        plus_as_space(&mut bytes);
+        Self { bytes, places }
+    }
+
+    /// Where `secret` stands with some of it encoded, whatever it is and in
+    /// either case. Of a secret that has a `%` itself, that may not be encoded.
+    fn find(&self, secret: &str) -> Vec<Range<usize>> {
+        let mut plain = secret.as_bytes().to_vec();
+        plus_as_space(&mut plain);
+        let mut found = self.find_bytes(&plain);
+        if secret.contains('%') {
+            found.extend(self.find_bytes(&Self::new(secret).bytes));
+            found.sort_unstable_by_key(|at| at.start);
+            let mut end = 0;
+            found.retain(|at| {
+                let apart = at.start >= end;
+                end = if apart { at.end } else { end };
+                apart
+            });
+        }
+        found
+    }
+
+    fn find_bytes(&self, secret: &[u8]) -> Vec<Range<usize>> {
+        let mut found: Vec<Range<usize>> = Vec::new();
+        if secret.is_empty() || secret.len() > self.bytes.len() {
+            return found;
+        }
+        each_start(secret, &self.bytes, |at, same| {
+            if same < secret.len() {
+                return;
+            }
+            let place = self.places[at]..self.places[at + same];
+            let apart = found.last().is_none_or(|last| place.start >= last.end);
+            if place.len() > same && apart {
+                found.push(place);
+            }
+        });
+        found
+    }
+}
+
+fn plus_as_space(bytes: &mut [u8]) {
+    for byte in bytes {
+        if *byte == b'+' {
+            *byte = b' ';
+        }
+    }
 }
 
 fn holds_any(text: &str, secrets: &[String], which: Which) -> bool {
-    let percent = text.contains('%');
-    secrets
+    let mut secrets = secrets
         .iter()
         .filter(|secret| which.takes(secret))
-        .any(|secret| {
-            if percent && encoded(text, secret).is_some() || cut(text, secret, false).is_some() {
-                return true;
-            }
+        .peekable();
+    if secrets.peek().is_none() {
+        return false;
+    }
+    let decoded = text.contains('%').then(|| Decoded::new(text));
+    secrets.any(|secret| {
+        let in_forms = |found: &dyn Fn(&str) -> bool| {
             if is_plain(secret) {
-                return text.contains(secret.as_str());
+                found(secret)
+            } else {
+                forms(secret).iter().any(|form| found(form))
             }
-            text.contains(core(secret))
-                && forms(secret)
-                    .iter()
-                    .any(|form| text.contains(form.as_str()))
-        })
+        };
+        decoded
+            .as_ref()
+            .is_some_and(|text| !text.find(secret).is_empty())
+            || may_hold(text, secret) && in_forms(&|form| text.contains(form))
+            || may_be_cut(text, secret) && in_forms(&|form| !cut(text, form, false).is_empty())
+    })
+}
+
+/// Whether `text` can have one of the [`forms`] of `secret`, whole.
+fn may_hold(text: &str, secret: &str) -> bool {
+    text.len() >= secret.len() && text.contains(core(secret))
 }
 
 fn replace_all(text: &mut String, secrets: &[String], which: Which, json: bool) {
     for secret in secrets.iter().filter(|secret| which.takes(secret)) {
         if text.contains('%') {
-            while let Some(at) = encoded(text, secret) {
-                text.replace_range(at, FILTERED);
-            }
+            let found = Decoded::new(text).find(secret);
+            hide(text, &found);
         }
         if is_plain(secret) {
             replace(text, secret, json);
-        } else if text.contains(core(secret)) {
+        } else if may_hold(text, secret) {
             for form in forms(secret) {
                 // As it is, it is not in a string of the JSON, but could run over
                 // the end of one.
-                if !json || is_in_json(&form) {
+                if !json || in_json(form.as_bytes()).ends_with(&[true]) {
                     replace(text, &form, json);
                 }
             }
         }
-        while let Some(at) = cut(text, secret, json) {
-            text.replace_range(at, FILTERED);
+        if may_be_cut(text, secret) {
+            let forms = if is_plain(secret) {
+                vec![secret.clone()]
+            } else {
+                forms(secret)
+            };
+            for form in forms {
+                let found = cut(text, &form, json);
+                hide(text, &found);
+            }
         }
     }
+}
+
+/// Replaces the places `found` of `text`, which are in order and apart.
+fn hide(text: &mut String, found: &[Range<usize>]) {
+    if found.is_empty() {
+        return;
+    }
+    let mut clean = String::with_capacity(text.len());
+    let mut from = 0;
+    for at in found {
+        clean.push_str(&text[from..at.start]);
+        clean.push_str(FILTERED);
+        from = at.end;
+    }
+    clean.push_str(&text[from..]);
+    *text = clean;
 }
 
 /// Replaces `secret` in `text`; with `json`, `text` is a JSON object and
@@ -763,6 +952,102 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn an_encoded_value_is_found() {
+        for (secret, text, clean) in [
+            ("two words", "?q=two%20words&b", "?q=[FILTERED]&b"),
+            ("two words!", "?q=two+words%21", "?q=[FILTERED]"),
+            (
+                "a+b/c==",
+                "a%2Bb%2fc%3D%3d a%2Bb%2Fc==",
+                "[FILTERED] [FILTERED]",
+            ),
+            ("a%2Fb\"c", "a%2Fb%22c a%252Fb%22c", "[FILTERED] [FILTERED]"),
+            ("caf\u{e9}-one", "caf%C3%A9-one%", "[FILTERED]%"),
+            // The place with the `%` starts inside one without.
+            ("xxxx", "xxxxx%78", "xx[FILTERED]"),
+            ("two words", "100% of two word%", "100% of two word%"),
+        ] {
+            let mut found = text.to_string();
+            replace_all(&mut found, &[secret.to_string()], Which::All, false);
+            assert_eq!(found, clean);
+            let holds = holds_any(text, &[secret.to_string()], Which::All);
+            assert_eq!(holds, text != clean, "{text}");
+        }
+    }
+
+    #[test]
+    fn the_start_of_a_form_is_measured_at_every_place() {
+        for (wanted, text) in [
+            ("aabaa", "aabaabaaabaax"),
+            ("aaaa", "aaaaaaab"),
+            ("abab", "xababab"),
+        ] {
+            let mut found = Vec::new();
+            each_start(wanted.as_bytes(), text.as_bytes(), |at, same| {
+                found.push((at, same));
+            });
+            let slow: Vec<_> = (0..text.len())
+                .map(|at| {
+                    let pairs = text[at..].bytes().zip(wanted.bytes());
+                    (at, pairs.take_while(|(a, b)| a == b).count())
+                })
+                .collect();
+            assert_eq!(found, slow);
+        }
+    }
+
+    #[test]
+    fn what_json_holds_is_what_serde_reads() {
+        for text in [
+            r#"a\"b"#,
+            r#"a\\"#,
+            r"\u00e9\u00",
+            "a\nb",
+            "a\"b",
+            r"\x",
+            "caf\u{e9}",
+            "",
+        ] {
+            let whole = in_json(text.as_bytes());
+            for (end, whole) in whole.iter().enumerate() {
+                if text.is_char_boundary(end) {
+                    let read = format!("\"{}\"", &text[..end]);
+                    let read = serde_json::from_str::<serde::de::IgnoredAny>(&read);
+                    assert_eq!(read.is_ok(), *whole, "{}", &text[..end]);
+                }
+            }
+        }
+    }
+
+    /// A long value that is all the same is found as fast as any other: what
+    /// reads it again from each of its places takes minutes here.
+    #[test]
+    fn a_long_value_that_repeats_takes_no_longer() {
+        let started = std::time::Instant::now();
+        for part in ["x", "\\", "\"", "%", " ", "%41", "\\\"", "'", "\u{e9}"] {
+            let secret = part.repeat(300_000 / part.len());
+            let params = json!({ "password": secret });
+            let cut = &secret[..secret.floor_char_boundary(secret.len() - 7)];
+            for text in [
+                format!("value \"{secret}\" is too long"),
+                format!("value {cut:?} is too long"),
+                format!("value {cut}"),
+                format!("{:?}", format!("value \"{cut}\"")),
+            ] {
+                text_about(&text, &params);
+                let line = json!({ "error": text, "next": "n" }).to_string();
+                let clean = named(&line, |line| Cow::Borrowed(line), true);
+                let read: Value = serde_json::from_str(&clean).expect("json");
+                assert_eq!(read["next"], "n");
+                #[cfg(loco_db)]
+                is_name(&text, part);
+            }
+        }
+        let took = started.elapsed();
+        assert!(took.as_secs() < 30, "{took:?}");
     }
 
     #[test]

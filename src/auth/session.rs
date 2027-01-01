@@ -699,8 +699,8 @@ impl Session {
     /// object. Secrets are dropped, never echoed back: like Rails'
     /// `filter_parameters`, any field whose name contains `passw`, `secret`,
     /// `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`,
-    /// `cvc` or `card_number` (in any case), in nested objects and arrays too. Replaces
-    /// input flashed earlier.
+    /// `cvc`, `card_number` or `apikey` (in any case), in nested objects and arrays
+    /// too. Replaces input flashed earlier.
     ///
     /// # Errors
     ///

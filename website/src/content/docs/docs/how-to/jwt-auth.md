@@ -40,7 +40,7 @@ $ curl localhost:5150/api/session -H 'Authorization: Bearer eyJ...'
 $ curl -X DELETE localhost:5150/api/session -H 'Authorization: Bearer eyJ...'
 ```
 
-The token names a row in `sessions`, so signing out revokes it. As in Rails, a row nobody signs out of stays: call `Session::purge_older_than(30)` from a [scheduled task](/docs/how-to/schedule-jobs) to delete the ones started more than 30 days ago.
+The token names a row in `sessions`, so signing out revokes it. The `token` column holds the session's token as it is, not a hash of it, as `has_secure_token` does in Rails. The client gets it signed, in the cookie or the JWT, so who reads the table can sign in as those users only with the app's secret as well. As in Rails, a row nobody signs out of stays: call `Session::purge_older_than(30)` from a [scheduled task](/docs/how-to/schedule-jobs) to delete the ones started more than 30 days ago.
 
 The reset request queues a `PasswordResetJob` for every address, known or not, and the job starts a second later, so the time the answer takes does not tell who has an account.
 

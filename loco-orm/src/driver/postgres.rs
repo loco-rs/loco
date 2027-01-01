@@ -473,6 +473,206 @@ impl sqlx::Encode<'_, sqlx::Postgres> for WholeMicros {
     }
 }
 
+/// The types the values of a statement are sent as.
+///
+/// The driver keeps a prepared statement under its text, with the types of the first call, and
+/// sends the values of a later call as they are. A `bigint` read as an `integer` ends the
+/// connection, and a `double precision` read as a `bigint` is another number without an error. So
+/// a text has one list of types without a mark, and with any other it gets a comment that names
+/// them, and a cache entry of its own.
+mod shapes {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    use crate::types::{Bind, Element, LogicalType};
+
+    /// The list of types each text was first sent with, by the hash of the text: the upper half
+    /// of an entry is from the text, the lower one from the types. An entry is never changed, so
+    /// a text without a mark always has the same types, here and on every connection.
+    static FIRST: [AtomicU64; 8192] = [const { AtomicU64::new(0) }; 8192];
+    /// How many entries a text can take. When all have another one, it gets its mark.
+    const TRIES: usize = 8;
+
+    /// Whether `sql` is sent without a mark: always, and only, with the types of `binds`.
+    pub(super) fn is_first(sql: &str, binds: &[Bind]) -> bool {
+        is_first_in(&FIRST, sql, binds)
+    }
+
+    fn is_first_in(table: &[AtomicU64], sql: &str, binds: &[Bind]) -> bool {
+        if binds.is_empty() {
+            return true;
+        }
+        let text = mixed(sql.as_bytes().chunks(8).map(|part| {
+            let mut word = [0; 8];
+            word[..part.len()].copy_from_slice(part);
+            u64::from_le_bytes(word)
+        }));
+        let types = mixed(binds.iter().map(|bind| u64::from(number(bind))));
+        // Never 0, which is an entry not taken.
+        let entry = (text & 0xffff_ffff_0000_0000) | (types >> 32) | 1;
+        let at = usize::try_from(text & 0xffff).unwrap_or(0);
+        for next in at..at + TRIES {
+            let place = &table[next % table.len()];
+            let mut held = place.load(Ordering::Relaxed);
+            if held == 0 {
+                held = place
+                    .compare_exchange(0, entry, Ordering::Relaxed, Ordering::Relaxed)
+                    .map_or_else(|other| other, |_| entry);
+            }
+            if held >> 32 == entry >> 32 {
+                return held == entry;
+            }
+        }
+        false
+    }
+
+    fn mixed(words: impl Iterator<Item = u64>) -> u64 {
+        let hash = words.fold(0x9e37_79b9_7f4a_7c15, |hash: u64, word| {
+            (hash.rotate_left(5) ^ word).wrapping_mul(0xf135_7aea_2e62_a9c5)
+        });
+        let hash = (hash ^ (hash >> 32)).wrapping_mul(0xd6e8_feb8_6659_fd93);
+        hash ^ (hash >> 32)
+    }
+
+    /// A value with trailing blanks is sent without a type, see `encode`.
+    pub(super) fn is_untyped(value: &str) -> bool {
+        value.ends_with(' ')
+    }
+
+    const NAMES: [&str; 17] = [
+        "other",
+        "bool",
+        "int2",
+        "int4",
+        "int8",
+        "float4",
+        "float8",
+        "numeric",
+        "text",
+        "bytea",
+        "timestamptz",
+        "timestamp",
+        "date",
+        "time",
+        "uuid",
+        "jsonb",
+        "untyped",
+    ];
+
+    /// The type `bind` is sent as, for the mark.
+    pub(super) fn name(bind: &Bind) -> &'static str {
+        match bind {
+            Bind::Array(element, _) | Bind::Null(LogicalType::Array(element)) => match element {
+                Element::Bool => "bool[]",
+                Element::SmallInt => "int2[]",
+                Element::Integer => "int4[]",
+                Element::BigInt => "int8[]",
+                Element::Real => "float4[]",
+                Element::Double => "float8[]",
+                Element::Decimal => "numeric[]",
+                Element::Text | Element::Enum(..) => "text[]",
+                Element::Bytes => "bytea[]",
+                Element::Timestamp => "timestamptz[]",
+                Element::NaiveDateTime => "timestamp[]",
+                Element::Date => "date[]",
+                Element::Time => "time[]",
+                Element::Uuid => "uuid[]",
+                Element::Json => "jsonb[]",
+            },
+            other => NAMES[usize::from(number(other))],
+        }
+    }
+
+    fn number(bind: &Bind) -> u8 {
+        match bind {
+            Bind::Bool(_) | Bind::Null(LogicalType::Bool) => 1,
+            Bind::I16(_) | Bind::Null(LogicalType::SmallInt) => 2,
+            Bind::I32(_) | Bind::Null(LogicalType::Integer) => 3,
+            Bind::I64(_) | Bind::Null(LogicalType::BigInt) => 4,
+            Bind::F32(_) | Bind::Null(LogicalType::Real) => 5,
+            Bind::F64(_) | Bind::Null(LogicalType::Double) => 6,
+            Bind::Decimal(_) | Bind::Numeric(_) | Bind::Null(LogicalType::Decimal) => 7,
+            Bind::Text(v) if is_untyped(v) => 16,
+            Bind::Text(_)
+            | Bind::Null(LogicalType::Text | LogicalType::Pg(_) | LogicalType::Enum(_)) => 8,
+            Bind::Bytes(_) | Bind::Null(LogicalType::Bytes) => 9,
+            Bind::Timestamp(_) | Bind::Null(LogicalType::Timestamp) => 10,
+            Bind::NaiveDateTime(_) | Bind::Null(LogicalType::NaiveDateTime) => 11,
+            Bind::Date(_) | Bind::Null(LogicalType::Date) => 12,
+            Bind::Time(_) | Bind::Null(LogicalType::Time) => 13,
+            Bind::Uuid(_) | Bind::Null(LogicalType::Uuid) => 14,
+            Bind::Json(_) | Bind::Null(LogicalType::Json) => 15,
+            Bind::Array(element, _) | Bind::Null(LogicalType::Array(element)) => {
+                32 + match element {
+                    Element::Bool => 1,
+                    Element::SmallInt => 2,
+                    Element::Integer => 3,
+                    Element::BigInt => 4,
+                    Element::Real => 5,
+                    Element::Double => 6,
+                    Element::Decimal => 7,
+                    Element::Text | Element::Enum(..) => 8,
+                    Element::Bytes => 9,
+                    Element::Timestamp => 10,
+                    Element::NaiveDateTime => 11,
+                    Element::Date => 12,
+                    Element::Time => 13,
+                    Element::Uuid => 14,
+                    Element::Json => 15,
+                }
+            }
+            // These are refused before they are sent.
+            _ => 0,
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn a_text_is_unmarked_with_one_list_of_types() {
+            let table = [const { AtomicU64::new(0) }; 16];
+            let is_first = |sql: &str, binds: &[Bind]| is_first_in(&table, sql, binds);
+            let sql = "SELECT 1 WHERE $1 < $2";
+            let first = [Bind::I64(1), Bind::I32(2)];
+            assert!(is_first(sql, &first));
+            for other in [
+                [Bind::I32(1), Bind::I64(2)],
+                [Bind::F64(1.0), Bind::I32(2)],
+                [Bind::I64(1), Bind::Null(LogicalType::BigInt)],
+                [Bind::I64(1), Bind::Text("a ".into())],
+            ] {
+                assert!(!is_first(sql, &other), "{other:?}");
+                assert!(!is_first(sql, &other), "{other:?}");
+            }
+            assert!(is_first(
+                sql,
+                &[Bind::I64(3), Bind::Null(LogicalType::Integer)]
+            ));
+            assert!(is_first(sql, &[]));
+        }
+
+        /// More texts than there are entries: whatever is unmarked stays so, alone.
+        #[test]
+        fn a_full_table_marks_the_rest() {
+            let table = [const { AtomicU64::new(0) }; 16];
+            let unmarked = || -> Vec<bool> {
+                (0..100)
+                    .map(|n| {
+                        let sql = format!("SELECT 1 WHERE {n} = $1");
+                        let first = is_first_in(&table, &sql, &[Bind::I64(1)]);
+                        assert!(!is_first_in(&table, &sql, &[Bind::I32(1)]), "{n}");
+                        first
+                    })
+                    .collect()
+            };
+            let seen = unmarked();
+            assert!(seen.contains(&true) && seen.contains(&false));
+            assert_eq!(unmarked(), seen);
+        }
+    }
+}
+
 /// Which statements are prepared under a name.
 #[derive(Clone, Copy)]
 enum Names {
@@ -486,21 +686,12 @@ enum Names {
 fn encode(statement: &Statement, names: Names) -> Result<Query> {
     use sqlx::Arguments as _;
 
-    let is_untyped = |bind: &Bind| matches!(bind, Bind::Text(v) if v.ends_with(' '));
     let sql = statement.sql.shared();
-    // The driver's prepared-statement cache is keyed by the SQL text and keeps the parameter types
-    // of the first call. The same `char(n)` finder runs padded (untyped) for a short key and
-    // unpadded (`text`) for a full-width one, so whichever shape ran first would decide the type
-    // for the other and a padded key then matches nothing. A comment naming the untyped
-    // parameters gives each shape its own cache entry. Nothing is allocated when none is.
-    let untyped: Vec<String> = (statement.binds.iter().enumerate())
-        .filter(|(_, b)| is_untyped(b))
-        .map(|(i, _)| (i + 1).to_string())
-        .collect();
-    let sql: std::sync::Arc<str> = if untyped.is_empty() {
+    let sql: std::sync::Arc<str> = if shapes::is_first(&sql, &statement.binds) {
         sql
     } else {
-        format!("{sql} /* untyped:{} */", untyped.join(",")).into()
+        let names: Vec<&str> = statement.binds.iter().map(shapes::name).collect();
+        format!("{sql} /* binds: {} */", names.join(", ")).into()
     };
     let cached = match names {
         Names::All => true,
@@ -564,7 +755,7 @@ fn encode(statement: &Statement, names: Names) -> Result<Query> {
             // A value with trailing blanks is a `char(n)` lookup the model padded. Bound as
             // `text` it is compared with the column's blanks stripped and never matches; sent
             // untyped, the server takes the column's own type (`bpchar` ignores the padding).
-            Bind::Text(v) if v.ends_with(' ') => args.add(Untyped(v)),
+            Bind::Text(v) if shapes::is_untyped(v) => args.add(Untyped(v)),
             Bind::Text(v) => args.add(v.as_str()),
             Bind::Bytes(v) => args.add(v.as_slice()),
             Bind::Timestamp(v) if WholeMicros::holds(*v) => {

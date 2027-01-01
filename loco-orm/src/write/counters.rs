@@ -2,7 +2,8 @@
 //! keys of the rows, `Topic::counters([id]).add(Topic::replies_count, 2).update().on(&db)`.
 //!
 //! A delta is `col = COALESCE(col, 0) + n` (never a read-modify-write), the lock version of a
-//! `#[lock_version]` model moves with it, and `updated_at` does not move unless `touch` says so.
+//! `#[lock_version]` model moves with it unless it is counted itself, and `updated_at` does not
+//! move unless `touch` says so.
 
 use std::future::Future;
 
@@ -290,12 +291,31 @@ fn statement<M: Writable>(
     now: Timestamp,
     filter: Option<Node>,
 ) -> Result<Option<UpdateAst>> {
-    let mut sets: Vec<(&'static str, Node)> = Vec::new();
+    // No column is set twice, which PostgreSQL refuses: what is added to one is added up, and
+    // a counted one takes its count.
+    let mut sums: Vec<(&'static str, i64)> = Vec::new();
     for (column, by) in deltas {
-        sets.push((column, shifted::<M>(column, *by)?));
+        if resets.iter().any(|(name, _)| name == column) {
+            continue;
+        }
+        match sums.iter_mut().find(|(name, _)| name == column) {
+            Some((_, sum)) => {
+                *sum = sum.checked_add(*by).ok_or_else(|| {
+                    Error::Configuration(format!("what is added to `{column}` does not fit it"))
+                })?;
+            }
+            None => sums.push((column, *by)),
+        }
+    }
+    let mut sets: Vec<(&'static str, Node)> = Vec::new();
+    for (column, by) in sums {
+        sets.push((column, shifted::<M>(column, by)?));
     }
     crate::ast::narrow(&mut sets, M::COLUMNS);
-    for (column, count) in resets {
+    for (at, (column, count)) in resets.iter().enumerate() {
+        if resets[..at].iter().any(|(name, _)| name == column) {
+            continue;
+        }
         let bind = fit(wide::<M>(column), Some(*count), *count)?;
         sets.push((column, Node::Bind(bind)));
     }
@@ -303,14 +323,18 @@ fn statement<M: Writable>(
     if sets.is_empty() && touch.is_none() {
         return Ok(None);
     }
-    if let Some(lock) = M::LOCK_VERSION {
+    // As in Rails, a lock version that is itself counted moves by what is given, and no more.
+    if let Some(lock) = M::LOCK_VERSION
+        && !sets.iter().any(|(name, _)| *name == lock)
+    {
+        let held = if wide::<M>(lock) {
+            LogicalType::BigInt
+        } else {
+            LogicalType::Integer
+        };
         sets.push((
             lock,
-            bumped(
-                crate::facts::facts::<M>(),
-                lock,
-                &Bind::Null(LogicalType::Integer),
-            ),
+            bumped(crate::facts::facts::<M>(), lock, &Bind::Null(held)),
         ));
     }
     if let Some(named) = touch {

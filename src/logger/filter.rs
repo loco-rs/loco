@@ -37,8 +37,8 @@ use tracing_subscriber::{
 pub const FILTERED: &str = "[FILTERED]";
 
 /// The parts of a name that filter its value when `logger.filter_parameters`
-/// is not set: the list a new Rails app has, and `card_number`.
-pub const DEFAULT_PARAMETERS: [&str; 13] = [
+/// is not set: the list a new Rails app has, `card_number` and `apikey`.
+pub const DEFAULT_PARAMETERS: [&str; 14] = [
     "passw",
     "email",
     "secret",
@@ -52,6 +52,7 @@ pub const DEFAULT_PARAMETERS: [&str; 13] = [
     "cvv",
     "cvc",
     "card_number",
+    "apikey",
 ];
 
 /// Which names have their values filtered.

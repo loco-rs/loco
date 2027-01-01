@@ -169,7 +169,7 @@ Mails sent with `deliver_later` are queued at priority `100` by default (`DEFAUL
 
 ### A mail with a secret in it
 
-`deliver_later` renders the mail and queues the text. A reset link or a one-time code would sit in the queue table until the mail is sent, and after that until the job is purged. Queue the record instead and make the token in the job. The sign-in that `cargo loco generate authentication` writes does the same, with the address someone typed:
+`deliver_later` renders the mail and queues the text. `cargo loco jobs list` and `jobs show` leave the text out, but the queue has it: a reset link or a one-time code would sit in the queue table until the mail is sent, and after that until the job is purged. Queue the record instead and make the token in the job. The sign-in that `cargo loco generate authentication` writes does the same, with the address someone typed:
 
 ```rust
 use loco_rs::prelude::*;

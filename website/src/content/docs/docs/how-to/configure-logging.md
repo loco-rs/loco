@@ -89,11 +89,11 @@ With `rotation: daily` and the settings above, you'll get files like `./logs/mya
 
 ## 5. Filter secrets out of the log
 
-Every log line is filtered, as Rails' `config.filter_parameters` but for all of the log: a value whose name contains one of the filter's parts is written as `[FILTERED]`. That covers `?token=..` in a URL, a `tracing` field, a JSON body, a `Debug` dump and the values in the SQL log. Without configuration the list is Rails' and `card_number`:
+Every log line is filtered, as Rails' `config.filter_parameters` but for all of the log: a value whose name contains one of the filter's parts is written as `[FILTERED]`. That covers `?token=..` in a URL, a `tracing` field, a JSON body, a `Debug` dump and the values in the SQL log. Without configuration the list is Rails', `card_number` and `apikey`:
 
 ```yaml
 logger:
-  filter_parameters: [passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc, card_number]
+  filter_parameters: [passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc, card_number, apikey]
 ```
 
 A list you set replaces the default, so keep the parts you still want.
@@ -108,7 +108,7 @@ A layer from `Hooks::log_layers` is not filtered: it gets each log line as your 
 
 The same filter hides values in:
 
-- the arguments in `cargo loco jobs list` and `jobs show`, also with `--json`, nested and in lists. `cargo loco jobs dump` writes the raw arguments, because `jobs import` reads them back: see [secrets in arguments](/docs/how-to/add-worker#secrets-in-arguments);
+- the arguments in `cargo loco jobs list` and `jobs show`, also with `--json`, nested and in lists. The text and the headers of a mail or a notification waiting to be sent are hidden there too, whatever their names. `cargo loco jobs dump` writes the raw arguments, because `jobs import` reads them back: see [secrets in arguments](/docs/how-to/add-worker#secrets-in-arguments);
 - the text of any log line, of the development error page and of an error report, where the value has no name beside it: `tracing::info!("got {password}")`. Hidden this way are the filtered params of the request (path, query, JSON, form and multipart body), its `Authorization` header, its cookies of 8 characters or more (a shorter one is taken for a setting such as `theme=dark`, unless its name is filtered), other headers with a filtered name, the filtered arguments of a job, and every credential that the app read with `ctx.credential(..)` or a config file with `credential(name=..)`. The content of an uploaded file is not looked at, nor is a value that your code decrypted or computed and wrote into the text itself;
 - the same text written by another thread or task, such as a closure given to `spawn_blocking`. It does not know which request it works for, so it loses the values of every request and job running at that moment. Once the request is answered, or the client has gone away, its values are no longer known there;
 - the text of an SQL statement. A string or a number written into raw SQL is `[FILTERED]`, whatever its column is, in the log, in the error and on the error page. A value with a quote in it, written into the statement without escaping, breaks its literal; the statement is then shown only up to its first string. Text between double quotes is a name to the database, such as a table or a column, so it is shown unless it is a value the request sent under a filtered name. A bound value is shown unless its column or param is filtered, or the statement does not say which column it belongs to. So bind values you want to see. `sqlx`'s own statement log is off, because it cannot be filtered; only `queue.enable_logging: true` turns it on, for the statements of a queue in the database;

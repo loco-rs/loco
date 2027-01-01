@@ -53,7 +53,7 @@ pub struct Label {
 
 /// The same rows under an owner that is only marked.
 #[model(table_name = "ns_shelves")]
-#[has_many(slips: Slip, foreign_key = shelf_id, dependent = delete)]
+#[has_many(slips: Slip, foreign_key = shelf_id, counter_cache = boxes_count, dependent = delete)]
 pub struct Kept {
     pub id: Id<Kept>,
     #[column(default)]
@@ -190,5 +190,115 @@ async fn an_owner_whose_version_a_dependent_below_moved_is_stale() {
         let marked = Kept::query().with_deleted().find(id).on(&db).await.unwrap();
         assert!(marked.gone_at.is_some());
         assert_eq!(marked.boxes_count, 0);
+    }
+}
+
+/// PostgreSQL refuses an `UPDATE` that sets a column twice, which an explicit lock version, a
+/// delta given again and a reset of a column that is added to would all do.
+#[tokio::test]
+async fn a_counter_named_twice_is_set_once() {
+    for options in targets("ns_counters").await {
+        let db = Db::connect_with(options).await.unwrap();
+        let (key, time) = match db.dialect() {
+            Dialect::Postgres => ("bigserial PRIMARY KEY", "timestamptz"),
+            _ => ("INTEGER PRIMARY KEY", "text"),
+        };
+        for sql in [
+            format!("CREATE TABLE ns_shelves (id {key}, boxes_count bigint NOT NULL DEFAULT 0, lock_version bigint NOT NULL DEFAULT 0, gone_at {time})"),
+            format!("CREATE TABLE ns_slips (id {key}, shelf_id bigint NOT NULL, gone_at {time})"),
+        ] {
+            run(&db, &sql).await;
+        }
+        let id = Kept::new().create().on(&db).await.unwrap().id;
+        for _ in 0..2 {
+            Slip::new()
+                .set(Slip::shelf_id, id)
+                .create()
+                .on(&db)
+                .await
+                .unwrap();
+        }
+        let stored = async || {
+            let shelf = Kept::find(id).on(&db).await.unwrap();
+            (shelf.boxes_count, shelf.lock_version)
+        };
+
+        // The lock version is added to itself: it moves by that, as in Rails.
+        Kept::counters([id])
+            .add(Kept::boxes_count, 4)
+            .add(Kept::lock_version, 3)
+            .update()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(stored().await, (6, 5));
+
+        // A delta given again is added up.
+        Kept::counters([id])
+            .add(Kept::boxes_count, 1)
+            .add(Kept::boxes_count, 2)
+            .update()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(stored().await, (9, 6));
+        let too_much = Kept::counters([id])
+            .add(Kept::boxes_count, i64::MAX)
+            .add(Kept::boxes_count, 1)
+            .update()
+            .on(&db)
+            .await;
+        assert!(
+            matches!(too_much, Err(Error::Configuration(_))),
+            "{too_much:?}"
+        );
+        assert_eq!(stored().await, (9, 6));
+
+        // A reset takes the count, whatever is added.
+        Kept::counters([id])
+            .add(Kept::boxes_count, 5)
+            .reset(Kept::slips)
+            .update()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(stored().await, (2, 7));
+
+        // `increment!` of the lock version moves it once.
+        let shelf = Kept::find(id).on(&db).await.unwrap();
+        shelf
+            .increment_now(Kept::lock_version, 1)
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(stored().await, (2, 8));
+    }
+}
+
+/// PostgreSQL keeps the types a statement was prepared with. The same text with values of other
+/// types would end the connection, or read one number as another.
+#[tokio::test]
+async fn one_text_takes_values_of_other_types() {
+    for options in targets("ns_types").await {
+        let db = Db::connect_with(options).await.unwrap();
+        run(&db, "CREATE TABLE ns_counts (id bigint, size bigint)").await;
+        run(&db, "INSERT INTO ns_counts VALUES (1, 1), (2, 2), (3, 3)").await;
+        // One connection for them all.
+        db.transaction(async |tx| {
+            let sql = "SELECT count(*) FROM ns_counts WHERE size > $1";
+            for _ in 0..2 {
+                let (n,): (i64,) = raw::query(sql).bind(1_i64).one().on(tx).await?;
+                assert_eq!(n, 2);
+                let (n,): (i64,) = raw::query(sql).bind(2_i32).one().on(tx).await?;
+                assert_eq!(n, 1);
+                let (n,): (i64,) = raw::query(sql).bind(0.5_f64).one().on(tx).await?;
+                assert_eq!(n, 3);
+                let (n,): (i64,) = raw::query(sql).bind(1_i16).one().on(tx).await?;
+                assert_eq!(n, 2);
+            }
+            Ok::<_, Error>(())
+        })
+        .await
+        .unwrap();
     }
 }

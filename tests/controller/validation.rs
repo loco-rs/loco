@@ -162,7 +162,7 @@ async fn legacy_mode_keeps_400_body_byte_identical() {
     assert_eq!(res.status_code(), StatusCode::BAD_REQUEST);
     assert_eq!(
         res.text(),
-        r#"{"errors":{"email":[{"code":"email","message":"is not an email","params":{"value":"nope"}}]}}"#
+        r#"{"errors":{"email":[{"code":"email","message":"is not an email","params":{"value":"[FILTERED]"}}]}}"#
     );
 
     let res = server

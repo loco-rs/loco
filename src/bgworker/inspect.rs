@@ -5,7 +5,10 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 
 use super::{Job, JobData, JobStatus};
-use crate::instrumentation::{filter, scrub};
+use crate::{
+    instrumentation::{filter, scrub},
+    logger::filter::FILTERED,
+};
 
 /// A queued job with its arguments and the last failure, if any.
 #[derive(Debug, Clone, Serialize)]
@@ -16,7 +19,9 @@ pub struct JobView {
     pub queue: String,
     pub status: JobStatus,
     /// The arguments the job was enqueued with; those named in
-    /// `logger.filter_parameters` show as `[FILTERED]`, at any depth.
+    /// `logger.filter_parameters` show as `[FILTERED]`, at any depth, and so do
+    /// the text and the headers of a mail or a notification that waits to be
+    /// sent: a reset link is in them.
     pub args: JobData,
     /// The request that queued the job, or that queued the job which did.
     pub request_id: Option<String>,
@@ -44,7 +49,7 @@ impl From<&Job> for JobView {
             name: job.name.clone(),
             queue: job.queue_name().to_string(),
             status: job.status.clone(),
-            args: filter::filtered(args),
+            args: hide_message(&job.name, filter::filtered(args)),
             request_id: crate::jobs::envelope_request_id(&job.data).map(ToString::to_string),
             attempts: job.attempts,
             last_error,
@@ -57,6 +62,49 @@ impl From<&Job> for JobView {
         }
     }
 }
+
+/// `args` without the message, when `job` is one of the framework's that sends
+/// a rendered one. Who gets it, and its subject, stay.
+fn hide_message(job: &str, mut args: JobData) -> JobData {
+    fn hide(value: &mut JobData) {
+        match value {
+            JobData::Object(fields) => {
+                for (name, value) in fields {
+                    let empty = value.is_null() || value.as_str().is_some_and(str::is_empty);
+                    if !empty && MESSAGE.contains(&name.as_str()) {
+                        *value = FILTERED.into();
+                    } else {
+                        hide(value);
+                    }
+                }
+            }
+            JobData::Array(items) => items.iter_mut().for_each(hide),
+            _ => {}
+        }
+    }
+    if SENDERS.contains(&job) {
+        hide(&mut args);
+    }
+    args
+}
+
+/// The jobs of the framework that send a message rendered before.
+const SENDERS: [&str; 4] = [
+    "DeliverMailJob",
+    "MailerWorker",
+    "MultiMailerWorker",
+    "NotificationWorker",
+];
+/// What holds the message, or a credential to send it with, in their arguments.
+const MESSAGE: [&str; 7] = [
+    "text",
+    "html",
+    "headers",
+    "extra_headers",
+    "payload",
+    "webhook_url",
+    "url",
+];
 
 impl JobView {
     /// The first line of the last error, cut to `max` characters.
@@ -71,6 +119,50 @@ impl JobView {
             Some((end, _)) => format!("{}…", &line[..end]),
             None => line.to_string(),
         }
+    }
+}
+
+#[cfg(all(test, feature = "mailer", feature = "notifications"))]
+mod message_tests {
+    use super::*;
+    use crate::{
+        jobs::Job as _,
+        mailer::{DeliverMailJob, MailerWorker, MultiEmail, MultiMailerWorker},
+        notifications::NotificationWorker,
+    };
+
+    #[test]
+    fn the_text_of_a_queued_message_is_hidden() {
+        let names = [
+            DeliverMailJob::job_name(),
+            MailerWorker::job_name(),
+            MultiMailerWorker::job_name(),
+            NotificationWorker::job_name(),
+        ];
+        assert!(names.iter().all(|name| SENDERS.contains(name)), "{names:?}");
+
+        let mail = MultiEmail {
+            to: vec!["ann@example.com".to_string()],
+            subject: "Reset".to_string(),
+            text: "https://example.com/reset/canary".to_string(),
+            extra_headers: [("List-Unsubscribe".to_string(), "canary".to_string())].into(),
+            ..MultiEmail::default()
+        };
+        let mail = serde_json::to_value(mail).unwrap();
+        let shown = hide_message("DeliverMailJob", mail.clone());
+        assert!(!shown.to_string().contains("canary"), "{shown}");
+        assert_eq!(shown["to"][0], "ann@example.com");
+        assert_eq!(shown["subject"], "Reset");
+        assert_eq!(shown["html"], "");
+        assert_eq!(hide_message("ReportJob", mail.clone()), mail);
+
+        let notice = serde_json::json!({
+            "id": "1", "event": "signup",
+            "target": { "channel": "slack", "webhook_url": "canary", "payload": { "a": "canary" } },
+        });
+        let shown = hide_message("NotificationWorker", notice);
+        assert!(!shown.to_string().contains("canary"), "{shown}");
+        assert_eq!(shown["event"], "signup");
     }
 }
 

@@ -51,7 +51,7 @@ async fn can_validation_with_response() {
     let expected_json = serde_json::json!(
         {
             "errors":{
-                "email":[{"code":"email","message":null,"params":{"value":"invalid"}}],
+                "email":[{"code":"email","message":null,"params":{"value":"[FILTERED]"}}],
                 "name":[{"code":"length","message":"message_str","params":{"min":5,"value":"test"}}]
         }
     });
