@@ -1245,6 +1245,24 @@ impl<T> Page<T> {
             total_pages: self.total_pages,
         }
     }
+
+    /// [`map`](Self::map) with a conversion that can fail; the first error is returned.
+    pub fn try_map<U, E>(
+        self,
+        f: impl FnMut(T) -> std::result::Result<U, E>,
+    ) -> std::result::Result<Page<U>, E> {
+        Ok(Page {
+            items: self
+                .items
+                .into_iter()
+                .map(f)
+                .collect::<std::result::Result<_, E>>()?,
+            page: self.page,
+            page_size: self.page_size,
+            total_items: self.total_items,
+            total_pages: self.total_pages,
+        })
+    }
 }
 
 /// The select an owner's relation scope builds on a blank query of the target: what a preload
@@ -3507,9 +3525,9 @@ impl<M: crate::model::Record + Writable, S, L> Query<M, S, L> {
         let rows = self.parents(db).await?;
         let mut destroyed = Vec::with_capacity(rows.len());
         for row in rows {
-            let kept = row.clone();
-            match row.__in_destroy(db).await {
-                Ok(()) => destroyed.push(kept),
+            // A row the destroy of an earlier one took with it counts as destroyed, as in Rails.
+            match crate::write::delete_record(&row, db).await {
+                Ok(()) => destroyed.push(row),
                 // `throw :abort` in `before_destroy`: the row stays.
                 Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => {}
                 Err(other) => return Err(other),

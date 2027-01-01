@@ -3517,7 +3517,7 @@ pub trait Record: Keyed {
         Self: Writable,
         E: Executor + Suits<Self::Write>,
     {
-        async move { crate::write::delete_record::<Self, E>(&self, db).await }
+        async move { crate::write::delete_present::<Self, E>(&self, db).await }
     }
 
     /// [`destroy`](Self::destroy) that hands the record back, to ask later whether the row is gone
@@ -3531,7 +3531,7 @@ pub trait Record: Keyed {
         E: Executor + Suits<Self::Write>,
     {
         async move {
-            crate::write::delete_record::<Self, E>(&self, db).await?;
+            crate::write::delete_present::<Self, E>(&self, db).await?;
             let wrote = crate::write::dirty::Wrote::Destroyed;
             Ok(crate::write::dirty::Saved::new(self, Vec::new(), wrote).on(db))
         }
@@ -3555,7 +3555,7 @@ pub trait Record: Keyed {
         E: Executor + Suits<Self::Write>,
     {
         async move {
-            crate::write::delete_record::<Self, E>(&self, db).await?;
+            crate::write::delete_present::<Self, E>(&self, db).await?;
             if R::COUNTER_TOUCH {
                 crate::write::touch_inner::<R::Target, E>(parent, Vec::new(), None, None, db)
                     .await?;
@@ -3593,7 +3593,7 @@ pub trait Record: Keyed {
         E: Executor + Suits<Self::Write>,
     {
         async move {
-            match crate::write::delete_record::<Self, E>(self, db).await {
+            match crate::write::delete_present::<Self, E>(self, db).await {
                 Ok(()) => Ok(true),
                 Err(Error::Validation(errors))
                     if errors.details().next().is_some()

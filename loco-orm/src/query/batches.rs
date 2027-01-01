@@ -801,7 +801,7 @@ impl<M: Keyed + Writable, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatch
         let mut walk = self.load(true).walk(db).await?;
         while let Some(batch) = walk.next(db).await? {
             for row in batch.rows.unwrap_or_default() {
-                match row.__in_destroy(db).await {
+                match crate::write::delete_record(&row, db).await {
                     Ok(()) => total += 1,
                     // `throw :abort` in `before_destroy`: the row stays, uncounted.
                     Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => {}

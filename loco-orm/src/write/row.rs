@@ -431,6 +431,12 @@ impl<'r> Destroying<'r> {
     pub(super) fn settle(self, db: Erased<'r>, deferred: bool) -> DynFuture<'r, ()> {
         steps::settle_deleted(self.record, db, self.pending, deferred)
     }
+
+    /// The after halves of a destroy whose row was gone already: nothing was written, so no commit
+    /// callback follows.
+    pub(super) fn settle_gone(self, db: Erased<'r>) -> DynFuture<'r, ()> {
+        steps::settle_gone(self.record, db, self.pending)
+    }
 }
 
 const fn aborted(kind: &Kind, operation: Op) -> Error {

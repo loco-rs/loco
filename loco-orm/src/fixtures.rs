@@ -1253,7 +1253,9 @@ impl Fixtures {
             .and_then(scalar_text)
             .and_then(|text| text.parse::<i64>().ok());
         // Rails: `model_class.unscoped { model_class.find(..) }`: a default scope does not hide a fixture.
+        // Nor does a set `#[soft_delete]` column.
         <R::Model>::unscoped()
+            .lifted()
             .__in_find(Id::new(given.unwrap_or_else(|| identify(label))), db)
             .await
             .map(R::of_fixture)
@@ -1321,6 +1323,7 @@ impl Fixtures {
         E: Executor,
     {
         <R::Model>::unscoped()
+            .lifted()
             .__in_find(self.composite_key::<R::Model>(label)?, db)
             .await
             .map(R::of_fixture)

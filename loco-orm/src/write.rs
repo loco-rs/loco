@@ -763,10 +763,10 @@ impl TxBody for (Edit, Option<Plan>, Vec<Changed>) {
     }
 }
 
-/// [`delete_in`]: the record, `force` and `assoc`.
-impl TxBody for (&dyn Destroys, bool, Option<bool>) {
+/// [`delete_in`].
+impl TxBody for (&dyn Destroys, DestroyMode) {
     fn run<'t>(&'t mut self, tx: &'t Erased<'t>) -> TxFuture<'t> {
-        Box::pin(delete_in(self.0, tx, self.1, self.2))
+        Box::pin(delete_in(self.0, tx, self.1))
     }
 }
 
@@ -5893,6 +5893,32 @@ pub(crate) async fn delete_scoped<M: Keyed, E: Executor>(
     }
 }
 
+/// How a record is destroyed.
+#[derive(Clone, Copy)]
+struct DestroyMode {
+    /// A real `DELETE` on a `#[soft_delete]` model.
+    force: bool,
+    /// Whether the `before_destroy` hooks see `destroyed_by_association()`. `None`: when another
+    /// record's delete is running.
+    assoc: Option<bool>,
+    /// A row that is not there is `Error::NotFound`. Without it the destroy goes on as Rails' does: the
+    /// `after_destroy` callbacks run, no counter moves and no commit callback follows.
+    present: bool,
+}
+
+/// The `destroy` of a record the caller names: a row that is not there is `Error::NotFound`.
+pub(crate) async fn delete_present<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    delete_boxed(record, Erased::new(db), NAMED).await
+}
+
+const NAMED: DestroyMode = DestroyMode {
+    force: false,
+    assoc: None,
+    present: true,
+};
+
+/// The destroy of a record the framework loaded, one of several or of an association: the destroy of another one may
+/// have taken its row already (replies under replies of one topic), and it is passed over.
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     delete_mode::<M, E>(record, db, false, None).await
 }
@@ -5909,7 +5935,11 @@ pub(crate) async fn delete_record_by_association<M: Keyed, E: Executor>(
 /// `force_destroy`: a real `DELETE` on a `#[soft_delete]` model, and for its `dependent`
 /// children too.
 pub(crate) async fn force_delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
-    delete_mode::<M, E>(record, db, true, None).await
+    let how = DestroyMode {
+        force: true,
+        ..NAMED
+    };
+    delete_boxed(record, Erased::new(db), how).await
 }
 
 /// The table name a force delete leaves in the transaction's `deleting` list, so the
@@ -5951,25 +5981,20 @@ fn delete_mode<'a, M: Keyed, E: Executor>(
     force: bool,
     assoc: Option<bool>,
 ) -> std::pin::Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>> {
-    delete_boxed(record, Erased::new(db), force, assoc)
+    let how = DestroyMode {
+        force,
+        assoc,
+        present: false,
+    };
+    delete_boxed(record, Erased::new(db), how)
 }
 
 /// Boxed here, not by its caller: the body is compiled with this crate.
-fn delete_boxed<'a>(
-    record: &'a dyn Destroys,
-    db: Erased<'a>,
-    force: bool,
-    assoc: Option<bool>,
-) -> TxFuture<'a> {
-    Box::pin(delete_erased(record, db, force, assoc))
+fn delete_boxed<'a>(record: &'a dyn Destroys, db: Erased<'a>, how: DestroyMode) -> TxFuture<'a> {
+    Box::pin(delete_erased(record, db, how))
 }
 
-async fn delete_erased(
-    record: &dyn Destroys,
-    db: Erased<'_>,
-    force: bool,
-    assoc: Option<bool>,
-) -> Result<()> {
+async fn delete_erased(record: &dyn Destroys, db: Erased<'_>, how: DestroyMode) -> Result<()> {
     let db = &db;
     let kind = record.kind();
     let pool = if kind.multi {
@@ -5978,41 +6003,34 @@ async fn delete_erased(
         None
     };
     match pool {
-        Some(pool) => in_transaction(pool, &mut (record, force, assoc)).await,
+        Some(pool) => in_transaction(pool, &mut (record, how)).await,
         // A delete that runs dependents is several statements: inside an open transaction it
         // runs in a savepoint, so a dependent that halts or fails takes the owner's row back
         // (Rails joins the transaction and leaves what the dependents did).
         None if kind.dependents || kind.dependents_after || (kind.hooked && joins_nothing(db)) => {
             match db.__savepoint().await? {
                 Some(savepoint) => {
-                    let outcome =
-                        Box::pin(delete_in(record, &Erased::new(&savepoint), force, assoc)).await;
+                    let outcome = Box::pin(delete_in(record, &Erased::new(&savepoint), how)).await;
                     settled(savepoint, outcome).await
                 }
-                None => Box::pin(delete_in(record, db, force, assoc)).await,
+                None => Box::pin(delete_in(record, db, how)).await,
             }
         }
         None => match probe::listened(kind, db) {
             Some(pool) => {
                 let (record, db) = (record.held(), pool.clone());
-                let delete =
-                    async move { delete_in(&*record, &Erased::new(&db), force, assoc).await };
+                let delete = async move { delete_in(&*record, &Erased::new(&db), how).await };
                 crate::exec::carry::write(pool, delete).await
             }
-            None => Box::pin(delete_in(record, db, force, assoc)).await,
+            None => Box::pin(delete_in(record, db, how)).await,
         },
     }
 }
 
-async fn delete_in(
-    record: &dyn Destroys,
-    db: &Erased<'_>,
-    force: bool,
-    assoc: Option<bool>,
-) -> Result<()> {
+async fn delete_in(record: &dyn Destroys, db: &Erased<'_>, how: DestroyMode) -> Result<()> {
     let model = record.kind().facts;
     let Some(rows) = db.__deleting() else {
-        return Box::pin(delete_body(record, db, force, assoc.unwrap_or(false))).await;
+        return Box::pin(delete_body(record, db, how, how.assoc.unwrap_or(false))).await;
     };
     // A cascade that reaches a row this delete is already working on leaves it to the outer one.
     let id = (model.table, format!("{:?}", record.key_bind()));
@@ -6026,15 +6044,17 @@ async fn delete_in(
     // A delete that starts while another record's delete is running is a `dependent` one:
     // its `before_destroy` hooks see `destroyed_by_association()`.
     // `Some(_)` is the caller's word (a belongs_to `dependent` destroys its target as itself).
-    let by_association = assoc.unwrap_or_else(|| lock().iter().any(|(table, _)| *table != FORCING));
+    let by_association = how
+        .assoc
+        .unwrap_or_else(|| lock().iter().any(|(table, _)| *table != FORCING));
     lock().push(id);
     // A model that is not soft, or a forced delete, takes its `dependent` rows with it for
     // real; the marker stays while the cascade runs.
-    let really = force || model.soft_delete.is_none();
+    let really = how.force || model.soft_delete.is_none();
     if really {
         lock().push((FORCING, String::new()));
     }
-    let done = Box::pin(delete_body(record, db, force, by_association)).await;
+    let done = Box::pin(delete_body(record, db, how, by_association)).await;
     if really {
         lock().pop();
     }
@@ -6104,9 +6124,10 @@ fn destroy_statement(
 async fn delete_body(
     record: &dyn Destroys,
     db: &Erased<'_>,
-    force: bool,
+    how: DestroyMode,
     by_association: bool,
 ) -> Result<()> {
+    let force = how.force;
     let kind = record.kind();
     let model = kind.facts;
     // A record deleted in the transaction is no longer persisted: its queued touch is dropped
@@ -6204,7 +6225,21 @@ async fn delete_body(
     )?;
     match db.__execute(statement).await? {
         0 if model.lock_version.is_some() => Err(stale(record, "destroy")),
-        0 => Err(gone(record)),
+        0 if how.present => Err(gone(record)),
+        0 => {
+            if let Some(cascade) = kind.cascade_after {
+                cascade(record, *db).await?;
+            }
+            let hooks = match callbacks {
+                Some(own) => own.settle_gone(*db).await,
+                None => Ok(()),
+            };
+            let touched = match kind.touch_parents {
+                Some(touch) => touch(record, None, false, *db).await,
+                None => Ok(()),
+            };
+            hooks.and(touched)
+        }
         _ => {
             if let Some(written) = &deferred {
                 written.store(true, std::sync::atomic::Ordering::Release);
@@ -6897,7 +6932,7 @@ where
                 for key in keys {
                     match T::__in_find(key, db).await {
                         Ok(row) => {
-                            crate::model::Record::__in_destroy(row, db).await?;
+                            delete_record(&row, db).await?;
                             destroyed += 1;
                         }
                         Err(Error::NotFound { .. }) => {}

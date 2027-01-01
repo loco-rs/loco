@@ -1416,6 +1416,11 @@ one of them again leaves it to the `destroy` that started it. So the walk ends (
 points at itself both ways), every hook runs once, and a row that is not there is still
 `Error::NotFound` (`Error::Stale` for a model with a `#[lock_version]`). A cascade that fails rolls the whole `destroy` back.
 
+That error is for the record you name. A cascade and `destroy_all` read their rows first and destroy them one by one,
+and pass over a row that an earlier one of them already took with it, as Rails does: a topic whose replies also hold
+each other is destroyed whole. As in Rails, `after_destroy` runs for that copy too; its counter caches do not move again and
+its commit callbacks do not run again.
+
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};

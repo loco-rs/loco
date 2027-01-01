@@ -22,7 +22,7 @@ impl Doomed {
     /// Rails `destroy`, on the executor in scope.
     pub(crate) async fn destroy(self) -> Result<()> {
         let db = Current::get()?;
-        delete_boxed(&*self.0, Erased::new(&db), false, None).await
+        delete_boxed(&*self.0, Erased::new(&db), super::NAMED).await
     }
 
     /// Rails `delete`, on the executor in scope: no callbacks, no cascade.

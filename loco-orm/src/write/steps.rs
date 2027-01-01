@@ -289,6 +289,17 @@ pub(super) fn settle_deleted<'a>(
             super::defer_written(record, Op::Delete, None, &db)?;
         }
         committed_alone(record, Op::Delete, &db).await?;
+        settle_gone(record, db, pending).await
+    })
+}
+
+/// [`settle_deleted`] without the commit callbacks: the row was gone already.
+pub(super) fn settle_gone<'a>(
+    record: &'a dyn Row,
+    db: Erased<'a>,
+    pending: callbacks::Staged,
+) -> DynFuture<'a, ()> {
+    Box::pin(async move {
         if let Some(chain) = record.kind().chain() {
             chain.finish_destroy(record, pending)?;
         }
