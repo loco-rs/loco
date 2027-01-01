@@ -64,14 +64,20 @@ pub(super) async fn picture(db: &Db) -> BTreeSet<String> {
         for e in db.schema().enums().await.unwrap() {
             out.insert(format!("enum {} {:?}", e.name, e.values));
         }
-        for sql in [
-            "SELECT 'schema ' || nspname FROM pg_namespace WHERE nspname LIKE 'un\\_%'",
-            "SELECT 'extension ' || extname FROM pg_extension",
-        ] {
-            for (name,) in raw::query::<(String,)>(sql).all().on(db).await.unwrap() {
-                out.insert(name);
-            }
+        let sql = "SELECT 'schema ' || nspname FROM pg_namespace WHERE nspname LIKE 'un\\_%'";
+        for (name,) in raw::query::<(String,)>(sql).all().on(db).await.unwrap() {
+            out.insert(name);
         }
+    }
+    out
+}
+
+/// The [`picture`] and the extensions, of a database that no other test uses.
+async fn all_of(db: &Db) -> BTreeSet<String> {
+    let mut out = picture(db).await;
+    let sql = "SELECT 'extension ' || extname FROM pg_extension";
+    for (name,) in raw::query::<(String,)>(sql).all().on(db).await.unwrap() {
+        out.insert(name);
     }
     out
 }
@@ -283,10 +289,9 @@ async fn every_kind_is_decided_and_undone() {
 /// Types, schemas and extensions are PostgreSQL's alone.
 #[tokio::test]
 async fn types_schemas_and_extensions_are_decided_and_undone() {
-    let calls: [(&str, bool, Call); 10] = [
+    let calls: [(&str, bool, Call); 9] = [
         ("create_enum", false, |s| s.create_enum("mood", ["a", "b"])),
         ("create_enum new", true, |s| s.create_enum("tint", ["a"])),
-        ("drop_enum", false, |s| s.drop_enum_if_exists("nope", ["a"])),
         ("drop_enum there", true, |s| {
             s.drop_enum_if_exists("mood", ["a", "b"]);
         }),
@@ -312,13 +317,13 @@ async fn types_schemas_and_extensions_are_decided_and_undone() {
     };
     run(&db, "CREATE TYPE mood AS ENUM ('a', 'b')").await;
     run(&db, "CREATE SCHEMA un_one").await;
-    let before = picture(&db).await;
+    let before = all_of(&db).await;
     for (what, acts, call) in calls {
         let all = || Migrations::new().add(1, "one", F(call));
         Migrator::new(&db, all()).up().await.unwrap();
-        assert_eq!(picture(&db).await != before, acts, "{what}");
+        assert_eq!(all_of(&db).await != before, acts, "{what}");
         Migrator::new(&db, all()).down(1).await.unwrap();
-        assert_eq!(picture(&db).await, before, "{what}");
+        assert_eq!(all_of(&db).await, before, "{what}");
     }
 }
 
@@ -780,4 +785,28 @@ async fn two_databases_are_undone_each_in_its_own_way() {
         Migrator::new(db, all()).down(1).await.unwrap();
         assert_eq!(picture(db).await, before);
     }
+}
+
+/// The type was there, and its drop is undone before its `create_enum`, which did nothing.
+#[tokio::test]
+async fn a_type_that_was_there_outlives_its_drop_and_the_rollback() {
+    let Some((db, _)) = pg_database("un_type_twice").await else {
+        return;
+    };
+    run(&db, "CREATE TYPE mood AS ENUM ('a')").await;
+    let all = || {
+        Migrations::new().add(
+            1,
+            "both",
+            F(|s| {
+                s.create_enum("mood", ["a"]);
+                s.drop_enum_if_exists("mood", ["a"]);
+            }),
+        )
+    };
+    let before = picture(&db).await;
+    Migrator::new(&db, all()).up().await.unwrap();
+    assert!(db.schema().enums().await.unwrap().is_empty());
+    Migrator::new(&db, all()).down(1).await.unwrap();
+    assert_eq!(picture(&db).await, before);
 }

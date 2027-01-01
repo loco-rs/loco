@@ -200,7 +200,7 @@ async fn a_type_is_made_and_dropped_both_ways() {
     runs(
         |s| s.drop_enum_if_exists("mood", ["a", "b"]),
         &[r#"DROP TYPE IF EXISTS "mood""#],
-        &["-- enum mood: only if this migration did it", "DO $$…"],
+        &["DO $$…"],
     )
     .await;
     runs(

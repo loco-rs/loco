@@ -743,7 +743,8 @@ nothing to do. So does `create_enum` when the type is there, as in Rails.
   transaction of the migration: a line such as `ran column notes.body` or `skipped index notes.by_body`.
   A migration without a transaction writes it after each operation.
 - **Going down**, an operation that did nothing has nothing to undo. A table, column or index that was there
-  before the migration stays, with its rows.
+  before the migration stays, with its rows. One exception, as in Rails: undoing `drop_enum_if_exists` makes
+  the type, also when there was none to drop.
 
 A migration that ran before Loco kept this, or that came with a schema file, has nothing written down. Then the
 earlier migrations say what it did. When they cannot (the table was changed by `execute()`, or no
