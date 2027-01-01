@@ -811,12 +811,12 @@ elif [ -z "$SHARD" ] && [ "$FILTER" -eq 0 ] && [ "$THROUGH" = V5 ]; then
     "$L/loco-orm-bench/run.sh" "$FINAL" >"$FINAL/bench.log" 2>&1 || echo "  bench failed (see bench.log)"
   fi
   # The corpus app axis (kpi12_apps) builds every corpus binary, so it runs only here: one cargo build of
-  # all the apps, then the diffs (LOCO_ORM_KPI_APPS=1), into verify/N/kpi12-apps.txt. ORM_VERIFY_KPI_APPS=0 skips it.
+  # all the apps, then the diffs (an ignored test), into verify/N/kpi12-apps.txt. ORM_VERIFY_KPI_APPS=0 skips it.
   if [ "${ORM_VERIFY_KPI_APPS:-1}" != 0 ]; then
     echo "== kpi12 apps"
     kt=$(grep -l '^mod kpi12_apps;' "$L"/loco-orm/tests/*/main.rs | head -1 | xargs -r dirname | xargs -r basename)
     ( cd "$L" && "$CARGO" build -q -p loco-orm-corpus --bins \
-        && LOCO_ORM_KPI_APPS=1 "$CARGO" test -p loco-orm --test "${kt:-kpi12_apps}" -- kpi12_apps:: ) >"$FINAL/kpi12-apps.txt" 2>&1 \
+        && "$CARGO" test -p loco-orm --test "${kt:-kpi12_apps}" -- --include-ignored kpi12_apps:: ) >"$FINAL/kpi12-apps.txt" 2>&1 \
       || echo "  kpi12 apps failed (see kpi12-apps.txt)"
     grep -h '^test result:' "$FINAL/kpi12-apps.txt" | sed 's/^/  /'
   fi
