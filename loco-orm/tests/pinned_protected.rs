@@ -409,6 +409,17 @@ async fn a_function_with_effects_is_refused_however_it_is_reached() {
             "SELECT * FROM jsonb_populate_record(NULL::locks, '{\"held\": 1}')",
             "SELECT waits()",
             "SELECT takes(1)",
+            "SELECT table_to_xml('through_operator', true, false, '')",
+            "SELECT table_to_xml_and_xmlschema('through_operator', true, false, '')",
+            "SELECT schema_to_xml('guard_reached', true, false, '')",
+            "SELECT schema_to_xml_and_xmlschema('guard_reached', true, false, '')",
+            "SELECT database_to_xml(true, false, '')",
+            "SELECT database_to_xml_and_xmlschema(true, false, '')",
+            "SELECT pg_input_is_valid('1', 'locked')",
+            "SELECT * FROM pg_input_error_info('1', 'locked')",
+            "SELECT domain_in('1', (SELECT oid FROM pg_type WHERE typname = 'loc' || 'ked'), -1)",
+            "SELECT array_in('{1}', (SELECT oid FROM pg_type WHERE typname = 'loc' || 'ked'), -1)",
+            "SELECT record_in('(1)', (SELECT oid FROM pg_type WHERE typname = 'pa' || 'ir'), -1)",
         ] {
             let pinned = db.pinned_protected(protection).await.unwrap();
             // Twice: what was refused is not taken for known.
@@ -429,6 +440,60 @@ async fn a_function_with_effects_is_refused_however_it_is_reached() {
         }
         pinned.unpin().await.unwrap();
     }
+}
+
+/// Writing a value as JSON runs the cast its type has to JSON, however deep the value sits. A cast
+/// is the whole database's, so this one is not made where the other tests run.
+#[tokio::test]
+async fn a_cast_to_json_with_effects_is_refused_inside_a_value() {
+    let Ok(url) = common::pg_server_url() else {
+        return;
+    };
+    let admin = Db::connect(&url).await.unwrap();
+    run(
+        &admin,
+        "DROP DATABASE IF EXISTS guard_json_cast WITH (FORCE)",
+    )
+    .await
+    .unwrap();
+    run(&admin, "CREATE DATABASE guard_json_cast")
+        .await
+        .unwrap();
+    let (server, _) = url.rsplit_once('/').unwrap();
+    let db = Db::connect(&format!("{server}/guard_json_cast"))
+        .await
+        .unwrap();
+    for object in [
+        "TYPE mood AS ENUM ('fine')",
+        "FUNCTION mood_json(mood) RETURNS json LANGUAGE sql AS $$SELECT '1'::json$$",
+        "CAST (mood AS json) WITH FUNCTION mood_json(mood)",
+        "TYPE day AS (felt mood)",
+        "TABLE moods (id bigint, felt mood[], spent day)",
+        "VIEW told AS SELECT jsonb_build_object('felt', felt) AS felt FROM moods",
+    ] {
+        run(&db, &format!("CREATE {object}")).await.unwrap();
+    }
+    for protection in BOTH {
+        for sql in [
+            "SELECT to_json(felt) FROM moods",
+            "SELECT json_agg(spent) FROM moods",
+            "SELECT row_to_json(m) FROM moods m",
+            "SELECT m.row_to_json FROM moods m",
+            "SELECT * FROM told",
+        ] {
+            let pinned = db.pinned_protected(protection).await.unwrap();
+            let error = run(&pinned, sql).await.expect_err(sql);
+            assert!(matches!(error, Error::Refused(_)), "{sql}: {error:?}");
+            pinned.unpin().await.unwrap();
+        }
+        let pinned = db.pinned_protected(protection).await.unwrap();
+        run(&pinned, "SELECT felt, spent FROM moods").await.unwrap();
+        pinned.unpin().await.unwrap();
+    }
+    db.close().await;
+    run(&admin, "DROP DATABASE guard_json_cast WITH (FORCE)")
+        .await
+        .unwrap();
 }
 
 /// An operator, cast, domain and aggregate that only compute go through.

@@ -218,15 +218,29 @@ const PG_SANDBOX_LOCKS: [&str; 4] = [
     "pg_try_advisory_xact_lock_shared",
 ];
 
-/// Functions of PostgreSQL's own extensions that are declared stable and run the SQL text they are
-/// given.
-const PG_RUNS_SQL: [&str; 7] = [
+/// Functions of PostgreSQL and its extensions that are declared stable and run the SQL, read the
+/// relations or check the type they are given as text or by number. What they reach is in no name of
+/// the statement, so it cannot be looked up: a view, a policy or a domain can call any function.
+const PG_RUNS_TEXT: [&str; 20] = [
+    "array_in",
     "connectby",
     "crosstab",
     "crosstab2",
     "crosstab3",
     "crosstab4",
     "crosstab_hash",
+    "database_to_xml",
+    "database_to_xml_and_xmlschema",
+    "domain_in",
+    "multirange_in",
+    "pg_input_error_info",
+    "pg_input_is_valid",
+    "range_in",
+    "record_in",
+    "schema_to_xml",
+    "schema_to_xml_and_xmlschema",
+    "table_to_xml",
+    "table_to_xml_and_xmlschema",
     "xpath_table",
 ];
 
@@ -838,6 +852,11 @@ impl Names {
             tags.insert("c:".to_owned());
         }
         tags.insert("i:".to_owned());
+        // What writes JSON uses the casts to it, also for a value inside another one.
+        let mut functions = self.called.union(&self.dotted);
+        if functions.any(|name| name.contains("json")) {
+            tags.extend(["n:json".to_owned(), "n:jsonb".to_owned()]);
+        }
         tags
     }
 }
@@ -1274,7 +1293,7 @@ impl StatementGuard {
             found.insert(name);
         }
         for name in called {
-            if PG_RUNS_SQL.contains(&name.as_str()) && found.contains(name) {
+            if PG_RUNS_TEXT.contains(&name.as_str()) && found.contains(name) {
                 return Err(self.refuse(effects(name)));
             }
             // The server may fold or convert such a name in ways not repeated here.
