@@ -7,8 +7,9 @@
 //! that keeps cookies) and the fake.
 
 use std::{
+    cell::RefCell,
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, Once},
 };
 
 use axum::{
@@ -214,6 +215,7 @@ async fn app_full(
     configure_session: impl FnOnce(&mut SessionConfig),
     configure: impl FnOnce(&mut OAuthConfig),
 ) -> App {
+    listen();
     let (fake_url, fake) = start_fake().await;
     let mut ctx = loco_rs::tests_cfg::app::get_app_context().await;
     let mut oauth = OAuthConfig {
@@ -476,13 +478,16 @@ async fn unknown_providers_are_not_found_and_app_routes_coexist() {
         .assert_text("app setup route");
 }
 
-/// Collects what the app logs.
-#[derive(Clone, Default)]
-struct Logs(Arc<Mutex<Vec<u8>>>);
+thread_local! {
+    /// What the app logged on the thread of this test.
+    static LOGGED: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
+
+struct Logs;
 
 impl std::io::Write for Logs {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(buf);
+        LOGGED.with_borrow_mut(|logged| logged.extend_from_slice(buf));
         Ok(buf.len())
     }
 
@@ -491,23 +496,27 @@ impl std::io::Write for Logs {
     }
 }
 
+/// Listens to the log for the whole program, before any app of this file runs. With a listener per
+/// test, tracing can take a line that another thread logs first for one that nobody wants.
+fn listen() {
+    static LISTENING: Once = Once::new();
+    LISTENING.call_once(|| {
+        tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_writer(|| Logs)
+            .init();
+    });
+}
+
 /// Opens the sign-in route with `configure` applied to the provider, and
 /// answers the response body and what was logged.
 async fn start_unconfigured(configure: impl FnOnce(&mut OAuthProviderConfig)) -> (String, String) {
     let App { server, fake, .. } = app(|o| configure(o.providers.get_mut("github").unwrap())).await;
-    let logs = Logs::default();
-    let writer = logs.clone();
-    let guard = tracing::subscriber::set_default(
-        tracing_subscriber::fmt()
-            .with_ansi(false)
-            .with_writer(move || writer.clone())
-            .finish(),
-    );
+    LOGGED.with_borrow_mut(Vec::clear);
     let res = server.get("/auth/github").await;
-    drop(guard);
     res.assert_status(StatusCode::INTERNAL_SERVER_ERROR);
     assert!(fake.lock().unwrap().codes.is_empty());
-    let logged = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+    let logged = String::from_utf8(LOGGED.take()).unwrap();
     (res.text(), logged)
 }
 
