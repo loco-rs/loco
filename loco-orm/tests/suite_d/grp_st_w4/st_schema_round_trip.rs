@@ -440,7 +440,7 @@ fn pg_odd(s: &mut Schema) {
         "CREATE VIEW collated_names AS SELECT name, 'a' COLLATE no_case AS a FROM collated",
         "CREATE AGGREGATE total(int) (sfunc = int4pl, stype = int, initcond = '0')",
         "CREATE VIEW totals AS SELECT total(a) AS a FROM rowed",
-        "CREATE TABLE bits (a varbit DEFAULT B'101', b bit(3) DEFAULT B'101' NOT NULL, c varbit(5) DEFAULT B'', \
+        "CREATE TABLE bits (a varbit DEFAULT '101', b bit(3) DEFAULT B'101' NOT NULL, c varbit(5) DEFAULT '', \
          d real DEFAULT 1e10)",
         "CREATE TYPE \"dotted.enum\" AS ENUM ('a b')",
         "CREATE TABLE \"dotted.table\" (e \"dotted.enum\" DEFAULT 'a b', es \"dotted.enum\"[])",

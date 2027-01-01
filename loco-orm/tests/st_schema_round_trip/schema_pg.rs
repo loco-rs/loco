@@ -107,9 +107,9 @@ END $function$
     });
 
     s.create_table("bits", |t| {
-        t.bit_varying_unsized("a").null().default_sql("'101'::\"bit\"");
+        t.bit_varying_unsized("a").null().default_sql("'101'");
         t.bit("b", 3).default_sql("'101'");
-        t.bit_varying("c", 5).null().default_sql("''::\"bit\"");
+        t.bit_varying("c", 5).null().default_sql("''");
         t.real("d").null().default_sql("'10000000000'::numeric");
     });
 

@@ -685,8 +685,9 @@ const PG_VALUE_TYPES: &[(&str, &str)] = &[
     ("ltree", "ltree"),
 ];
 
-/// `varbit DEFAULT B'101'` is `'101'::"bit"`: a literal of another type than the column's, which a
-/// plain `'101'` would not be. A number is the same either way.
+/// A literal of another type than the column's, which the plain literal would not be: `'x'::text` on
+/// a `varchar` column. A number is the same either way, and so is a bit string (`B'101'` on a
+/// `varbit` column), which Rails writes plain.
 fn cast_to_another(default: &str, c: &DbColumn) -> bool {
     let bare = |ty: &str| {
         let ty = ty.replace('"', "");
@@ -710,7 +711,8 @@ fn cast_to_another(default: &str, c: &DbColumn) -> bool {
     let own = bare(c.domain_base.as_deref().unwrap_or(&c.sql_type));
     // `1e10` is a numeric, `10000000000` a bigint.
     let whole = cast == "numeric" && !literal.contains('.');
-    (!number || whole) && cast != own
+    let bits = cast == "bit" && own == "bit varying";
+    (!number || whole) && !bits && cast != own
 }
 
 fn pg_default(raw: &str, ty: &DumpType) -> DumpDefault {

@@ -1585,16 +1585,18 @@ impl<'a> Migrator<'a> {
     pub async fn load_schema(&self, schema: fn(&mut Schema)) -> Result<Vec<Applied>> {
         let versions = schema_versions(schema);
         let loader = self.loader(schema, versions)?;
-        let mut whole = true;
-        for entry in loader.entries()? {
-            whole &= entry.transactional(&entry.record(Direction::Up)?, Dialect::Postgres);
-        }
         self.with_session(async |s| {
+            let mut whole = s.dialect == Dialect::Postgres;
+            if whole {
+                for entry in loader.entries()? {
+                    whole &= entry.transactional(&entry.record(Direction::Up)?, s.dialect);
+                }
+            }
             let load = async || {
                 self.drop_everything(s).await?;
                 loader.up_in(s, i64::MAX, None).await
             };
-            if !whole || s.dialect == Dialect::Sqlite {
+            if !whole {
                 return load().await;
             }
             let loaded = s.in_one_transaction(load).await;
