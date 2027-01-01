@@ -1091,8 +1091,7 @@ async fn schema_dumper__test_schema_dump_interval_type() {
     }
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["postgresql_times"]).await;
-    // `t.interval` writes the plain column; a scaled one (`interval(6)`) still has
-    // no DSL spelling and is added by an `ALTER TABLE`.
+    // `t.interval` writes the plain column; a scaled one is written by the type's name.
     check_match(
         "L390",
         &out,
@@ -1101,7 +1100,7 @@ async fn schema_dumper__test_schema_dump_interval_type() {
     check_match(
         "L391",
         &out,
-        r#"ADD COLUMN \\"scaled_time_interval\\" interval\(6\)(?: NOT NULL)?""#,
+        r#"t\.composite\("scaled_time_interval", "interval\(6\)"\)(?:\.null\(\))?;$"#,
     );
 }
 

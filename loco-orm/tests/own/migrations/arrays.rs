@@ -85,16 +85,13 @@ async fn an_array_is_dumped_with_the_options_of_its_element() {
     raw::execute(&sql).run().on(&db).await.unwrap();
     let lines = dumped(&db, DumpOptions::new()).await;
     let squeeze = |lines: &[String]| lines.iter().map(|l| squeezed(l)).collect::<Vec<_>>();
-    let calls: Vec<String> = calls.iter().map(|c| (*c).to_owned()).collect();
+    let mut calls: Vec<String> = calls.iter().map(|c| (*c).to_owned()).collect();
+    // A type without a call of its own is written by its name.
+    calls.extend([
+        r#"t.composite("x", "time(3) with time zone[]");"#.to_owned(),
+        r#"t.composite("y", "time with time zone");"#.to_owned(),
+    ]);
     assert_eq!(squeeze(&lines), squeeze(&calls));
-    // A type without a call of its own is added by its name.
-    let dump = db.dump_schema(&DumpOptions::new()).await.unwrap().render();
-    for column in [
-        r#"ADD COLUMN \"x\" time(3) with time zone[] NOT NULL"#,
-        r#"ADD COLUMN \"y\" time with time zone NOT NULL"#,
-    ] {
-        assert!(dump.contains(column), "{dump}");
-    }
 }
 
 #[tokio::test]

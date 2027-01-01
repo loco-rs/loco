@@ -111,6 +111,66 @@ async fn a_constraint_the_dsl_cannot_say_is_dumped_as_its_statement() {
     assert!(checks.iter().any(|c| c.expression == "n > 0"), "{checks:?}");
 }
 
+#[tokio::test]
+async fn a_column_of_any_postgres_type_keeps_its_place() {
+    fn types(s: &mut loco_orm::migrate::Schema) {
+        s.execute("CREATE TYPE mood AS ENUM ('sad', 'ok')");
+        s.execute("CREATE TYPE spot AS (x integer, y integer)");
+        s.execute("CREATE DOMAIN positive AS integer CHECK (VALUE > 0)");
+    }
+    let Some(made) = pg("mg_dump_order_made").await else {
+        return;
+    };
+    up(&made, 1, |s| {
+        types(s);
+        s.execute(
+            "CREATE TABLE odd (id bigserial PRIMARY KEY, a tsquery NOT NULL, b interval(3), \
+             c interval day to second(2), d timetz(3) NOT NULL, e macaddr8, f pg_lsn, g inet[], \
+             h bit varying(4)[], i mood[] NOT NULL DEFAULT '{sad}', j spot, k positive DEFAULT 3, \
+             l \"char\", m name, n jsonpath, last varchar NOT NULL)",
+        );
+    })
+    .await
+    .unwrap();
+    let Some(written) = pg("mg_dump_order_written").await else {
+        return;
+    };
+    up(&written, 1, |s| {
+        types(s);
+        s.create_table("odd", |t| {
+            t.id();
+            t.tsquery("a");
+            t.composite("b", "interval(3)").null();
+            t.composite("c", "interval day to second(2)").null();
+            t.composite("d", "time(3) with time zone");
+            t.composite("e", "macaddr8").null();
+            t.composite("f", "pg_lsn").null();
+            t.composite("g", "inet[]").null();
+            t.composite("h", "bit varying(4)[]").null();
+            t.composite("i", "mood[]").default_sql("'{sad}'");
+            t.composite("j", "spot").null();
+            t.composite("k", "positive").null().default(3);
+            t.composite("l", "\"char\"").null();
+            t.composite("m", "name").null();
+            t.composite("n", "jsonpath").null();
+            t.string("last");
+        });
+    })
+    .await
+    .unwrap();
+    let text = dump(&made).await;
+    assert!(!text.contains("ADD COLUMN"), "{text}");
+    assert_eq!(text, dump(&written).await);
+    let columns = |db: Db| async move {
+        let columns = db.schema().columns("odd").await.unwrap();
+        columns
+            .iter()
+            .map(|c| (c.name.clone(), c.sql_type.clone(), c.null))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(columns(made).await, columns(written).await);
+}
+
 /// Three virtual tables, each with tables of its own in the file, and an ordinary table whose name
 /// looks like one of those.
 fn with_virtual_tables(s: &mut loco_orm::migrate::Schema) {

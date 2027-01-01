@@ -327,7 +327,7 @@ async fn truncate_resets_counters_and_ignores_foreign_keys() -> Result<()> {
 }
 
 #[tokio::test]
-async fn postgres_types_without_a_dsl_name_are_added_by_alter() -> Result<()> {
+async fn postgres_types_without_a_dsl_name_are_written_by_their_name() -> Result<()> {
     let Ok(url) = crate::common::pg_server_url() else {
         return Ok(());
     };
@@ -348,11 +348,11 @@ async fn postgres_types_without_a_dsl_name_are_added_by_alter() -> Result<()> {
         .render();
     raw::execute("DROP TABLE x1_odd").run().on(&db).await?;
     assert!(
-        text.contains(r#"ADD COLUMN \"span\" interval(6)""#),
+        text.contains(r#"t.composite("span", "interval(6)").null();"#),
         "{text}"
     );
     assert!(
-        text.contains(r#"ADD COLUMN \"flags\" bit(2)[] NOT NULL""#),
+        text.contains(r#"t.composite("flags", "bit(2)[]");"#),
         "{text}"
     );
     assert!(

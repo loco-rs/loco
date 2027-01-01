@@ -664,6 +664,7 @@ const PG_VALUE_TYPES: &[(&str, &str)] = &[
     ("hstore", "hstore"),
     ("xml", "xml"),
     ("tsvector", "tsvector"),
+    ("tsquery", "tsquery"),
     ("oid", "oid"),
     ("citext", "citext"),
     ("ltree", "ltree"),
@@ -2125,16 +2126,6 @@ impl SchemaDump {
         out
     }
 
-    /// `ty`, the type of a column the DSL has no name for, is one the dump itself creates.
-    fn creates_type(&self, ty: &str) -> bool {
-        let base = ty.trim_end_matches("[]").split('(').next().unwrap_or(ty);
-        let name = |n: &str| unquote(n.rsplit('.').next().unwrap_or(n));
-        self.enums.iter().any(|e| name(&e.name) == name(base))
-            || self.objects.iter().any(|o| {
-                matches!(o.kind.as_str(), "type" | "domain" | "range type") && o.name == name(base)
-            })
-    }
-
     /// Write every name with `schema.` in front (a dump of several schemas).
     fn qualify(&mut self, schema: &str) {
         let q = |name: &mut String| {
@@ -2362,7 +2353,7 @@ impl SchemaDump {
                 *v = v.replace("loco_orm::", &format!("{}::", self.crate_path));
             }
         }
-        let text = self.table_text(table, &columns, sqlite);
+        let text = self.table_text(table, sqlite);
         let key = table.primary_key();
         let sole = key.len() == 1;
         let call = if self.force_cascade {
@@ -2427,15 +2418,9 @@ impl SchemaDump {
     }
 
     /// What the rendering of `table`'s columns has to know of the rest of it.
-    fn table_text<'a>(
-        &self,
-        table: &'a DbTable,
-        columns: &[DumpColumn],
-        sqlite: &'a SqliteTable,
-    ) -> TableText<'a> {
+    fn table_text<'a>(&self, table: &'a DbTable, sqlite: &'a SqliteTable) -> TableText<'a> {
         let mut text = TableText {
             dialect: self.dialect,
-            in_table: HashSet::new(),
             uniques: HashSet::new(),
             unique_indexes: Vec::new(),
             column_checks: HashMap::new(),
@@ -2474,31 +2459,6 @@ impl SchemaDump {
             }
             text.unique_indexes.push((name, columns));
         }
-        for column in columns {
-            let DumpType::Other(ty) = &column.ty else {
-                continue;
-            };
-            let name = column.name.as_str();
-            let named = |sql: &str| mentions(sql, name);
-            if self.creates_type(ty)
-                || table.options.is_some()
-                || column.primary_key
-                || column.generated.is_some()
-                || column.comment.is_some()
-                || column.collation.is_some()
-                || columns
-                    .iter()
-                    .any(|c| c.generated.as_deref().is_some_and(named))
-                || table.checks.iter().any(|c| named(&c.expression))
-                || table.indexes.iter().any(|i| {
-                    i.columns.iter().chain(&i.include).any(|c| c == name)
-                        || i.expressions.iter().any(|e| named(e))
-                        || i.where_clause.as_deref().is_some_and(named)
-                })
-            {
-                text.in_table.insert(name.to_owned());
-            }
-        }
         text
     }
 }
@@ -2514,8 +2474,6 @@ enum Node {
 /// What a column's line says beyond the column itself.
 struct TableText<'a> {
     dialect: Dialect,
-    /// Columns of a type without a DSL name that something in the table's own block uses.
-    in_table: HashSet<String>,
     /// Columns with a `UNIQUE` of their own.
     uniques: HashSet<&'a String>,
     /// The other `UNIQUE` constraints, as unique indexes.
@@ -2526,10 +2484,10 @@ struct TableText<'a> {
 }
 
 impl TableText<'_> {
-    /// The column is written after the table, as an `ALTER TABLE .. ADD COLUMN`.
+    /// The column is written after the table, as an `ALTER TABLE .. ADD COLUMN`. PostgreSQL has
+    /// none: `t.composite` names any of its types, which keeps the column in its place.
     fn added_later(&self, column: &DumpColumn) -> bool {
-        matches!(column.ty, DumpType::Other(_))
-            && (self.dialect != Dialect::Postgres || !self.in_table.contains(&column.name))
+        matches!(column.ty, DumpType::Other(_)) && self.dialect != Dialect::Postgres
     }
 }
 
