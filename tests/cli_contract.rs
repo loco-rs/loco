@@ -353,7 +353,7 @@ fn held_port() -> (u16, Option<tokio::net::TcpSocket>) {
 
 /// A stop is a success, and a client in the middle of a request does not keep
 /// the process alive.
-#[cfg(unix)]
+#[cfg(unix)] // needs SIGTERM
 #[test]
 fn sigterm_stops_the_server_with_status_0() {
     use std::{
@@ -923,7 +923,7 @@ fn a_production_write_is_recorded_even_when_it_removes_the_data() {
 
 /// A schedule given on the command line needs the permission of a write, the
 /// deployed one does not. Either way every job is recorded before it runs.
-#[cfg(unix)]
+#[cfg(unix)] // stops the program with SIGTERM
 #[test]
 fn a_production_schedule_is_allowed_and_recorded() {
     use std::time::{Duration, Instant};
@@ -1382,7 +1382,7 @@ fn a_start_that_migrates_production_is_recorded() {
 
 /// What reads a log in JSON reads stdout: the banner and the progress of the
 /// migrations are lines of the log too. A person's question gets its answer.
-#[cfg(unix)]
+#[cfg(unix)] // stops the program with SIGTERM
 #[test]
 fn stdout_is_json_when_the_log_is() {
     use std::time::{Duration, Instant};
@@ -1452,7 +1452,7 @@ fn stdout_is_json_when_the_log_is() {
 }
 
 /// `watch` ends what it started, prints its object and names the environment it was given.
-#[cfg(unix)]
+#[cfg(unix)] // needs SIGTERM and an executable script
 #[test]
 fn a_stopped_watch_ends_its_program_and_prints_one_object() {
     use std::{
@@ -1740,7 +1740,7 @@ fn the_queue_of_production_is_guarded_too() {
 /// A `credentials edit` whose editor saves nothing and waits to be stopped.
 /// It needs a terminal, which `script` gives it (Linux has it everywhere, and
 /// other systems take other arguments).
-#[cfg(target_os = "linux")]
+#[cfg(target_os = "linux")] // `script` takes other arguments elsewhere
 struct Editing {
     script: std::process::Child,
     dir: PathBuf,
@@ -1748,7 +1748,7 @@ struct Editing {
     pid: String,
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(target_os = "linux")] // as `Editing`
 impl Editing {
     /// Starts one that keeps its temporary files in `name`, and returns once
     /// the editor has the decrypted file open.
@@ -1822,7 +1822,7 @@ impl Editing {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(target_os = "linux")] // as `Editing`
 #[test]
 fn credentials_edit_removes_the_decrypted_file_on_a_signal() {
     for (signal, code) in [
@@ -1841,7 +1841,7 @@ fn credentials_edit_removes_the_decrypted_file_on_a_signal() {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(target_os = "linux")] // as `Editing`
 #[test]
 fn credentials_edit_removes_what_a_killed_run_left_and_nothing_else() {
     use std::os::unix::fs::PermissionsExt;
@@ -1904,7 +1904,7 @@ fn credentials_edit_removes_what_a_killed_run_left_and_nothing_else() {
 
 /// Every `credentials` command removes what a killed `edit` left, not only the
 /// one that opens an editor.
-#[cfg(target_os = "linux")]
+#[cfg(target_os = "linux")] // as `Editing`
 #[test]
 fn every_credentials_command_removes_a_leftover() {
     let name = "leftover_any";
@@ -3158,7 +3158,7 @@ fn a_database_is_created_once() {
 
 /// An agent often has a terminal nobody types at.
 #[test]
-#[cfg(target_os = "linux")]
+#[cfg(target_os = "linux")] // `script` takes other arguments elsewhere
 fn json_never_prompts_on_a_terminal() {
     if Command::new("script").arg("--version").output().is_err() {
         eprintln!("skipped: no `script` to make a terminal with");

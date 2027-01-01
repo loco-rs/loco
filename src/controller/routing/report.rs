@@ -74,7 +74,7 @@ fn describe(constraint: &Constraint) -> String {
 /// What to print: Rails' `-c` and `-g`.
 #[derive(Debug, Clone, Default)]
 pub struct RouteFilter {
-    /// Only routes whose controller contains this (`-c posts`).
+    /// Only routes whose controller contains this (`-c posts`, or `-c PostsController` as in Rails).
     pub controller: Option<String>,
     /// Only routes with this in the prefix, verb, URI or action (`-g
     /// comments`), case-insensitive.
@@ -87,7 +87,7 @@ impl RouteFilter {
         let controller_ok = self
             .controller
             .as_ref()
-            .is_none_or(|wanted| controller.contains(wanted.as_str()));
+            .is_none_or(|wanted| controller.contains(&controller_name(wanted)));
         let grep_ok = self.grep.as_ref().is_none_or(|needle| {
             let hay = format!("{} {} {} {}", row.prefix, row.verb, row.uri, row.action);
             hay.to_lowercase().contains(&needle.to_lowercase())
@@ -226,6 +226,19 @@ impl RouteRow {
     }
 }
 
+/// The module of a controller written as in Rails: `Admin::PostsController` and `admin/posts` are
+/// `admin::posts`.
+fn controller_name(wanted: &str) -> String {
+    if !wanted.contains(char::is_uppercase) {
+        return wanted.replace('/', "::");
+    }
+    let names = wanted.split("::").map(heck::ToSnakeCase::to_snake_case);
+    let name = names.collect::<Vec<_>>().join("::");
+    name.strip_suffix("_controller")
+        .unwrap_or(&name)
+        .to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -282,6 +295,14 @@ mod tests {
             grep: None,
         });
         assert_eq!(by_controller.rows().len(), 1);
+        for (written, module) in [
+            ("posts", "posts"),
+            ("PostsController", "posts"),
+            ("Admin::BlogPostsController", "admin::blog_posts"),
+            ("admin/posts", "admin::posts"),
+        ] {
+            assert_eq!(controller_name(written), module);
+        }
         let grepped = report().filtered(&RouteFilter {
             controller: None,
             grep: Some("#show".into()),

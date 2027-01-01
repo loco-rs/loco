@@ -176,7 +176,7 @@ enum Commands {
     },
     /// Describe all application endpoints
     Routes {
-        /// Only the routes of this controller (`-c posts`)
+        /// Only the routes of this controller (`-c posts` or `-c PostsController`)
         #[arg(short = 'c', long = "controller")]
         controller: Option<String>,
         /// Only the routes with this in their prefix, verb, path or action
@@ -2661,6 +2661,11 @@ async fn watch(
             ))
         }
     };
+    // Listened to before `cargo-watch` is there, so that no signal leaves it behind.
+    let mut stop = std::pin::pin!(boot::shutdown_signal());
+    if futures_util::poll!(stop.as_mut()).is_ready() {
+        return Ok(());
+    }
     let watcher = std::sync::Arc::new(
         cmd("cargo-watch", ["-s", &cmd_str])
             .start()
@@ -2670,7 +2675,7 @@ async fn watch(
     let mut ended = tokio::task::spawn_blocking(move || waited.wait().map(|_| ()));
     tokio::select! {
         ended = &mut ended => return ended.map_err(std::io::Error::other).flatten().map_err(failed),
-        () = boot::shutdown_signal() => {}
+        () = stop => {}
     }
     stop_watching(&watcher);
     // A second signal does not wait for the app to finish.
