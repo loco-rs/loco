@@ -1711,18 +1711,59 @@ async fn nothing_leaks_in_pretty_development() {
 /// of the statement.
 #[tokio::test]
 async fn a_filtered_value_written_as_a_name_is_not_shown() {
+    name_is_not_shown(None).await;
+}
+
+/// PostgreSQL quotes a name in its errors, cuts it to 63 bytes and turns one
+/// without quotes into small letters.
+#[tokio::test]
+#[cfg(feature = "postgres")]
+async fn a_filtered_value_written_as_a_postgres_name_is_not_shown() {
+    let (url, _container) = crate::tests_cfg::postgres::setup_postgres_database().await;
+    let db = loco_orm::Db::connect(&url).await.expect("connect");
+    loco_orm::raw::execute("CREATE TABLE notes (title text)")
+        .run()
+        .on(&db)
+        .await
+        .expect("table");
+    name_is_not_shown(Some(db)).await;
+}
+
+async fn name_is_not_shown(db: Option<loco_orm::Db>) {
     crate::logger::filter::install(None);
-    let word = "zqheadtailqz";
+    // Nothing else in a log has these letters.
+    let values = [
+        "zqheadtailqz".to_string(),
+        "Zq7\"mZq-one".to_string(),
+        "ZqHeadTailZq".to_string(),
+        "zq8-".repeat(20),
+        "zq8\"".repeat(20),
+        "zq8\u{e9}".repeat(20),
+    ];
     for (format, environment) in [
         (Format::Rails, Environment::Development),
         (Format::Json, Environment::Development),
         (Format::Rails, Environment::Production),
         (Format::Json, Environment::Production),
     ] {
-        let ctx = context(format.clone(), environment).await;
-        for accept in ["text/html", "application/json"] {
-            let body = serde_json::json!({ "password": word }).to_string();
-            let request = Request::post("/leak/written/name")
+        let mut ctx = context(format.clone(), environment.clone()).await;
+        if let Some(db) = &db {
+            ctx.db = db.clone();
+            super::sql::install(&ctx.db, &ctx.config, &environment);
+        }
+        for (value, place, accept) in values.iter().flat_map(|value| {
+            ["name", "column", "bare"]
+                .into_iter()
+                .flat_map(move |place| {
+                    ["text/html", "application/json"].map(|accept| (value, place, accept))
+                })
+        }) {
+            // Without quotes only a word is a name.
+            if place == "bare" && !value.bytes().all(|b| b.is_ascii_alphanumeric()) {
+                continue;
+            }
+            let body = serde_json::json!({ "password": value }).to_string();
+            let request = Request::post(format!("/leak/written/{place}"))
                 .header("content-type", "application/json")
                 .header("accept", accept)
                 .body(Body::from(body))
@@ -1744,9 +1785,9 @@ async fn a_filtered_value_written_as_a_name_is_not_shown() {
                 .expect("body");
             drop(guard);
             let page = String::from_utf8_lossy(&page);
-            assert!(!page.contains(word), "{page}");
+            assert!(!page.to_lowercase().contains("zq"), "{place} {page}");
             let log = buffer.text();
-            assert!(!log.contains(word), "{log}");
+            assert!(!log.to_lowercase().contains("zq"), "{place} {log}");
         }
     }
 }
@@ -1758,11 +1799,13 @@ async fn written_in(
     Json(body): Json<serde_json::Value>,
 ) -> Result<String> {
     let password = body["password"].as_str().expect("password");
+    let name = password.replace('"', "\"\"");
     let sql = match place.as_str() {
         "like" => format!("SELECT nope FROM notes WHERE title LIKE '%{password}%' LIMIT 5"),
         "debug" => format!("SELECT nope FROM notes WHERE title = {password:?}"),
         "bare" => format!("SELECT nope FROM notes ORDER BY {password}"),
-        "name" => format!("SELECT \"{password}\".x, \"{password}\" FROM notes"),
+        "name" => format!("SELECT \"{name}\".x, \"{name}\" FROM notes"),
+        "column" => format!("SELECT \"{name}\" FROM notes"),
         _ => format!("SELECT nope FROM notes WHERE title = 'first' AND secret_code = '{password}'"),
     };
     if place == "text" {

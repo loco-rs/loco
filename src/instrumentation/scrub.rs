@@ -28,6 +28,9 @@ use crate::logger::filter::FILTERED;
 const SHORT: usize = 4;
 /// A value shorter than this is only replaced as a whole word.
 const LONG: usize = 8;
+/// So much of the start of a value, up to a quote, is the value cut short:
+/// PostgreSQL cuts a name to 63 bytes.
+const CUT: usize = 16;
 
 /// Stands for the text of an error that may quote a value not known here.
 pub(super) const UNREAD: &str =
@@ -48,8 +51,22 @@ pub fn secrets(params: &Value) -> Vec<String> {
 }
 
 /// `found` in the order to replace it: a value that holds another goes first.
+/// A long word comes in small letters too, as PostgreSQL reads and quotes a
+/// name that stands without quotes.
 pub(super) fn longest_first(mut found: Vec<String>) -> Vec<String> {
     found.retain(|value| !value.is_empty());
+    let folded: Vec<String> = found
+        .iter()
+        .filter(|value| {
+            value.len() >= LONG
+                && value.bytes().any(|b| b.is_ascii_uppercase())
+                && value
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        })
+        .map(|value| value.to_ascii_lowercase())
+        .collect();
+    found.extend(folded);
     found.sort_unstable_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
     found.dedup();
     found
@@ -287,7 +304,7 @@ fn filter_names(text: &str) -> String {
 fn is_plain(secret: &str) -> bool {
     secret
         .bytes()
-        .all(|b| matches!(b, b' '..=b'~') && b != b'"' && b != b'\\')
+        .all(|b| matches!(b, b' '..=b'~') && !matches!(b, b'"' | b'`' | b'\\'))
 }
 
 /// Which of the secrets to look for.
@@ -320,10 +337,13 @@ impl Which {
 /// also as SQL writes it, with its quotes doubled.
 fn forms(secret: &str) -> Vec<String> {
     let mut forms = vec![secret.to_string()];
-    if secret.contains('\'') {
-        forms.push(secret.replace('\'', "''"));
+    for quote in ['\'', '"', '`'] {
+        if secret.contains(quote) {
+            forms.push(secret.replace(quote, &format!("{quote}{quote}")));
+        }
     }
-    for at in 0..=5 {
+    // Twice: a string in a string.
+    for at in 0..forms.len() * 3 {
         let Some(form) = forms.get(at) else { break };
         for quoted in [format!("{form:?}"), Value::from(form.as_str()).to_string()] {
             let escaped = &quoted[1..quoted.len() - 1];
@@ -341,9 +361,41 @@ fn forms(secret: &str) -> Vec<String> {
 /// without it has none of them, which is far cheaper to find out.
 fn core(secret: &str) -> &str {
     secret
-        .split(|c: char| !matches!(c, ' '..='~') || matches!(c, '"' | '\'' | '\\'))
+        .split(|c: char| !matches!(c, ' '..='~') || matches!(c, '"' | '\'' | '`' | '\\'))
         .max_by_key(|part| part.len())
         .unwrap_or_default()
+}
+
+/// Where `text` has a long value only up to a quote, cut short by what wrote it.
+fn cut(text: &str, secret: &str, json: bool) -> Option<std::ops::Range<usize>> {
+    if secret.len() <= CUT || !text.contains(core(&secret[..secret.floor_char_boundary(CUT)])) {
+        return None;
+    }
+    if is_plain(secret) {
+        return cut_form(text, secret, json);
+    }
+    forms(secret)
+        .iter()
+        .find_map(|form| cut_form(text, form, json))
+}
+
+fn cut_form(text: &str, form: &str, json: bool) -> Option<std::ops::Range<usize>> {
+    let head = form.get(..form.floor_char_boundary(CUT))?;
+    text.match_indices(head).find_map(|(start, _)| {
+        let same: usize = text[start..]
+            .chars()
+            .zip(form.chars())
+            .take_while(|(a, b)| a == b)
+            .map(|(a, _)| a.len_utf8())
+            .sum();
+        let (found, after) = text[start..].split_at(same);
+        // The quote that ends the text can also be the next of the value.
+        let ends = after.starts_with(['"', '\\']) || found.ends_with('"');
+        let found = found.trim_end_matches('"').trim_end_matches('\\');
+        let escaped = text[..start].bytes().rev().take_while(|b| *b == b'\\');
+        let whole = !json || (is_in_json(found) && escaped.count() % 2 == 0);
+        (ends && whole && found.len() >= CUT / 2).then(|| start..start + found.len())
+    })
 }
 
 /// Whether a JSON string can hold `text` as it is written.
@@ -383,7 +435,7 @@ fn holds_any(text: &str, secrets: &[String], which: Which) -> bool {
         .iter()
         .filter(|secret| which.takes(secret))
         .any(|secret| {
-            if percent && encoded(text, secret).is_some() {
+            if percent && encoded(text, secret).is_some() || cut(text, secret, false).is_some() {
                 return true;
             }
             if is_plain(secret) {
@@ -405,17 +457,17 @@ fn replace_all(text: &mut String, secrets: &[String], which: Which, json: bool) 
         }
         if is_plain(secret) {
             replace(text, secret, json);
-            continue;
-        }
-        if !text.contains(core(secret)) {
-            continue;
-        }
-        for form in forms(secret) {
-            // As it is, it is not in a string of the JSON, but could run over the
-            // end of one.
-            if !json || is_in_json(&form) {
-                replace(text, &form, json);
+        } else if text.contains(core(secret)) {
+            for form in forms(secret) {
+                // As it is, it is not in a string of the JSON, but could run over
+                // the end of one.
+                if !json || is_in_json(&form) {
+                    replace(text, &form, json);
+                }
             }
+        }
+        while let Some(at) = cut(text, secret, json) {
+            text.replace_range(at, FILTERED);
         }
     }
 }
@@ -634,6 +686,48 @@ mod tests {
         }
         for secret in ["a\"b", "a\\b", "a\nb", "\u{7f}", "caf\u{e9}"] {
             assert!(!is_plain(secret), "{secret:?}");
+        }
+    }
+
+    /// As the database writes a value that stands where it reads a name.
+    #[test]
+    fn a_value_written_as_a_name_is_found() {
+        for secret in [
+            "Kq7\"mZ-canary-one".to_string(),
+            "a`b'c\"d-canary".to_string(),
+            "CanaryInCapitals".to_string(),
+            "zq8-".repeat(20),
+            "zq8\"".repeat(20),
+            "zq8\u{e9}".repeat(20),
+            "zq8\\".repeat(20),
+        ] {
+            let params = json!({ "password": secret });
+            let name = secret.replace('"', "\"\"");
+            let end = secret.floor_char_boundary(63);
+            let short = &secret[..end];
+            let mut texts = vec![
+                format!("SELECT \"{name}\" FROM notes"),
+                format!("column \"{short}\" does not exist"),
+            ];
+            if secret.bytes().all(|b| b.is_ascii_alphanumeric()) {
+                let small = secret.to_ascii_lowercase();
+                texts.push(format!("column \"{small}\" does not exist"));
+            }
+            for text in texts {
+                let kept = |clean: &str| {
+                    clean.to_lowercase().matches("zq8").count()
+                        + clean.to_lowercase().matches("canary").count()
+                };
+                for text in [text.clone(), format!("{text:?}")] {
+                    let clean = text_about(&text, &params);
+                    assert_eq!(kept(&clean), 0, "{clean}");
+                    let mut line = json!({ "error": text, "next": "n" }).to_string();
+                    replace_all(&mut line, &secrets(&params), Which::All, true);
+                    assert_eq!(kept(&line), 0, "{line}");
+                    let read: Value = serde_json::from_str(&line).expect(&line);
+                    assert_eq!(read["next"], "n", "{line}");
+                }
+            }
         }
     }
 
