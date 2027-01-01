@@ -115,7 +115,7 @@ fn as_written(err: Error, content: &str, file: &Path) -> Error {
             columns
                 .get(column)
                 .copied()
-                .unwrap_or(shown.chars().count())
+                .unwrap_or_else(|| shown.chars().count())
         };
         let (from, to) = (at(column - 1), at(column - 1 + width));
         out.push(format!(
