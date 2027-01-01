@@ -156,9 +156,10 @@ const fn postgres_catalog(what: Reflect) -> Option<&'static str> {
             "SELECT c.relname::text, obj_description(c.oid, 'pg_class')::text, \
                     CASE WHEN c.relkind = 'p' THEN 'PARTITION BY ' || pg_get_partkeydef(c.oid) \
                          WHEN NOT c.relispartition AND EXISTS (SELECT 1 FROM pg_inherits i WHERE i.inhrelid = c.oid) \
-                         THEN 'INHERITS (' || (SELECT string_agg(p.relname::text, ', ' ORDER BY i.inhseqno) \
+                         THEN 'INHERITS (' || (SELECT string_agg(CASE WHEN p.relnamespace <> c.relnamespace \
+                              THEN p.relnamespace::regnamespace || '.' ELSE '' END || quote_ident(p.relname), ', ' ORDER BY i.inhseqno) \
                               FROM pg_inherits i JOIN pg_class p ON p.oid = i.inhparent WHERE i.inhrelid = c.oid) || ')' \
-                    END \
+                    END, (n.nspname = current_schema())::int::int8 \
              FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
              WHERE (CASE WHEN $1::text ~ '^[^.]*\\.' THEN n.nspname = substring($1::text from '^([^.]*)\\.') \
                   ELSE n.nspname = ANY (current_schemas(false)) END) AND c.relkind IN ('r', 'p') \

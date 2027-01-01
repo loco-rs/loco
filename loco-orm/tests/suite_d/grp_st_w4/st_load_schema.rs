@@ -136,3 +136,32 @@ async fn pg_loads_without_migrations() {
         loads_without_migrations(db).await;
     }
 }
+
+/// PostgreSQL drops and builds in one transaction: a schema that fails changes nothing.
+#[tokio::test]
+async fn pg_keeps_the_database_when_the_schema_fails() {
+    let Some(db) = common::pg("st_ls3").await else {
+        return;
+    };
+    let migrator = Migrator::new(&db, migrations());
+    migrator.up().await.unwrap();
+    raw::execute("INSERT INTO ls_books (title) VALUES ('kept')")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+    let failed = migrator
+        .load_schema(|s| {
+            s.create_table("ls_half", |t| {
+                t.id();
+            });
+            s.execute("CREATE TABLE ls_wrong (a no_such_type)");
+        })
+        .await;
+    assert!(failed.is_err());
+    assert_eq!(count(&db, "ls_books").await, Some(1));
+    assert_eq!(count(&db, "ls_half").await, None);
+    assert!(migrator.up().await.unwrap().is_empty());
+    migrator.load_schema(schema).await.unwrap();
+    assert_eq!(count(&db, "ls_books").await, Some(0));
+}

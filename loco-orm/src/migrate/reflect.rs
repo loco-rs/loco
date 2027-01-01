@@ -785,14 +785,6 @@ fn pg_column(r: &Row, table: String) -> Result<(String, DbColumn)> {
             .is_some_and(|e| e.starts_with("nextval("));
     c.identity = !identity.is_empty() || draws_sequence;
     c.serial = serial && identity.is_empty();
-    // A composite type has no cast type of its own: Rails warns and treats the column
-    // as a string (`unknown OID 5653508: failed to recognize type of 'address'`).
-    if let Some(oid) = r.get_i64(11)? {
-        tracing::warn!(
-            "unknown OID {oid}: failed to recognize type of '{}'. It will be treated as String.",
-            c.name
-        );
-    }
     let kind = st(r, 6)?;
     if !kind.is_empty() {
         c.generated = Some(default.unwrap_or_default());
@@ -1780,6 +1772,10 @@ impl SchemaReader<'_> {
     async fn empty_tables(&self, filter: Option<&str>) -> Result<BTreeMap<String, DbTable>> {
         let mut tables: BTreeMap<String, DbTable> = BTreeMap::new();
         for r in self.rows(Read::Tables, &[filter]).await? {
+            // What else is read of every table is that of the current schema alone.
+            if filter.is_none() && self.postgres() && r.get_i64(3)? != Some(1) {
+                continue;
+            }
             let name = st(&r, 0)?;
             tables.insert(
                 name.clone(),
@@ -1907,11 +1903,22 @@ impl SchemaReader<'_> {
             Some(c) => self.rows(Read::OneColumn, &[table, Some(c)]).await?,
             None => self.rows(Read::Columns, &[table]).await?,
         };
+        let one_table = table.is_some();
         let mut out = Vec::with_capacity(rows.len());
         for r in &rows {
             let table = st(r, 0)?;
             if self.postgres() {
-                out.push(pg_column(r, table)?);
+                let (table, c) = pg_column(r, table)?;
+                // A composite type has no cast type of its own: Rails warns and treats the column
+                // as a string (`unknown OID 5653508: failed to recognize type of 'address'`). Not
+                // when every table is read: a dump writes the type as it is.
+                if let (Some(oid), true) = (r.get_i64(11)?, one_table) {
+                    tracing::warn!(
+                        "unknown OID {oid}: failed to recognize type of '{}'. It will be treated as String.",
+                        c.name
+                    );
+                }
+                out.push((table, c));
             } else if let Some(entry) = sqlite_column(r, table)? {
                 out.push(entry);
             }

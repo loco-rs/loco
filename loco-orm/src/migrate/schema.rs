@@ -86,7 +86,7 @@ pub enum Collation {
     Binary,
     /// SQLite `NOCASE`; PostgreSQL `Unsupported`.
     NoCase,
-    /// Passed through, quoted.
+    /// Passed through, quoted: `de_DE`, or `app."german"` with its schema.
     Named(String),
 }
 
