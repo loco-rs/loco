@@ -7,6 +7,8 @@
 ```sh
 {%- if settings.db and settings.db.kind == "pg" %}
 cargo loco db prepare   # creates the database and its tables
+{%- elif not settings.db and settings.background and settings.background.queue_kind == "Postgres" %}
+cargo loco db prepare   # creates the database of the queue
 {%- endif %}
 cargo loco start
 ```

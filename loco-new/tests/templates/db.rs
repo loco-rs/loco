@@ -303,3 +303,22 @@ fn the_quick_start_has_every_step(#[case] db: DBOption, #[case] steps: &str) {
     let start = readme.split("## Quick Start\n\n").nth(1).expect("a start");
     assert!(start.starts_with(steps), "{start}");
 }
+
+/// The queue of an app without a database of its own needs one on a `PostgreSQL` server too.
+#[test]
+fn the_quick_start_creates_the_database_of_the_queue() {
+    let generator = TestGenerator::generate(settings::Settings::from_wizard(
+        "test-app",
+        &Selections {
+            db: DBOption::None,
+            background: BackgroundOption::QueuePostgres,
+            asset: AssetsOption::None,
+        },
+        OS::Linux,
+    ));
+    let readme = std::fs::read_to_string(generator.path("README.md")).expect("a README");
+    assert!(
+        readme.contains("cargo loco db prepare   # creates the database of the queue\ncargo loco start\n"),
+        "{readme}"
+    );
+}

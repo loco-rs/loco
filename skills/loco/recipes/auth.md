@@ -94,8 +94,6 @@ answer as above:
 
 ```rust
 // src/routes.rs
-use crate::{controllers, models::user::User};
-
 pub fn draw(routes: &mut RouteSet) {
     routes.scope("/admin", |admin| {
         admin.layer(RequireUser::that(|user: &User| user.admin));
@@ -106,8 +104,8 @@ pub fn draw(routes: &mut RouteSet) {
 
 `admin` is a column you add yourself:
 `cargo loco generate migration AddAdminToUsers admin:bool!`, `.default(false)`
-on it in the migration, and `pub admin: bool` on the model. A test that needs the record goes in the
-handler: `Err(Error::CustomError(StatusCode::FORBIDDEN, ErrorDetail::new("forbidden", "..")))`.
+on it in the migration, and `pub admin: bool` on the model. A test that needs
+the record goes in the handler: `Err(Error::CustomError(StatusCode::FORBIDDEN, ErrorDetail::new("forbidden", "..")))`.
 
 ## Who is signed in
 

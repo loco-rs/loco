@@ -162,15 +162,15 @@ LOCO_APP_DIR = { value = ".", relative = true }
 
 Without it the build looks in the directory that holds `target/`, so an older app that sets `CARGO_TARGET_DIR`, or that is a member of a workspace, needs these lines.
 
-`cargo build -vv` shows what got embedded. Without `-vv`, Cargo hides these lines, because they come from a dependency:
+`cargo build -vv` shows what got embedded:
 
 ```
-warning: loco-core@x.y.z: Discovered directories for assets:
-warning: loco-core@x.y.z:   - /path/to/app/assets/static
-warning: loco-core@x.y.z:   - /path/to/app/assets/views
-warning: loco-core@x.y.z: Found asset: /path/to/app/assets/static/image.png -> /static/image.png
-warning: loco-core@x.y.z: Found 13 asset files
-warning: loco-core@x.y.z: Generated code for 6 static assets and 7 templates
+[loco-core x.y.z] Discovered directories for assets:
+[loco-core x.y.z]   - /path/to/app/assets/static
+[loco-core x.y.z]   - /path/to/app/assets/views
+[loco-core x.y.z] Found asset: /path/to/app/assets/static/image.png -> /static/image.png
+[loco-core x.y.z] Found 13 asset files
+[loco-core x.y.z] Generated code for 6 static assets and 7 templates
 ```
 
 Trade-offs: the binary grows by roughly the size of `assets/`, and any asset change requires a full recompile — there's no "edit and refresh" loop like serving from disk. Toggle the feature on/off per build profile (e.g. embedded for release, filesystem for local dev) if that recompile cost is a problem during active asset iteration.

@@ -18,9 +18,9 @@ pub fn build_static_assets(out_dir: &Path) {
 
     let app_dir_str = app_dir.to_string_lossy().to_string();
 
-    println!("cargo:warning=Building with the embedded-assets feature");
-    println!("cargo:warning=Application directory: {app_dir_str}");
-    println!("cargo:warning=Assets will only be loaded from the application directory");
+    println!("Building with the embedded-assets feature");
+    println!("Application directory: {app_dir_str}");
+    println!("Assets will only be loaded from the application directory");
     println!("cargo:rerun-if-changed={app_dir_str}/assets/");
     // Also run build script again if the build files change
     println!("cargo:rerun-if-changed=build/embedded_assets.rs");
@@ -59,9 +59,9 @@ pub fn build_static_assets(out_dir: &Path) {
         }
     }
 
-    println!("cargo:warning=Discovered directories for assets:");
+    println!("Discovered directories for assets:");
     for dir in &all_dirs {
-        println!("cargo:warning=  - {}", dir.display());
+        println!("  - {}", dir.display());
     }
 
     // Single collection for all files
@@ -84,7 +84,7 @@ pub fn build_static_assets(out_dir: &Path) {
             eprintln!("Warning: Failed to generate empty asset files: {e}");
         }
     } else {
-        println!("cargo:warning=Found {} asset files", all_files.len());
+        println!("Found {} asset files", all_files.len());
         if let Err(e) = generate_asset_code(&all_files, &generated_path) {
             eprintln!("Warning: Failed to generate asset code: {e}");
         }
@@ -197,7 +197,7 @@ pub fn collect_all_files(dir: &Path, assets_dir: &Path, all_files: &mut HashMap<
                 }
 
                 // Log what we found
-                println!("cargo:warning=Found asset: {} -> {}", path.display(), key);
+                println!("Found asset: {} -> {}", path.display(), key);
 
                 // Store the file
                 all_files.insert(full_path, key);
@@ -235,11 +235,11 @@ pub fn generate_asset_code(
     // Build template dependency map and sort templates
     let mut template_deps: HashMap<String, Option<String>> = HashMap::new();
 
-    println!("cargo:warning=Analyzing template dependencies...");
+    println!("Analyzing template dependencies...");
 
     // First pass: read all template contents and find their dependencies
     for (path, key) in &template_files {
-        println!("cargo:warning=Reading template: {key}");
+        println!("Reading template: {key}");
         match fs::read_to_string(path) {
             Ok(content) => {
                 // Look for {% extends "..." %} pattern
@@ -253,11 +253,11 @@ pub fn generate_asset_code(
                         .or_else(|| extends.split('\'').nth(1))
                     {
                         template_deps.insert(key.clone(), Some(parent.to_string()));
-                        println!("cargo:warning=Template {key} extends {parent}");
+                        println!("Template {key} extends {parent}");
                     }
                 } else {
                     template_deps.insert(key.clone(), None);
-                    println!("cargo:warning=Template {key} has no parent");
+                    println!("Template {key} has no parent");
                 }
             }
             Err(e) => {
@@ -266,12 +266,12 @@ pub fn generate_asset_code(
         }
     }
 
-    println!("cargo:warning=Template dependencies:");
+    println!("Template dependencies:");
     for (template, parent) in &template_deps {
         if let Some(p) = parent {
-            println!("cargo:warning=  {template} -> {p}");
+            println!("  {template} -> {p}");
         } else {
-            println!("cargo:warning=  {template} (no parent)");
+            println!("  {template} (no parent)");
         }
     }
 
@@ -287,7 +287,7 @@ pub fn generate_asset_code(
         .collect();
     base_templates.sort(); // Sort base templates alphabetically
     for key in base_templates {
-        println!("cargo:warning=Adding base template: {key}");
+        println!("Adding base template: {key}");
         processed.insert(key.clone());
         sorted_templates.push(key);
     }
@@ -316,7 +316,7 @@ pub fn generate_asset_code(
         // Add them to the final list
         for key in level_templates {
             if let Some(Some(parent)) = template_deps.get(&key) {
-                println!("cargo:warning=Adding child template: {key} (extends {parent})");
+                println!("Adding child template: {key} (extends {parent})");
             }
             processed.insert(key.clone());
             sorted_templates.push(key);
@@ -334,13 +334,13 @@ pub fn generate_asset_code(
         .collect();
     remaining.sort();
     for key in remaining {
-        println!("cargo:warning=Adding unprocessed template: {key}");
+        println!("Adding unprocessed template: {key}");
         sorted_templates.push(key);
     }
 
-    println!("cargo:warning=Final template order:");
+    println!("Final template order:");
     for (idx, template) in sorted_templates.iter().enumerate() {
-        println!("cargo:warning=  {}. {}", idx + 1, template);
+        println!("  {}. {}", idx + 1, template);
     }
 
     // Generate static assets file
@@ -413,7 +413,7 @@ pub fn generate_asset_code(
     }
 
     println!(
-        "cargo:warning=Generated code for {} static assets and {} templates",
+        "Generated code for {} static assets and {} templates",
         static_assets.len(),
         sorted_templates.len()
     );
