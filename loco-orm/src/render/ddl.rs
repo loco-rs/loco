@@ -1634,7 +1634,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 quote(name)
             )]
         }
-        DdlOp::CreateEnum { name, values } if pg => {
+        DdlOp::CreateEnum { name, values, .. } if pg => {
             let list: Vec<String> = values.iter().map(|v| text_literal(v)).collect();
             // Rails' `create_enum` creates the type only when it is not there (a guarded `DO` block).
             let (schema, bare) = split_table_name(name);
@@ -1647,7 +1647,9 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             );
             vec![format!("DO {};", quote::dollar_block(&body))]
         }
-        DdlOp::DropEnum { name, if_exists } if pg => vec![format!(
+        DdlOp::DropEnum {
+            name, if_exists, ..
+        } if pg => vec![format!(
             "DROP TYPE {}{}",
             if *if_exists { "IF EXISTS " } else { "" },
             quote_table(name)
@@ -1768,7 +1770,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 opts.join(", ")
             )]
         }
-        DdlOp::EnableExtension { name } if pg => {
+        DdlOp::EnableExtension { name, .. } if pg => {
             // Rails: `schema.name` is `CREATE EXTENSION IF NOT EXISTS "name" SCHEMA schema`.
             let (schema, ext) = match name.rsplit_once('.') {
                 Some((schema, ext)) => (Some(schema), ext),
@@ -1781,7 +1783,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             )]
         }
         // An extension is unique per database, so a `schema.name` drops by its name.
-        DdlOp::DisableExtension { name, cascade } if pg => vec![format!(
+        DdlOp::DisableExtension { name, cascade, .. } if pg => vec![format!(
             "DROP EXTENSION IF EXISTS {}{}",
             quote(name.rsplit('.').next().unwrap_or(name)),
             if *cascade { " CASCADE" } else { "" }
@@ -1792,6 +1794,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             name,
             if_not_exists,
             force,
+            ..
         } if pg => {
             let mut out = Vec::new();
             if *force {
@@ -1804,7 +1807,9 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             ));
             out
         }
-        DdlOp::DropSchema { name, if_exists } if pg => vec![format!(
+        DdlOp::DropSchema {
+            name, if_exists, ..
+        } if pg => vec![format!(
             "DROP SCHEMA {}{} CASCADE",
             if *if_exists { "IF EXISTS " } else { "" },
             quote(name)
@@ -3173,6 +3178,7 @@ mod golden {
                 DdlOp::CreateEnum {
                     name: s("s.mood"),
                     values: strs(&["a", "b'c"]),
+                    undo: false,
                 },
             ),
             (
@@ -3180,6 +3186,7 @@ mod golden {
                 DdlOp::DropEnum {
                     name: s("mood"),
                     if_exists: true,
+                    undo: false,
                 },
             ),
             (
@@ -3187,6 +3194,7 @@ mod golden {
                 DdlOp::DropEnum {
                     name: s("mood"),
                     if_exists: false,
+                    undo: false,
                 },
             ),
             (
@@ -3254,12 +3262,16 @@ mod golden {
             ),
             (
                 "enable_extension",
-                DdlOp::EnableExtension { name: s("hstore") },
+                DdlOp::EnableExtension {
+                    name: s("hstore"),
+                    undo: false,
+                },
             ),
             (
                 "enable_extension schema",
                 DdlOp::EnableExtension {
                     name: s("s.hstore"),
+                    undo: false,
                 },
             ),
             (
@@ -3267,6 +3279,7 @@ mod golden {
                 DdlOp::DisableExtension {
                     name: s("s.hstore"),
                     cascade: true,
+                    undo: false,
                 },
             ),
             (
@@ -3274,6 +3287,7 @@ mod golden {
                 DdlOp::DisableExtension {
                     name: s("hstore"),
                     cascade: false,
+                    undo: false,
                 },
             ),
             (
@@ -3282,6 +3296,7 @@ mod golden {
                     name: s("s"),
                     if_not_exists: true,
                     force: true,
+                    undo: false,
                 },
             ),
             (
@@ -3290,6 +3305,7 @@ mod golden {
                     name: s("s"),
                     if_not_exists: false,
                     force: false,
+                    undo: false,
                 },
             ),
             (
@@ -3297,6 +3313,7 @@ mod golden {
                 DdlOp::DropSchema {
                     name: s("s"),
                     if_exists: true,
+                    undo: false,
                 },
             ),
             (
@@ -3304,6 +3321,7 @@ mod golden {
                 DdlOp::DropSchema {
                     name: s("s"),
                     if_exists: false,
+                    undo: false,
                 },
             ),
             (

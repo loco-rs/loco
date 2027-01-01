@@ -10,9 +10,11 @@ use std::time::{Duration, Instant};
 
 use loco_orm_macros::boxed;
 
+use super::catalog::Catalog;
 use super::data::{DataStep, Work};
 use super::live::Dependents;
-use super::{plan_entry, Change, Direction, Entry, Migrations, Planned, Schema};
+use super::schema::Op;
+use super::{plan_entry, Change, Direction, Entry, Migrations, Planned, Records, Schema};
 use crate::ast::ddl::{DdlOp, IndexDef};
 use crate::ast::Statement;
 use crate::driver::Row;
@@ -22,6 +24,7 @@ use crate::render::ddl::quote;
 use crate::render::quote::text;
 use crate::types::{Bind, NaiveDateTime, Timestamp};
 
+mod conditional;
 mod import;
 mod stopped;
 pub use import::{ImportedMigration, MigrationImport};
@@ -244,6 +247,20 @@ pub enum Event {
         /// The migration's name, as recorded; empty when none was.
         name: String,
     },
+    /// A migration that is rolled back leaves an object in place. It was to be made with
+    /// `if_not_exists`, or removed with `if_exists`, and nothing says whether the migration did
+    /// that or found it done: the schema was loaded, or the migration ran before this was
+    /// recorded.
+    ObjectLeft {
+        /// The migration's version number.
+        version: i64,
+        /// The migration's name.
+        name: String,
+        /// What was left as it is (`column notes.body`).
+        object: String,
+        /// The warning that says so, in a line.
+        line: String,
+    },
 }
 
 /// What [`Migrator::prepare`] did.
@@ -288,6 +305,8 @@ pub struct Migrator<'a> {
     /// With [`for_one_command`](Self::for_one_command), whether `seaql_migrations` was looked for
     /// and is not there.
     no_old_ledger: Option<Arc<std::sync::atomic::AtomicBool>>,
+    /// It loads a schema dump: nothing is known of how the migrations it names ran.
+    loads: bool,
 }
 
 impl std::fmt::Debug for Migrator<'_> {
@@ -326,7 +345,17 @@ enum Ran {
 
 /// A migration as it will run.
 struct Plan {
+    /// The operations up to the first conditional one after the start, with their statements.
     planned: Vec<Planned>,
+    /// The operations after them: each part is planned when the one before it has run.
+    later: Vec<Vec<Op>>,
+    /// What the migrations and the database say once `planned` has run.
+    catalog: Catalog,
+    /// Going down, the catalog before the migration.
+    before: Option<Catalog>,
+    transactional: bool,
+    /// The ledger keeps what its conditional operations did.
+    kept: bool,
     /// SQLite, which has no lock for a whole run: what was recorded when this was planned.
     seen: Option<BTreeMap<i64, Recorded>>,
     /// Foreign keys are off meanwhile, and checked at the end.
@@ -340,6 +369,28 @@ struct Recorded {
     applied_at: Option<Timestamp>,
     dirty: bool,
     completed_operations: u32,
+    /// What its conditional operations did ([`conditional::COLUMN`]).
+    conditional: Option<String>,
+}
+
+/// What the migrations in `rows` recorded of their conditional operations.
+fn records(rows: &BTreeMap<i64, Recorded>) -> Records {
+    rows.iter()
+        .filter_map(|(version, row)| Some((*version, row.conditional.clone()?)))
+        .collect()
+}
+
+/// What a run of one migration has done so far.
+#[derive(Default)]
+struct Progress {
+    /// Its operations.
+    done: u32,
+    /// The open `say_with_time` blocks.
+    clocks: Vec<Instant>,
+    /// What its conditional operations did.
+    outcomes: Vec<(String, bool)>,
+    /// A SQLite table was rebuilt.
+    rebuilt: bool,
 }
 
 /// The dedicated connection a run holds, with the lock.
@@ -362,6 +413,8 @@ struct Session {
     no_old_ledger: Option<Arc<std::sync::atomic::AtomicBool>>,
     /// Set while one transaction holds the whole run ([`Session::in_one_transaction`]).
     whole: AtomicBool,
+    /// Set once the ledger is seen to have [`conditional::COLUMN`].
+    outcomes: std::sync::OnceLock<()>,
 }
 
 impl Drop for Session {
@@ -509,8 +562,10 @@ fn ledger_ddl(ledger: &str, dialect: Dialect) -> String {
          name varchar(255) NOT NULL, \
          applied_at {applied_type} NOT NULL, \
          dirty boolean NOT NULL DEFAULT {dirty_default}, \
-         completed_operations integer NOT NULL DEFAULT 0)",
-        quote(ledger)
+         completed_operations integer NOT NULL DEFAULT 0, \
+         {} text)",
+        quote(ledger),
+        conditional::COLUMN
     )
 }
 
@@ -519,6 +574,20 @@ fn schema_versions(schema: fn(&mut Schema)) -> Option<Vec<i64>> {
     let mut recording = Schema::default();
     schema(&mut recording);
     recording.versions
+}
+
+/// What is said of an [`Event::ObjectLeft`].
+fn left_line(version: i64, name: &str, object: &str) -> String {
+    format!(
+        "warning: migration {version} {name}: {object} was left as it is. Nothing is recorded of \
+         whether the migration changed it, so undoing that could lose data. Change it by hand if \
+         the migration did."
+    )
+}
+
+/// Whether the statement itself does nothing when there is nothing to do.
+fn guarded(sql: &str) -> bool {
+    sql.contains(" IF NOT EXISTS") || sql.contains(" IF EXISTS ")
 }
 
 fn count(n: usize) -> u32 {
@@ -554,10 +623,15 @@ impl Session {
 
     async fn rows(&self) -> Result<BTreeMap<i64, Recorded>> {
         let table = quote(&self.table);
+        let conditional = if self.keeps_outcomes().await? {
+            conditional::COLUMN
+        } else {
+            "NULL"
+        };
         let rows = self
             .fetch(
                 format!(
-                    "SELECT version, name, applied_at, dirty, completed_operations \
+                    "SELECT version, name, applied_at, dirty, completed_operations, {conditional} \
                      FROM {table} ORDER BY version"
                 ),
                 Vec::new(),
@@ -584,14 +658,15 @@ impl Session {
                         .get_i64(4)?
                         .and_then(|n| u32::try_from(n).ok())
                         .unwrap_or(0),
+                    conditional: row.get_string(5)?,
                 },
             );
         }
         Ok(out)
     }
 
-    /// The error that names the columns of the ledger, when they are not those of a ledger.
-    async fn foreign_ledger(&self) -> Option<Error> {
+    /// The columns of the ledger; none when there is no such table.
+    async fn ledger_columns(&self) -> Result<Vec<String>> {
         let sql = match self.dialect {
             Dialect::Postgres => format!(
                 "SELECT attname::text FROM pg_attribute WHERE attrelid = to_regclass({}) \
@@ -603,11 +678,16 @@ impl Session {
                 text(&self.table)
             ),
         };
-        let rows = self.fetch(sql, Vec::new()).await.ok()?;
-        let columns: Vec<String> = rows
-            .iter()
-            .filter_map(|r| r.get_string(0).ok().flatten())
-            .collect();
+        let mut columns = Vec::new();
+        for row in self.fetch(sql, Vec::new()).await? {
+            columns.extend(row.get_string(0)?);
+        }
+        Ok(columns)
+    }
+
+    /// The error that names the columns of the ledger, when they are not those of a ledger.
+    async fn foreign_ledger(&self) -> Option<Error> {
+        let columns = self.ledger_columns().await.ok()?;
         let whole = [
             "version",
             "name",
@@ -654,6 +734,25 @@ impl Session {
                 Bind::I64(entry.version),
                 Bind::Text(entry.name.clone()),
                 Bind::NaiveDateTime(now),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// Record what the conditional operations of `version` did, or are about to do.
+    async fn set_outcomes(&self, version: i64, outcomes: &[(String, bool)]) -> Result<()> {
+        self.execute_with(
+            format!(
+                "UPDATE {} SET {} = {} WHERE version = {}",
+                quote(&self.table),
+                conditional::COLUMN,
+                self.ph(1),
+                self.ph(2)
+            ),
+            vec![
+                Bind::Text(super::catalog::lines(outcomes)),
+                Bind::I64(version),
             ],
         )
         .await?;
@@ -883,6 +982,7 @@ impl<'a> Migrator<'a> {
             ledger_given: own.configured_ledger().is_some(),
             metadata_given: own.configured_metadata().is_some(),
             no_old_ledger: None,
+            loads: false,
         }
     }
 
@@ -1067,7 +1167,9 @@ impl<'a> Migrator<'a> {
                     // The blank line Rails writes after each migration.
                     log.push(String::new());
                 }
-                Event::Message { line, .. } => log.push(line.clone()),
+                Event::Message { line, .. } | Event::ObjectLeft { line, .. } => {
+                    log.push(line.clone());
+                }
                 _ => {}
             }
         }
@@ -1140,6 +1242,7 @@ impl<'a> Migrator<'a> {
             cancel,
             no_old_ledger: self.no_old_ledger.clone(),
             whole: AtomicBool::new(false),
+            outcomes: std::sync::OnceLock::new(),
         })
     }
 
@@ -1640,6 +1743,7 @@ impl<'a> Migrator<'a> {
             ledger_given: self.ledger_given,
             metadata_given: self.metadata_given,
             no_old_ledger: self.no_old_ledger.clone(),
+            loads: true,
         })
     }
 
@@ -1771,11 +1875,16 @@ impl<'a> Migrator<'a> {
     /// starts with a `-- <version> <name>` line.
     pub fn plan(&self, direction: Direction, dialect: Dialect) -> Result<Vec<String>> {
         let mut entries = self.entries()?;
-        let mut catalog = if direction == Direction::Up || dialect != Dialect::Sqlite {
-            super::catalog::Catalog::default()
-        } else {
-            self.migrations.catalog_before(i64::MAX, true, dialect)?
-        };
+        let all = |records| (self.migrations).catalog_before(i64::MAX, true, dialect, records);
+        let mut catalog = Catalog::default();
+        if direction == Direction::Down {
+            if dialect == Dialect::Sqlite {
+                catalog = all(&Records::new())?;
+            } else if let Ok(all) = all(&Records::new()) {
+                catalog.outcomes_of(all);
+            }
+        }
+        catalog.offline();
         if direction == Direction::Down {
             entries.reverse();
         }
@@ -1789,7 +1898,7 @@ impl<'a> Migrator<'a> {
             out.push(header);
             let before = if direction == Direction::Down {
                 self.migrations
-                    .catalog_before(entry.version, false, dialect)
+                    .catalog_before(entry.version, false, dialect, &Records::new())
                     .ok()
             } else {
                 None
@@ -1816,6 +1925,13 @@ impl<'a> Migrator<'a> {
                 };
                 for (at, sql) in planned.statements.iter().enumerate() {
                     out.extend(steps(at, false));
+                    for (_, object) in planned.unsure.iter().filter(|(i, _)| *i == at) {
+                        if direction == Direction::Down {
+                            out.push(format!("-- {object}: only if this migration did it"));
+                        } else if !guarded(sql) {
+                            out.push(format!("-- {object}: only if there is something to do"));
+                        }
+                    }
                     out.push(sql.clone());
                 }
                 out.extend(steps(total, true));
@@ -1969,14 +2085,17 @@ impl<'a> Migrator<'a> {
         result
     }
 
-    /// The operations of `entry` with their statements, for the database as it is.
-    async fn planned(
+    /// The operations of `entry`, with what the migrations and the database say of the tables
+    /// they are about.
+    async fn recorded_ops(
         &self,
         s: &Session,
         entry: &Entry,
         direction: Direction,
-    ) -> Result<(Vec<Planned>, bool)> {
+        rows: &BTreeMap<i64, Recorded>,
+    ) -> Result<(Vec<Op>, Catalog, Option<Catalog>)> {
         let dialect = s.dialect;
+        let records = records(rows);
         // Irreversible, Unsupported and bad definitions fail here, before any statement.
         let ops = entry.live_ops(&s.conn, direction, dialect).await?;
         if dialect == Dialect::Postgres {
@@ -1984,21 +2103,149 @@ impl<'a> Migrator<'a> {
         }
         let mut catalog = self
             .migrations
-            .catalog_for(entry, direction, &ops, dialect)?;
-        Self::adopt_unknown_tables(s, &ops, &mut catalog).await?;
+            .catalog_for(entry, direction, &ops, dialect, &records)?;
         if dialect == Dialect::Sqlite {
             catalog.read_dependents_live();
         }
-        let before = self.catalog_before_down(entry, direction, dialect);
-        let planned = plan_entry(
+        // Going up there is none; going down, `None` when it cannot be built.
+        let before = (direction == Direction::Down)
+            .then(|| {
+                self.migrations
+                    .catalog_before(entry.version, false, dialect, &records)
+                    .ok()
+            })
+            .flatten();
+        Ok((ops, catalog, before))
+    }
+
+    /// Plan `ops`, which run next, for the database as it is.
+    async fn plan_part(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        ops: &[Op],
+        catalog: &mut Catalog,
+        before: Option<&Catalog>,
+    ) -> Result<Vec<Planned>> {
+        self.ask(s, ops, catalog).await?;
+        Self::adopt_unknown_tables(s, ops, catalog).await?;
+        self.plan_ops(s, entry, ops, catalog, before)
+    }
+
+    fn plan_ops(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        ops: &[Op],
+        catalog: &mut Catalog,
+        before: Option<&Catalog>,
+    ) -> Result<Vec<Planned>> {
+        plan_entry(
             entry,
-            &ops,
-            &mut catalog,
-            before.as_ref(),
-            dialect,
+            ops,
+            catalog,
+            before,
+            s.dialect,
             self.db.foreign_keys_enabled(),
-        )?;
-        Ok((planned, entry.transactional(&ops, dialect)))
+        )
+    }
+
+    /// `entry` with its statements, for the database as it is.
+    async fn planned(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        direction: Direction,
+        seen: Option<BTreeMap<i64, Recorded>>,
+    ) -> Result<Plan> {
+        let rows = match &seen {
+            Some(rows) => Cow::Borrowed(rows),
+            None => Cow::Owned(s.rows().await?),
+        };
+        let (ops, mut catalog, before) = self.recorded_ops(s, entry, direction, &rows).await?;
+        let parts = conditional::parts(&ops, s.dialect);
+        let mut rebuilds = parts.len() > 1
+            && self
+                .plan_ahead(s, entry, &ops, &parts, catalog.clone(), before.as_ref())
+                .await?;
+        let first = &ops[parts[0].clone()];
+        let planned = self
+            .plan_part(s, entry, first, &mut catalog, before.as_ref())
+            .await?;
+        rebuilds |= planned.iter().any(|p| !p.rebuilds.is_empty());
+        Ok(Plan {
+            planned,
+            later: parts[1..]
+                .iter()
+                .map(|at| ops[at.clone()].to_vec())
+                .collect(),
+            catalog,
+            before,
+            transactional: entry.transactional(&ops, s.dialect),
+            kept: direction == Direction::Up
+                && !self.loads
+                && ops
+                    .iter()
+                    .any(|op| super::catalog::asked(op).next().is_some()),
+            fk_off: seen.is_some() && rebuilds,
+            seen,
+        })
+    }
+
+    /// Plan a migration of several parts once before anything runs, so that what is wrong with a
+    /// later one is said first, as far as it can be known. `true` when SQLite may rebuild a table.
+    async fn plan_ahead(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        ops: &[Op],
+        parts: &[std::ops::Range<usize>],
+        mut catalog: Catalog,
+        before: Option<&Catalog>,
+    ) -> Result<bool> {
+        self.ask(s, &ops[parts[0].clone()], &mut catalog).await?;
+        Self::adopt_unknown_tables(s, ops, &mut catalog).await?;
+        let mut rebuilds = ops[parts[1].start..]
+            .iter()
+            .flat_map(|op| &op.steps)
+            .any(super::catalog::may_rebuild);
+        for (at, part) in parts.iter().enumerate() {
+            match self.plan_ops(s, entry, &ops[part.clone()], &mut catalog, before) {
+                Ok(planned) => rebuilds |= planned.iter().any(|p| !p.rebuilds.is_empty()),
+                // The table is read when its turn comes.
+                Err(error) if at > 0 && super::catalog::is_unread(&error) => break,
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(rebuilds)
+    }
+
+    /// The operations of a migration that stopped half way, to describe them: by what it
+    /// recorded, and without asking the database, which has some of them.
+    async fn planned_again(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        direction: Direction,
+        rows: &BTreeMap<i64, Recorded>,
+    ) -> Result<Vec<Planned>> {
+        let (ops, mut catalog, before) = self.recorded_ops(s, entry, direction, rows).await?;
+        if direction == Direction::Up {
+            let row = rows.get(&entry.version);
+            catalog.read_record(row.and_then(|row| row.conditional.as_deref()));
+        }
+        let planned = async {
+            Self::adopt_unknown_tables(s, &ops, &mut catalog).await?;
+            self.plan_ops(s, entry, &ops, &mut catalog, before.as_ref())
+        };
+        Ok(planned.await.unwrap_or_else(|_| {
+            ops.iter()
+                .map(|op| Planned {
+                    description: op.description(),
+                    ..Planned::default()
+                })
+                .collect()
+        }))
     }
 
     /// [`run_entry`](Self::run_entry); `stopped` is set while the migration is recorded as
@@ -2020,8 +2267,8 @@ impl<'a> Migrator<'a> {
             } else {
                 None
             };
-            let (planned, transactional) = match self.planned(s, entry, direction).await {
-                Ok(planned) => planned,
+            let mut plan = match self.planned(s, entry, direction, seen.clone()).await {
+                Ok(plan) => plan,
                 Err(error) => {
                     if s.moved(seen.as_ref()).await? {
                         continue;
@@ -2029,20 +2276,29 @@ impl<'a> Migrator<'a> {
                     return Err(error);
                 }
             };
-            let fk_off = seen.is_some() && planned.iter().any(|p| !p.rebuilds.is_empty());
+            if plan.kept
+                && let Some(error) = s.keep_outcomes().await?
+            {
+                plan.kept = false;
+                self.emit(&Event::Message {
+                    version: entry.version,
+                    line: format!(
+                        "warning: `{}` cannot keep what the conditional operations did, and \
+                         rolling back will leave in place what it cannot decide: {error}",
+                        self.ledger
+                    ),
+                });
+            }
+            let fk_off = plan.fk_off;
             let started = Instant::now();
             if fk_off {
                 s.foreign_keys_off().await?;
             }
-            let plan = Plan {
-                planned,
-                seen,
-                fk_off,
-            };
-            let ran = if transactional {
-                self.run_transactional(s, entry, direction, &plan).await
+            let ran = if plan.transactional {
+                self.run_transactional(s, entry, direction, &mut plan).await
             } else {
-                self.run_dirty(s, entry, direction, &plan, stopped).await
+                self.run_dirty(s, entry, direction, &mut plan, stopped)
+                    .await
             };
             if fk_off {
                 Self::restore_foreign_keys(s, ran.is_ok()).await?;
@@ -2085,22 +2341,6 @@ impl<'a> Migrator<'a> {
             name: entry.name.clone(),
             direction,
         });
-    }
-
-    /// Going down, the catalog before `entry` (`None` when it cannot be built); going up, `None`.
-    fn catalog_before_down(
-        &self,
-        entry: &Entry,
-        direction: Direction,
-        dialect: Dialect,
-    ) -> Option<super::catalog::Catalog> {
-        if direction == Direction::Down {
-            self.migrations
-                .catalog_before(entry.version, false, dialect)
-                .ok()
-        } else {
-            None
-        }
     }
 
     /// A table no migration created (or `execute()` changed) that SQLite has to rebuild, or
@@ -2227,27 +2467,61 @@ impl<'a> Migrator<'a> {
         Ok(())
     }
 
+    /// Run `plan`, each part planned when the one before it has run.
+    async fn run_plan(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        plan: &mut Plan,
+        dirty: bool,
+    ) -> Result<Progress> {
+        let mut progress = Progress::default();
+        self.run_ops(s, entry, plan, dirty, &mut progress).await?;
+        for ops in std::mem::take(&mut plan.later) {
+            let before = plan.before.as_ref();
+            plan.planned = self
+                .plan_part(s, entry, &ops, &mut plan.catalog, before)
+                .await?;
+            self.run_ops(s, entry, plan, dirty, &mut progress).await?;
+        }
+        Ok(progress)
+    }
+
     async fn run_ops(
         &self,
         s: &Session,
         entry: &Entry,
-        planned: &[Planned],
+        plan: &Plan,
         dirty: bool,
+        progress: &mut Progress,
     ) -> Result<()> {
-        let mut clocks = Vec::new();
-        for (i, op) in planned.iter().enumerate() {
-            let index = count(i);
+        for op in &plan.planned {
+            let index = progress.done;
             self.emit(&Event::OperationStarted {
                 version: entry.version,
                 index,
                 description: op.description.clone(),
             });
+            for object in &op.left {
+                self.emit(&Event::ObjectLeft {
+                    version: entry.version,
+                    name: entry.name.clone(),
+                    object: object.clone(),
+                    line: left_line(entry.version, &entry.name, object),
+                });
+            }
+            progress.outcomes.extend(op.outcomes.iter().cloned());
+            progress.rebuilt |= !op.rebuilds.is_empty();
+            if dirty && plan.kept && !op.outcomes.is_empty() {
+                // Before it runs: one that stops half way may have done it.
+                s.set_outcomes(entry.version, &progress.outcomes).await?;
+            }
             let started = Instant::now();
             let mut statements = op.statements.len();
             let mut dependents = Dependents::default();
             for (at, sql) in op.statements.iter().enumerate() {
                 for (_, step) in op.data.iter().filter(|(i, _)| *i == at) {
-                    self.run_step(s, entry, step, &mut clocks).await?;
+                    self.run_step(s, entry, step, &mut progress.clocks).await?;
                 }
                 if let Some(rebuild) = op.rebuilds.iter().find(|r| r.first == at) {
                     dependents = Dependents::of(Erased::new(&s.conn), &rebuild.table).await?;
@@ -2255,6 +2529,9 @@ impl<'a> Migrator<'a> {
                     for sql in dependents.drops() {
                         s.execute(sql).await?;
                     }
+                }
+                for (_, index) in op.added_indexes.iter().filter(|(i, _)| *i == at) {
+                    s.check_index_columns(index).await?;
                 }
                 if let Some(sql) = Self::with_live_names(s, op, at, sql).await? {
                     s.execute(sql.as_ref()).await?;
@@ -2266,11 +2543,12 @@ impl<'a> Migrator<'a> {
                 }
             }
             for (_, step) in op.data.iter().filter(|(i, _)| *i >= op.statements.len()) {
-                self.run_step(s, entry, step, &mut clocks).await?;
+                self.run_step(s, entry, step, &mut progress.clocks).await?;
             }
             let elapsed = started.elapsed();
+            progress.done += 1;
             if dirty {
-                s.set_progress(entry.version, index + 1, true).await?;
+                s.set_progress(entry.version, progress.done, true).await?;
             }
             self.emit(&Event::OperationFinished {
                 version: entry.version,
@@ -2287,7 +2565,7 @@ impl<'a> Migrator<'a> {
         s: &Session,
         entry: &Entry,
         direction: Direction,
-        plan: &Plan,
+        plan: &mut Plan,
     ) -> Result<Ran> {
         s.begin().await?;
         let body = async {
@@ -2300,15 +2578,18 @@ impl<'a> Migrator<'a> {
                 return Ok(Ran::Moved);
             }
             self.emit_started(entry, direction);
-            self.run_ops(s, entry, &plan.planned, false).await?;
+            let progress = self.run_plan(s, entry, plan, false).await?;
             match direction {
                 Direction::Up => {
                     s.insert_row(entry, self.db.now().naive_utc(), false)
                         .await?;
+                    if plan.kept {
+                        s.set_outcomes(entry.version, &progress.outcomes).await?;
+                    }
                 }
                 Direction::Down => s.delete_row(entry.version).await?,
             }
-            if plan.fk_off {
+            if progress.rebuilt {
                 s.foreign_key_check().await?;
             }
             Ok(Ran::Done)
@@ -2330,7 +2611,7 @@ impl<'a> Migrator<'a> {
         s: &Session,
         entry: &Entry,
         direction: Direction,
-        plan: &Plan,
+        plan: &mut Plan,
         stopped: &AtomicBool,
     ) -> Result<Ran> {
         // PostgreSQL's advisory lock keeps every other run away.
@@ -2352,14 +2633,13 @@ impl<'a> Migrator<'a> {
         }
         self.emit_started(entry, direction);
         stopped.store(true, Ordering::Relaxed);
-        self.run_ops(s, entry, &plan.planned, true).await?;
-        if plan.fk_off {
+        let progress = self.run_plan(s, entry, plan, true).await?;
+        if progress.rebuilt {
             s.foreign_key_check().await?;
         }
         match direction {
             Direction::Up => {
-                s.set_progress(entry.version, count(plan.planned.len()), false)
-                    .await?;
+                s.set_progress(entry.version, progress.done, false).await?;
             }
             Direction::Down => s.delete_row(entry.version).await?,
         }

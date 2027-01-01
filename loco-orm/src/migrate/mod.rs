@@ -46,6 +46,7 @@ use std::sync::Arc;
 
 use crate::ast::ddl::{DdlOp, ForeignKeyDef, IndexDef};
 use crate::error::{Dialect, Error, Result};
+use catalog::Decided;
 
 pub use crate::ast::ddl::{ColType, Precision};
 pub use blocks::Reversible;
@@ -414,7 +415,9 @@ impl Migrations {
         &self,
         dialect: Dialect,
     ) -> Result<std::collections::BTreeMap<(String, String), ColType>> {
-        Ok(self.catalog_before(i64::MAX, true, dialect)?.column_types())
+        Ok(self
+            .catalog_before(i64::MAX, true, dialect, &Records::new())?
+            .column_types())
     }
 
     fn entry(&self, version: i64) -> Result<&Entry> {
@@ -443,18 +446,21 @@ impl Migrations {
         version: i64,
         inclusive: bool,
         dialect: Dialect,
+        records: &Records,
     ) -> Result<catalog::Catalog> {
         let mut catalog = catalog::Catalog::default();
         for entry in self.sorted()? {
             if entry.version > version || (!inclusive && entry.version == version) {
                 break;
             }
+            catalog.read_record(records.get(&entry.version).map(String::as_str));
             for op in entry.ops(Direction::Up, Some(dialect))? {
                 for step in &op.steps {
-                    catalog.apply_for(step, dialect);
+                    catalog.replay(&op, step, dialect);
                 }
             }
         }
+        catalog.read_record(None);
         Ok(catalog)
     }
 
@@ -473,28 +479,31 @@ impl Migrations {
         direction: Direction,
         ops: &[Op],
         dialect: Dialect,
+        records: &Records,
     ) -> Result<catalog::Catalog> {
         if ops.iter().all(|op| op.steps.is_empty()) {
             return Ok(catalog::Catalog::default());
         }
-        let mut catalog = self.catalog_before(entry.version, false, dialect)?;
+        let mut catalog = self.catalog_before(entry.version, false, dialect, records)?;
         if direction == Direction::Down {
+            catalog.read_record(records.get(&entry.version).map(String::as_str));
             if ops
                 .iter()
                 .all(|op| op.inverse.is_some() || op.steps.is_empty())
             {
                 for op in ops.iter().rev() {
                     for step in op.inverse.iter().flat_map(|(_, steps)| steps) {
-                        catalog.apply_for(step, dialect);
+                        catalog.replay_inverse(step, dialect);
                     }
                 }
             } else {
                 for op in entry.ops(Direction::Up, Some(dialect))? {
                     for step in &op.steps {
-                        catalog.apply_for(step, dialect);
+                        catalog.replay(&op, step, dialect);
                     }
                 }
             }
+            catalog.read_record(None);
         }
         Ok(catalog)
     }
@@ -505,8 +514,11 @@ impl Migrations {
     }
 }
 
+/// What each migration recorded of its conditional operations (see [`catalog::lines`]), by version.
+type Records = std::collections::BTreeMap<i64, String>;
+
 /// One operation as the dialect runs it: its description and its statements.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 struct Planned {
     description: String,
     statements: Vec<String>,
@@ -521,6 +533,15 @@ struct Planned {
     named_keys: Vec<(usize, ForeignKeyDef)>,
     /// The indexes it drops, the same way, on both databases.
     dropped_indexes: Vec<(usize, IndexDef)>,
+    /// The indexes it adds to a table that is there, the same way (SQLite).
+    added_indexes: Vec<(usize, IndexDef)>,
+    /// Its conditional steps: the object of each, and whether the step has something to do.
+    outcomes: Vec<(String, bool)>,
+    /// What it leaves in place, because nobody knows whether the migration made it.
+    left: Vec<String>,
+    /// Without a database: the objects it may have nothing to do for, each with the index of the
+    /// first statement about it.
+    unsure: Vec<(usize, String)>,
 }
 
 /// The foreign keys `step` removes or validates.
@@ -588,6 +609,69 @@ fn prepared_step(
     }
 }
 
+/// SQLite reads the quoted name of a column that is not there as a text, and makes the index.
+fn index_columns_are_there(step: &DdlOp) -> Result<()> {
+    if let DdlOp::CreateTable { def, indexes, .. } = step {
+        let columns: Vec<_> = def.columns.iter().map(|c| c.name.as_str()).collect();
+        for index in indexes {
+            missing_index_column(index, &columns)?;
+        }
+    }
+    Ok(())
+}
+
+/// The error for an index on a column that is not among `columns`.
+fn missing_index_column(index: &IndexDef, columns: &[&str]) -> Result<()> {
+    if index.expression.is_some() {
+        return Ok(());
+    }
+    let there = |name: &str| columns.iter().any(|c| c.eq_ignore_ascii_case(name));
+    match index.columns.iter().find(|c| !there(c)) {
+        Some(column) => Err(Error::Configuration(format!(
+            "index `{}`: table `{}` has no column `{column}`",
+            index.name, index.table
+        ))),
+        None => Ok(()),
+    }
+}
+
+impl Planned {
+    /// Add the statements of one resolved step.
+    fn push(&mut self, step: &DdlOp, dialect: Dialect) -> Result<()> {
+        let first = self.statements.len();
+        self.statements
+            .extend(crate::render::ddl::render(step, dialect)?);
+        let end = self.statements.len();
+        if dialect == Dialect::Postgres {
+            for fk in named_keys(step) {
+                self.named_keys
+                    .extend((first..end).map(|at| (at, fk.clone())));
+            }
+        }
+        for index in dropped_indexes(step) {
+            self.dropped_indexes
+                .extend((first..end).map(|at| (at, index.clone())));
+        }
+        match step {
+            DdlOp::AddIndex(index) | DdlOp::RemoveIndex(index) => {
+                if dialect == Dialect::Sqlite && matches!(step, DdlOp::AddIndex(_)) {
+                    self.added_indexes.push((first, index.clone()));
+                }
+                if index.concurrently {
+                    self.concurrent_indexes.push(index.name.clone());
+                }
+            }
+            DdlOp::Rebuild { def, .. } => self.rebuilds.push(TableRebuild {
+                table: def.name.clone(),
+                first,
+                end,
+            }),
+            _ => {}
+        }
+        Ok(())
+    }
+}
+
 /// Resolve and render one migration's operations against the catalog.
 ///
 /// `before` is the catalog from before the migration when it is run down: a foreign key a
@@ -603,12 +687,10 @@ fn plan_entry(
 ) -> Result<Vec<Planned>> {
     let mut out = Vec::with_capacity(ops.len());
     for op in ops {
-        let mut statements = Vec::new();
-        let mut rebuilds = Vec::new();
-        let mut data = Vec::new();
-        let mut concurrent_indexes = Vec::new();
-        let mut keys = Vec::new();
-        let mut indexes = Vec::new();
+        let mut planned = Planned {
+            description: op.description(),
+            ..Planned::default()
+        };
         for step in &op.steps {
             if let DdlOp::Data { id } = step {
                 let found = op.data.iter().find(|d| d.id == *id).ok_or_else(|| {
@@ -617,57 +699,55 @@ fn plan_entry(
                         entry.version, entry.name
                     ))
                 })?;
-                data.push((statements.len(), found.clone()));
+                planned.data.push((planned.statements.len(), found.clone()));
                 continue;
             }
-            let Some(step) = prepared_step(step, before, foreign_keys) else {
+            let in_migration = |e| match e {
+                Error::Configuration(message) => Error::Configuration(format!(
+                    "migration {} {}: {message}",
+                    entry.version, entry.name
+                )),
+                other => other,
+            };
+            let Some(prepared) = prepared_step(step, before, foreign_keys) else {
+                if let Some(object) = catalog.not_run(op, step) {
+                    planned.outcomes.push((object, false));
+                }
                 continue;
             };
+            let runs = match catalog.decide(step, catalog::is_asked(op, step)) {
+                Decided::Run => true,
+                Decided::Skip => false,
+                Decided::Recorded(object, acts) => {
+                    planned.outcomes.push((object, acts));
+                    acts
+                }
+                Decided::Leave(object) => {
+                    planned.left.push(object);
+                    false
+                }
+                Decided::Unsure(object) => {
+                    planned.unsure.push((planned.statements.len(), object));
+                    true
+                }
+            };
+            if !runs {
+                catalog::validate(&prepared, dialect, op.long_names).map_err(in_migration)?;
+                continue;
+            }
             let resolved = catalog
-                .resolve_names(&step, dialect, op.long_names)
-                .map_err(|e| match e {
-                    Error::Configuration(message) => Error::Configuration(format!(
-                        "migration {} {}: {message}",
-                        entry.version, entry.name
-                    )),
-                    other => other,
-                })?;
+                .resolve_names(&prepared, dialect, op.long_names)
+                .map_err(in_migration)?;
+            if dialect == Dialect::Sqlite {
+                index_columns_are_there(&prepared).map_err(in_migration)?;
+            }
             let mut flat = Vec::with_capacity(resolved.len());
             flat_steps(resolved, dialect, &mut flat);
             for step in &flat {
-                let first = statements.len();
-                statements.extend(crate::render::ddl::render(step, dialect)?);
-                if dialect == Dialect::Postgres {
-                    for fk in named_keys(step) {
-                        keys.extend((first..statements.len()).map(|at| (at, fk.clone())));
-                    }
-                }
-                for index in dropped_indexes(step) {
-                    indexes.extend((first..statements.len()).map(|at| (at, index.clone())));
-                }
-                if let DdlOp::AddIndex(index) | DdlOp::RemoveIndex(index) = step
-                    && index.concurrently
-                {
-                    concurrent_indexes.push(index.name.clone());
-                }
-                if let DdlOp::Rebuild { def, .. } = step {
-                    rebuilds.push(TableRebuild {
-                        table: def.name.clone(),
-                        first,
-                        end: statements.len(),
-                    });
-                }
+                planned.push(step, dialect)?;
             }
         }
-        out.push(Planned {
-            description: op.description(),
-            statements,
-            rebuilds,
-            data,
-            concurrent_indexes,
-            named_keys: keys,
-            dropped_indexes: indexes,
-        });
+        out.push(planned);
     }
     Ok(out)
 }

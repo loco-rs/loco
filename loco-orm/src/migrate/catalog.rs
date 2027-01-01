@@ -10,6 +10,10 @@ use crate::ast::ddl::{
 };
 use crate::error::{DatabaseError, Dialect, Error, Result};
 
+mod conditional;
+pub(super) use conditional::{acts_on, asked, is_asked, lines, undoes, Decided};
+use conditional::{Outcome, Recorded};
+
 /// The longest identifier a dialect takes, in bytes (Rails `max_identifier_length`:
 /// PostgreSQL 63, SQLite 64).
 #[must_use]
@@ -470,6 +474,43 @@ fn read_tables<'a>(
     out
 }
 
+/// Whether SQLite may rebuild a table for `step`.
+pub(super) fn may_rebuild(step: &DdlOp) -> bool {
+    read_tables(std::iter::once(step), Dialect::Sqlite)
+        .values()
+        .any(|rebuilt| *rebuilt)
+        || matches!(step, DdlOp::AddEnumValue { .. })
+}
+
+/// Planning without a database cannot know what `execute()` left. The runner reads it.
+pub(super) const EXECUTE_CHANGED: &str = "rebuilding a SQLite table that execute() changed in the same migration (give the execute() a migration of its own)";
+
+/// The names that tables have in the database before the steps that rename them.
+#[derive(Default)]
+struct Renamed(BTreeMap<String, String>);
+
+impl Renamed {
+    fn follow(&mut self, step: &DdlOp) {
+        if let DdlOp::RenameTable { from, to, .. } = step {
+            let before = self.0.remove(from).unwrap_or_else(|| from.clone());
+            self.0.insert(to.clone(), before);
+        }
+    }
+
+    fn before(&self, table: String) -> String {
+        self.0.get(&table).cloned().unwrap_or(table)
+    }
+}
+
+/// Whether planning failed on a table that the database has to be read for.
+pub(super) fn is_unread(error: &Error) -> bool {
+    match error {
+        Error::Unsupported { feature, .. } => *feature == EXECUTE_CHANGED,
+        Error::Database(e) => e.message.starts_with("Could not find table"),
+        _ => false,
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Table {
     def: TableDef,
@@ -489,48 +530,17 @@ pub struct Catalog {
     /// The runner reads the views and triggers a SQLite rebuild has to recreate from the
     /// database, so a rebuild is planned without them.
     live_dependents: bool,
-    /// Conditional operations (`if_exists`, `if_not_exists`) that did nothing,
-    /// by object. Their inverse then does nothing either.
-    skipped: BTreeSet<String>,
+    /// What the conditional operations (`if_exists`, `if_not_exists`) did, by object, the last
+    /// one last. Their inverse undoes that.
+    outcomes: BTreeMap<String, Vec<Outcome>>,
+    /// What the migration that is replayed recorded of its own.
+    recorded: Recorded,
+    /// What the database said of the operations planned next: whether they have something to do.
+    facts: BTreeMap<String, bool>,
+    /// Planned without a database.
+    offline: bool,
     /// The operation being resolved is `Migration[7.0]` or older: a derived index name is not shortened.
     legacy_names: bool,
-}
-
-/// The object an index, foreign key or check operation is about, whether the
-/// operation is conditional, and whether it is the inverse of a conditional one.
-fn conditional(op: &DdlOp) -> Option<(String, bool, bool)> {
-    match op {
-        DdlOp::AddIndex(i) | DdlOp::RemoveIndex(i) => {
-            Some((format!("index {}.{}", i.table, i.name), i.if_exists, i.undo))
-        }
-        DdlOp::AddForeignKey(f) | DdlOp::RemoveForeignKey(f) => Some((
-            format!("foreign key {}.{}", f.table, f.name),
-            f.if_exists,
-            f.undo,
-        )),
-        DdlOp::AddCheck { table, check } | DdlOp::RemoveCheck { table, check } => Some((
-            format!("check {table}.{}", check.name),
-            check.if_exists,
-            check.undo,
-        )),
-        DdlOp::CreateTable { def, cond, .. } => {
-            Some((format!("table {}", def.name), cond.skip, cond.undo))
-        }
-        DdlOp::DropTable { name, cond } => Some((format!("table {name}"), cond.skip, cond.undo)),
-        DdlOp::AddColumn {
-            table,
-            column,
-            cond,
-        } => Some((
-            format!("column {table}.{}", column.name),
-            cond.skip,
-            cond.undo,
-        )),
-        DdlOp::RemoveColumn { table, name, cond } => {
-            Some((format!("column {table}.{name}"), cond.skip, cond.undo))
-        }
-        _ => None,
-    }
 }
 
 const fn is_word_byte(b: u8) -> bool {
@@ -707,13 +717,6 @@ impl Catalog {
 
     /// Record one operation's effect.
     pub fn apply(&mut self, op: &DdlOp) {
-        if let Some((object, conditional, false)) = conditional(op) {
-            if conditional && matches!(self.checked(op), Ok(None)) {
-                self.skipped.insert(object);
-            } else {
-                self.skipped.remove(&object);
-            }
-        }
         match op {
             DdlOp::CreateTable { .. }
             | DdlOp::Rebuild { .. }
@@ -813,9 +816,15 @@ impl Catalog {
             }
             // The columns are the query's: the table is not replayed.
             DdlOp::Execute(sql) if ddl_like(sql) => {
+                // These two name the index only, not its table.
+                let upper = sql.to_ascii_uppercase();
+                let (drops, alters) = (upper.contains("DROP INDEX"), upper.contains("ALTER INDEX"));
                 for (name, table) in &mut self.tables {
-                    if mentions(sql, name) {
+                    let named = |i: &IndexDef| mentions(sql, &i.name);
+                    if mentions(sql, name) || (alters && table.indexes.iter().any(named)) {
                         table.tainted = true;
+                    } else if drops {
+                        table.indexes.retain(|i| !named(i));
                     }
                 }
             }
@@ -1063,7 +1072,7 @@ impl Catalog {
     /// `apply` for the operations on enum types and views.
     fn apply_type_op(&mut self, op: &DdlOp) {
         match op {
-            DdlOp::CreateEnum { name, values } => {
+            DdlOp::CreateEnum { name, values, .. } => {
                 self.enums.insert(name.clone(), values.clone());
             }
             DdlOp::DropEnum { name, .. } => {
@@ -1128,13 +1137,7 @@ impl Catalog {
         if let DdlOp::Bulk { table, ops } = op {
             return self.resolve_bulk(table, ops, dialect, long_names);
         }
-        let mut errors = Vec::new();
-        let limit = identifier_limit(dialect);
-        let tables = if long_names { usize::MAX } else { limit };
-        super::schema::validate_with(op, limit, tables, &mut errors);
-        if !errors.is_empty() {
-            return Err(Error::Configuration(errors.join("; ")));
-        }
+        validate(op, dialect, long_names)?;
         let Some(op) = self.checked(&Self::redefined_for(op, dialect))? else {
             return Ok(Vec::new());
         };
@@ -1302,11 +1305,6 @@ impl Catalog {
     /// nothing. `None` is "skip the operation". A removed foreign key takes the name
     /// the table knows it by.
     fn checked(&self, op: &DdlOp) -> Result<Option<DdlOp>> {
-        if let Some((object, _, true)) = conditional(op)
-            && self.skipped.contains(&object)
-        {
-            return Ok(None);
-        }
         let decided = match op {
             DdlOp::RemoveIndex(_) | DdlOp::AddIndex(_) | DdlOp::RenameIndexTo { .. } => {
                 self.checked_index(op)
@@ -1678,7 +1676,9 @@ impl Catalog {
         dialect: Dialect,
     ) -> BTreeMap<String, bool> {
         let mut out = BTreeMap::new();
-        for step in steps {
+        let mut renamed = Renamed::default();
+        for step in steps.filter(|step| !self.idle(step)) {
+            renamed.follow(step);
             // An enum that gets a value rebuilds the tables that use it.
             if let DdlOp::AddEnumValue { name, .. } = step
                 && dialect == Dialect::Sqlite
@@ -1689,7 +1689,7 @@ impl Catalog {
                 );
             }
             for (table, rebuilt) in read_tables(std::iter::once(step), dialect) {
-                *out.entry(table).or_default() |= rebuilt;
+                *out.entry(renamed.before(table)).or_default() |= rebuilt;
             }
         }
         out.retain(|table, _| self.replayed(table).is_none());
@@ -1698,16 +1698,17 @@ impl Catalog {
 
     /// The tables `steps` rebuild on SQLite that the migrations describe. The database may have
     /// more: see [`supplement`](Self::supplement).
-    pub(super) fn known_rebuilds<'a>(
-        &self,
-        steps: impl Iterator<Item = &'a DdlOp> + Clone,
-    ) -> Vec<String> {
-        let mut out: BTreeSet<String> = read_tables(steps.clone(), Dialect::Sqlite)
-            .into_iter()
-            .filter_map(|(table, rebuilt)| rebuilt.then_some(table))
-            .collect();
-        // An enum that gets a value rebuilds the tables that use it.
-        for step in steps {
+    pub(super) fn known_rebuilds<'a>(&self, steps: impl Iterator<Item = &'a DdlOp>) -> Vec<String> {
+        let mut out = BTreeSet::new();
+        let mut renamed = Renamed::default();
+        for step in steps.filter(|step| !self.idle(step)) {
+            renamed.follow(step);
+            for (table, rebuilt) in read_tables(std::iter::once(step), Dialect::Sqlite) {
+                if rebuilt {
+                    out.insert(renamed.before(table));
+                }
+            }
+            // An enum that gets a value rebuilds the tables that use it.
             if let DdlOp::AddEnumValue { name, .. } = step {
                 out.extend(self.users_of_enum(name).map(|(table, _)| table.clone()));
             }
@@ -1835,7 +1836,7 @@ impl Catalog {
     fn known(&self, table: &str) -> Result<&Table> {
         match self.tables.get(table) {
             Some(t) if t.tainted => Err(Error::Unsupported {
-                feature: "rebuilding a SQLite table that execute() changed in the same migration (give the execute() a migration of its own)",
+                feature: EXECUTE_CHANGED,
                 dialect: Dialect::Sqlite,
             }),
             Some(t) => Ok(t),
@@ -2008,6 +2009,19 @@ fn missing(skip: bool, message: String) -> Checked {
 }
 
 /// The steps' names held to the dialect's identifier limit, table names included.
+/// The names and options of `op`, whether or not it has something to do.
+pub(super) fn validate(op: &DdlOp, dialect: Dialect, long_names: bool) -> Result<()> {
+    let mut errors = Vec::new();
+    let limit = identifier_limit(dialect);
+    let tables = if long_names { usize::MAX } else { limit };
+    super::schema::validate_with(op, limit, tables, &mut errors);
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(Error::Configuration(errors.join("; ")))
+    }
+}
+
 fn validate_derived_names(out: &[DdlOp], dialect: Dialect) -> Result<()> {
     let mut errors = Vec::new();
     for step in out {

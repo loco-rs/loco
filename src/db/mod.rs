@@ -600,6 +600,7 @@ pub(crate) fn migrator_of(hooks: AnyApp, db: &Db) -> Migrator<'_> {
             "migration finished"
         ),
         Event::Message { version, line } => tracing::info!(version, "{line}"),
+        Event::ObjectLeft { version, line, .. } => tracing::warn!(version, "{line}"),
         Event::MigrationUnknown { version, name } => tracing::warn!(
             version,
             name = name.as_str(),
@@ -649,7 +650,8 @@ where
 {
     migrator.on_event(move |event| match event {
         loco_orm::migrate::Event::MigrationFinished(applied) => report(&progress_line(applied)),
-        loco_orm::migrate::Event::Message { line, .. } => report(line),
+        loco_orm::migrate::Event::Message { line, .. }
+        | loco_orm::migrate::Event::ObjectLeft { line, .. } => report(line),
         loco_orm::migrate::Event::MigrationUnknown { version, name } => {
             report(&unknown_line(*version, name));
         }

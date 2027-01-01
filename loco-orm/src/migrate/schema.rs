@@ -3244,6 +3244,7 @@ fn extension_op(name: &str, enable: bool, cascade: bool) -> Op {
         },
         vec![DdlOp::EnableExtension {
             name: name.to_owned(),
+            undo: !enable,
         }],
     );
     let off = (
@@ -3254,6 +3255,7 @@ fn extension_op(name: &str, enable: bool, cascade: bool) -> Op {
         vec![DdlOp::DisableExtension {
             name: name.to_owned(),
             cascade,
+            undo: enable,
         }],
     );
     if enable {
@@ -3314,6 +3316,7 @@ fn create_schema_op(name: &str, if_not_exists: bool, force: bool, create: bool) 
             name: name.to_owned(),
             if_not_exists,
             force,
+            undo: if_not_exists && !create,
         }],
     );
     let dropped = (
@@ -3324,6 +3327,7 @@ fn create_schema_op(name: &str, if_not_exists: bool, force: bool, create: bool) 
         vec![DdlOp::DropSchema {
             name: name.to_owned(),
             if_exists: if_not_exists,
+            undo: if_not_exists && create,
         }],
     );
     toggled(name, create, made, dropped)
@@ -4253,7 +4257,10 @@ impl Schema {
                 vec![DdlOp::CreateTable {
                     def,
                     indexes,
-                    cond: Presence::default(),
+                    cond: Presence {
+                        skip: false,
+                        undo: skip,
+                    },
                 }],
             )),
         ));
@@ -5486,10 +5493,12 @@ fn enum_op_with(name: &str, values: Vec<String>, create: bool, if_exists: bool) 
     let created = DdlOp::CreateEnum {
         name: name.to_owned(),
         values,
+        undo: if_exists && !create,
     };
     let dropped = DdlOp::DropEnum {
         name: name.to_owned(),
         if_exists,
+        undo: create,
     };
     toggled(
         name,
@@ -5759,7 +5768,7 @@ fn validate_table_step(
         DdlOp::CreateVirtualTable { name, .. } | DdlOp::DropVirtualTable { name } => {
             check_name(name, errors);
         }
-        DdlOp::EnableExtension { name }
+        DdlOp::EnableExtension { name, .. }
         | DdlOp::DisableExtension { name, .. }
         | DdlOp::DropSchema { name, .. }
         | DdlOp::CreateEnum { name, .. }
@@ -5775,6 +5784,7 @@ fn validate_table_step(
             name,
             if_not_exists,
             force,
+            ..
         } => {
             check_ident(name, errors);
             if *force && *if_not_exists {
