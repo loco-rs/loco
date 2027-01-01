@@ -138,14 +138,14 @@ fn statement(event: &StatementEvent<'_>, print: bool) {
     }
     let ms = event.elapsed().into();
     if recording.is_some() && event.error().is_some() {
-        sql_failed(&event.loggable_sql());
+        sql_failed(&shown(event));
     }
     if recording == Some(Recording::Count) {
         return count_sql(ms);
     }
     let entry = SqlEntry {
         name: event.name().unwrap_or_else(|| "SQL".to_string()),
-        sql: event.loggable_sql().into_owned(),
+        sql: shown(event),
         binds: binds(event),
         ms,
         cached: event.cached(),
@@ -159,6 +159,12 @@ fn statement(event: &StatementEvent<'_>, print: bool) {
     } else {
         tracing::debug!(target: "loco_rs::sql", "  {}", entry.line());
     }
+}
+
+/// The statement without its literals, and without the secrets of the request
+/// that stand where the database reads a name: `"s3cret"` in raw SQL.
+fn shown(event: &StatementEvent<'_>) -> String {
+    super::scrub::values(event.loggable_sql().into_owned())
 }
 
 /// The bound values as Rails prints them, with secrets masked: filtered

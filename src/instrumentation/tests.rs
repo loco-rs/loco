@@ -1707,6 +1707,50 @@ async fn nothing_leaks_in_pretty_development() {
     assert_nothing_leaks(Format::Pretty, Environment::Development).await;
 }
 
+/// A word between double quotes is a name to the database, so it is no literal
+/// of the statement.
+#[tokio::test]
+async fn a_filtered_value_written_as_a_name_is_not_shown() {
+    crate::logger::filter::install(None);
+    let word = "zqheadtailqz";
+    for (format, environment) in [
+        (Format::Rails, Environment::Development),
+        (Format::Json, Environment::Development),
+        (Format::Rails, Environment::Production),
+        (Format::Json, Environment::Production),
+    ] {
+        let ctx = context(format.clone(), environment).await;
+        for accept in ["text/html", "application/json"] {
+            let body = serde_json::json!({ "password": word }).to_string();
+            let request = Request::post("/leak/written/name")
+                .header("content-type", "application/json")
+                .header("accept", accept)
+                .body(Body::from(body))
+                .expect("request");
+            let buffer = Buffer::default();
+            let subscriber = tracing_subscriber::registry()
+                .with(crate::logger::init_layer(buffer.clone(), &format, false))
+                .with(tracing_subscriber::EnvFilter::new(
+                    "loco_rs=debug,loco_orm=debug",
+                ));
+            let guard = tracing::subscriber::set_default(subscriber);
+            let response = leaking_router(&ctx)
+                .oneshot(request)
+                .await
+                .expect("response");
+            assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+            let page = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .expect("body");
+            drop(guard);
+            let page = String::from_utf8_lossy(&page);
+            assert!(!page.contains(word), "{page}");
+            let log = buffer.text();
+            assert!(!log.contains(word), "{log}");
+        }
+    }
+}
+
 /// Raw SQL and texts that hold a password as it was sent.
 async fn written_in(
     axum::extract::Path(place): axum::extract::Path<String>,
@@ -1718,6 +1762,7 @@ async fn written_in(
         "like" => format!("SELECT nope FROM notes WHERE title LIKE '%{password}%' LIMIT 5"),
         "debug" => format!("SELECT nope FROM notes WHERE title = {password:?}"),
         "bare" => format!("SELECT nope FROM notes ORDER BY {password}"),
+        "name" => format!("SELECT \"{password}\".x, \"{password}\" FROM notes"),
         _ => format!("SELECT nope FROM notes WHERE title = 'first' AND secret_code = '{password}'"),
     };
     if place == "text" {
