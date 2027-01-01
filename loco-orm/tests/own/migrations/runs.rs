@@ -247,6 +247,11 @@ async fn preparing_a_database_with_foreign_tables_is_refused() {
             matches!(&refused, Error::UnrecordedDatabase { tables, .. } if tables == &["strangers"]),
             "{refused:?}"
         );
+        let left = raw::query::<(i64,)>("SELECT count(*) FROM schema_migrations")
+            .one()
+            .on(&db)
+            .await;
+        assert!(left.is_err(), "a refusal creates no table");
         migrator
             .prepare(None, &["known", "strangers"])
             .await
@@ -387,6 +392,28 @@ async fn a_reset_drops_every_table_and_view() {
             assert!(left.is_err(), "{:?}: {gone} stayed", db.dialect());
         }
     }
+}
+
+#[tokio::test]
+async fn a_reset_drops_a_partitioned_table() {
+    let Some(db) = pg("own_mg_reset_partitioned").await else {
+        return;
+    };
+    let migrator = Migrator::new(
+        &db,
+        Migrations::new().add(
+            1,
+            "events",
+            F(|s| {
+                s.execute("CREATE TABLE events (id bigint, at date NOT NULL) PARTITION BY RANGE (at)");
+                s.execute("CREATE TABLE events_old PARTITION OF events FOR VALUES FROM ('2026-01-01') TO ('2027-01-01')");
+            }),
+        ),
+    );
+    migrator.up().await.unwrap();
+    run(&db, "INSERT INTO events VALUES (1, '2026-02-02')").await;
+    assert_eq!(migrator.reset().await.unwrap().len(), 1);
+    assert_eq!(number(&db, "SELECT count(*) FROM events").await, 0);
 }
 
 /// An imported migration that got another name since is still known by its version.

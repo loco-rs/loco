@@ -83,10 +83,7 @@ pub fn schema(s: &mut Schema) {
         t.index(["tag_id", "book_id"]).name("index_books_tags_on_tag_id_and_book_id").unique();
     });
 
-    s.create_table("copied", |t| {
-        t.integer("id").null();
-        t.text("name").null();
-    });
+    s.execute("CREATE TABLE copied(id INT,name TEXT)");
 
     s.create_table("countries", |t| {
         t.string("iso").limit(2).primary_key();

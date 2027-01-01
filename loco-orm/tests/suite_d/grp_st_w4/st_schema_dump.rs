@@ -49,8 +49,9 @@ async fn sqlite_keeps_unique_constraints() {
     let (_, text) = dump(
         &db,
         &[
-            "CREATE TABLE u (id INTEGER PRIMARY KEY, a VARCHAR(5) UNIQUE, b TEXT, c TEXT, \
-           UNIQUE (b, c), CONSTRAINT named UNIQUE (c))",
+            "CREATE TABLE u (id INTEGER PRIMARY KEY, a VARCHAR(5) UNIQUE, c TEXT, \
+           CONSTRAINT named UNIQUE (c))",
+            "CREATE TABLE v (id INTEGER PRIMARY KEY, b TEXT, c TEXT, UNIQUE (b, c))",
         ],
     )
     .await;
@@ -58,7 +59,7 @@ async fn sqlite_keeps_unique_constraints() {
     has(&text, "t.text(\"c\").null().unique();");
     has(
         &text,
-        "t.index([\"b\", \"c\"]).name(\"index_u_on_b_and_c\").unique();",
+        "s.execute(\"CREATE TABLE v (id INTEGER PRIMARY KEY, b TEXT, c TEXT, UNIQUE (b, c))\");",
     );
 }
 

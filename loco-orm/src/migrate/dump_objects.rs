@@ -540,6 +540,15 @@ impl Scope<'_> {
                  WHERE c.relkind IN ('r', 'p') AND ((k.contype = 'c' AND k.connoinherit) OR (k.contype = 'f' AND \
                    (k.confmatchtype = 'f' OR to_jsonb(k) ->> 'confdelsetcols' IS NOT NULL)))"
             ),
+            // The DSL names no primary key, and PostgreSQL calls it `<table>_pkey`.
+            format!(
+                "'primary key', k.conname::text, 'ALTER TABLE ' || {table} || ' RENAME CONSTRAINT ' || \
+                 quote_ident(c.relname || '_pkey') || ' TO ' || quote_ident(k.conname) \
+                 {from} JOIN pg_constraint k ON k.conrelid = c.oid AND k.contype = 'p' \
+                 WHERE c.relkind IN ('r', 'p') AND k.conname <> c.relname || '_pkey' \
+                   AND octet_length(c.relname) <= 58 AND NOT EXISTS (SELECT 1 FROM pg_class o \
+                     WHERE o.relnamespace = c.relnamespace AND o.relname = c.relname || '_pkey')"
+            ),
             format!("'unlogged', c.relname::text, '' {from} WHERE c.relkind IN ('r', 'p') AND c.relpersistence = 'u'"),
             format!(
                 "'column', c.relname || '.' || a.attname, \
@@ -589,6 +598,13 @@ impl Scope<'_> {
                  quote_ident((SELECT i.relname FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid \
                               WHERE x.indrelid = c.oid AND x.indisreplident)) END \
                  {from} WHERE c.relkind IN ('r', 'p') AND c.relreplident <> 'd'"
+            ),
+            format!(
+                "'clustered index', i.relname::text, 'ALTER ' || \
+                 CASE c.relkind WHEN 'm' THEN 'MATERIALIZED VIEW ' ELSE 'TABLE ' END || {table} || \
+                 ' CLUSTER ON ' || quote_ident(i.relname) \
+                 {from} JOIN pg_index x ON x.indrelid = c.oid AND x.indisclustered \
+                 JOIN pg_class i ON i.oid = x.indexrelid"
             ),
             format!(
                 "'statistics', e.stxname::text, regexp_replace(pg_get_statisticsobjdef(e.oid), '^(CREATE STATISTICS )', E'\\\\1\\x01') \
@@ -651,7 +667,7 @@ impl Scope<'_> {
                JOIN pg_namespace n ON n.oid = c.relnamespace WHERE {dumped} AND c.relkind = 'm' \
                UNION ALL SELECT c.relname::text, 'pg_constraint'::regclass::oid, k.oid, 0 FROM pg_constraint k \
                JOIN pg_class c ON c.oid = k.conrelid \
-               JOIN pg_namespace n ON n.oid = c.relnamespace WHERE {dumped} AND k.contype IN ('c', 'u', 'x') \
+               JOIN pg_namespace n ON n.oid = c.relnamespace WHERE {dumped} AND k.contype IN ('c', 'u', 'x', 'p') \
                UNION ALL SELECT c.relname::text, 'pg_trigger'::regclass::oid, t.oid, 0 FROM pg_trigger t \
                JOIN pg_class c ON c.oid = t.tgrelid \
                JOIN pg_namespace n ON n.oid = c.relnamespace WHERE {dumped} \

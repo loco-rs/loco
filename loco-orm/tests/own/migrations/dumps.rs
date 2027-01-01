@@ -248,3 +248,67 @@ async fn a_schema_with_virtual_tables_replaces_one_that_has_them() {
         .unwrap();
     assert_eq!(db.schema().tables().await.unwrap(), before);
 }
+
+#[tokio::test]
+async fn sqlite_keeps_a_table_the_dsl_would_make_another_way() {
+    for statement in [
+        "CREATE TABLE odd (id INTEGER PRIMARY KEY, a text, b text, UNIQUE (a, b))",
+        "CREATE TABLE odd (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL UNIQUE, a text)",
+        "CREATE TABLE odd (id INTEGER PRIMARY KEY DESC, a text)",
+        "CREATE TABLE odd (a text, b text, PRIMARY KEY (a, b DESC))",
+        "CREATE TABLE odd (id INT PRIMARY KEY, a text)",
+        "CREATE TABLE odd (id INTEGER PRIMARY KEY, a nvarchar(20))",
+        "CREATE TABLE odd (id INTEGER PRIMARY KEY, a CLOB)",
+        "CREATE TABLE odd (id INTEGER PRIMARY KEY, a numeric(8,2))",
+    ] {
+        let db = sqlite().await;
+        super::run(&db, statement).await;
+        let text = dump(&db).await;
+        assert!(
+            text.contains(&format!("s.execute(\"{statement}\");")),
+            "{text}"
+        );
+    }
+    let db = sqlite().await;
+    super::run(
+        &db,
+        "CREATE TABLE plain (id INTEGER PRIMARY KEY, a varchar(20) UNIQUE, \
+         \"desc\" text CHECK (\"desc\" <> 'desc'), n decimal(8,2))",
+    )
+    .await;
+    let text = dump(&db).await;
+    assert!(text.contains(r#"s.create_table("plain""#), "{text}");
+}
+
+/// The names, comments and defaults that loading a dump would otherwise change.
+#[tokio::test]
+async fn postgres_keeps_what_hangs_on_a_primary_key() {
+    let Some(db) = pg("mg_dump_primary_key").await else {
+        return;
+    };
+    up(&db, 1, |s| {
+        s.create_table("rates", |t| {
+            t.id();
+            t.array("steps", |e| _ = e.decimal(6, 2));
+            t.integer("n");
+            t.index("n").name("by_n");
+        });
+        s.execute("ALTER TABLE rates ALTER steps SET DEFAULT '{}'::numeric(6,2)[]");
+        s.execute("ALTER TABLE rates RENAME CONSTRAINT rates_pkey TO rate_key");
+        s.execute("COMMENT ON CONSTRAINT rate_key ON rates IS 'the key'");
+        s.execute("ALTER TABLE rates CLUSTER ON by_n");
+    })
+    .await
+    .unwrap();
+    let text = dump(&db).await;
+    let mut from = 0;
+    for call in [
+        "default_sql(\"'{}'::numeric(6,2)[]\")",
+        "ALTER TABLE rates RENAME CONSTRAINT rates_pkey TO rate_key",
+        "ALTER TABLE rates CLUSTER ON by_n",
+        "COMMENT ON CONSTRAINT rate_key on rates",
+    ] {
+        let at = text[from..].find(call);
+        from += at.unwrap_or_else(|| panic!("{call}\n{text}"));
+    }
+}

@@ -15,16 +15,21 @@ async fn a_new_database_is_looked_at_in_one_transaction() {
         let done = Migrator::new(&db, one).prepare(None, &[]).await.unwrap();
         assert_eq!(done.applied.len(), 1);
         let sent = sent.all();
-        let ledger = sent
+        // What is read before the ledger is created: whether it is there, and the tables.
+        let created = sent
             .iter()
-            .position(|s| s.starts_with("SELECT version, name"));
-        let at = ledger.unwrap();
-        // The ledger, the tables, and what is sent around the two.
-        let around = [&sent[at - 1], &sent[at + 2]];
-        let one = around == ["BEGIN", "ROLLBACK"];
-        assert_eq!(one, db.dialect() == Dialect::Sqlite, "{sent:?}");
-        let any = around.iter().any(|s| *s == "BEGIN" || *s == "ROLLBACK");
-        assert_eq!(any, one, "{sent:?}");
+            .position(|s| s.starts_with("CREATE TABLE") && s.contains("schema_migrations"));
+        let before = &sent[..created.unwrap()];
+        let begin = before.iter().position(|s| *s == "BEGIN");
+        let end = before.iter().position(|s| *s == "ROLLBACK");
+        if db.dialect() == Dialect::Sqlite {
+            let (begin, end) = (begin.unwrap(), end.unwrap());
+            assert_eq!(end - begin, 3, "{sent:?}");
+            assert!(sent[begin + 1].contains("type = 'table'"), "{sent:?}");
+            assert!(sent[begin + 2].contains("'view'"), "{sent:?}");
+        } else {
+            assert_eq!((begin, end), (None, None), "{sent:?}");
+        }
         db.close().await;
     }
 }

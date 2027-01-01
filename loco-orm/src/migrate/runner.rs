@@ -393,7 +393,8 @@ fn millis(d: Duration) -> i64 {
 }
 
 /// An object an extension created, or one PostgreSQL made for another (the functions of a range
-/// type): it goes with that and cannot be dropped alone.
+/// type): it goes with that and cannot be dropped alone. A partitioned table has such a row for
+/// each column of its key (`objsubid`), which says nothing of the table.
 macro_rules! not_of_extension {
     ($catalog:literal, $oid:literal) => {
         concat!(
@@ -401,7 +402,7 @@ macro_rules! not_of_extension {
             $catalog,
             "'::regclass AND d.objid = ",
             $oid,
-            " AND d.deptype IN ('e', 'i'))"
+            " AND d.objsubid = 0 AND d.deptype IN ('e', 'i'))"
         )
     };
 }
@@ -1046,10 +1047,7 @@ impl<'a> Migrator<'a> {
             Ok(()) => Ok(session),
             Err(e) => {
                 session.release().await;
-                Err(match e {
-                    Error::LockTimeout | Error::StatementTimeout { .. } => Error::MigrationLocked,
-                    e => e,
-                })
+                Err(e)
             }
         }
     }
@@ -1057,13 +1055,20 @@ impl<'a> Migrator<'a> {
     /// Create the ledger table unless it is there: PostgreSQL refuses `CREATE TABLE IF NOT
     /// EXISTS` to a role that may not create tables, whether or not there is one to create.
     async fn ensure_ledger(&self, session: &Session) -> Result<()> {
-        session.refuse_unimported(&self.metadata).await?;
-        if !session.has_ledger().await? {
-            session
-                .execute(ledger_ddl(&self.ledger, session.dialect))
-                .await?;
+        let ensured = async {
+            session.refuse_unimported(&self.metadata).await?;
+            if !session.has_ledger().await? {
+                session
+                    .execute(ledger_ddl(&self.ledger, session.dialect))
+                    .await?;
+            }
+            Ok(())
         }
-        Ok(())
+        .await;
+        ensured.map_err(|e| match e {
+            Error::LockTimeout | Error::StatementTimeout { .. } => Error::MigrationLocked,
+            e => e,
+        })
     }
 
     /// A connection of its own that holds the lock; nothing in the database has changed.
@@ -1471,7 +1476,9 @@ impl<'a> Migrator<'a> {
             }
         };
         let entries = self.entries()?;
-        self.with_session(async |s| {
+        // The ledger is created after the refusals, which change nothing.
+        self.with_unchecked_session(async |s| {
+            s.refuse_unimported(&self.metadata).await?;
             let (first, tables) = self.found(s, own_tables).await?;
             let mut from_schema = false;
             if first {
@@ -1490,9 +1497,11 @@ impl<'a> Migrator<'a> {
                                 .to_owned(),
                         ));
                     }
+                    self.ensure_ledger(s).await?;
                     from_schema = !loader.up_in(s, i64::MAX, None).await?.is_empty();
                 }
             }
+            self.ensure_ledger(s).await?;
             let applied = self.up_in(s, i64::MAX, None).await?;
             Ok(Prepared {
                 // On SQLite another process can have set the database up since `rows` was read.
@@ -1513,7 +1522,7 @@ impl<'a> Migrator<'a> {
             s.execute("BEGIN").await?;
         }
         let read = async {
-            if s.rows().await?.is_empty() {
+            if s.rows_if_any().await?.is_empty() {
                 Ok((true, self.user_tables(s, own).await?))
             } else {
                 Ok((false, Vec::new()))

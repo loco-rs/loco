@@ -672,6 +672,10 @@ const PG_VALUE_TYPES: &[(&str, &str)] = &[
 
 fn pg_default(raw: &str, ty: &DumpType) -> DumpDefault {
     let mut text = raw.trim();
+    // `'{}'::numeric(6,2)[]`: a cast that says more than the column's type would.
+    if text.ends_with(")[]") {
+        return DumpDefault::Sql(text.to_owned());
+    }
     // `(0)::bigint`, `(-1)::integer`: a number the server cast.
     if let Some(inner) = text
         .strip_prefix('(')
@@ -1701,14 +1705,43 @@ fn bare(sql: &str) -> String {
     bare
 }
 
+/// Whether a declared SQLite type is one the DSL writes by another name (`int`, `nvarchar(20)`).
+fn sqlite_alias(text: &str) -> bool {
+    let lower = text.trim().to_ascii_lowercase();
+    let base = lower.split('(').next().unwrap_or(&lower).trim();
+    matches!(
+        base,
+        "int"
+            | "mediumint"
+            | "tinyint"
+            | "bool"
+            | "double precision"
+            | "numeric"
+            | "number"
+            | "character varying"
+            | "nvarchar"
+            | "character"
+            | "clob"
+            | "binary"
+            | "varbinary"
+            | "timestamp"
+    ) || lower == "char"
+}
+
 /// Whether the DSL has no way to say what a SQLite `CREATE TABLE` (without comments) does: `STRICT`,
-/// `WITHOUT ROWID`, an `ON CONFLICT` clause.
+/// `WITHOUT ROWID`, an `ON CONFLICT` clause, a key with a `DESC` column.
 fn sqlite_only(sql: &str) -> bool {
     let after = sql.rsplit(')').next().unwrap_or_default();
     if !after.trim().is_empty() {
         return true;
     }
     let bare = bare(sql);
+    if bare
+        .split(|c: char| !c.is_alphanumeric() && c != '_')
+        .any(|w| w.eq_ignore_ascii_case("desc"))
+    {
+        return true;
+    }
     let words: Vec<&str> = bare.split_whitespace().collect();
     words.windows(2).any(|w| {
         w[0].eq_ignore_ascii_case("on")
@@ -1875,10 +1908,9 @@ impl SchemaDump {
                     .collect(),
                 ..SqliteTable::default()
             };
-            let mut odd = table
-                .columns
-                .iter()
-                .any(|c| matches!(sqlite_type(&c.sql_type), DumpType::Other(_)));
+            let mut odd = table.columns.iter().any(|c| {
+                sqlite_alias(&c.sql_type) || matches!(sqlite_type(&c.sql_type), DumpType::Other(_))
+            });
             for (_, _, columns) in uniques.iter().filter(|(t, ..)| *t == table.name) {
                 // `UNIQUE (name COLLATE NOCASE)` on a column that compares another way.
                 odd |= columns.iter().any(|(name, collation)| {
@@ -1890,6 +1922,8 @@ impl SchemaDump {
                         .unwrap_or("BINARY");
                     !own.eq_ignore_ascii_case(collation)
                 });
+                // `t.index(..).unique()` is an index, not a constraint; `t.id()` takes no options.
+                odd |= !matches!(columns.as_slice(), [(one, _)] if takes_options(table, one));
                 read.uniques
                     .push(columns.iter().map(|(name, _)| name.clone()).collect());
             }
@@ -2426,14 +2460,7 @@ impl SchemaDump {
             column_checks: HashMap::new(),
             inline_checks: HashSet::new(),
         };
-        let key = table.primary_key();
-        // `t.id()` takes no options.
-        let plain = |name: &str| {
-            table
-                .columns
-                .iter()
-                .any(|c| c.name == name && !(c.primary_key && c.identity && key.len() == 1))
-        };
+        let plain = |name: &str| takes_options(table, name);
         for (i, column) in &sqlite.column_checks {
             let Some(check) = table.checks.get(*i).filter(|_| plain(column)) else {
                 continue;
@@ -2461,6 +2488,15 @@ impl SchemaDump {
         }
         text
     }
+}
+
+/// Whether the column is written with options: `t.id()` takes none.
+fn takes_options(table: &DbTable, name: &str) -> bool {
+    let one_key = table.primary_key().len() == 1;
+    table
+        .columns
+        .iter()
+        .any(|c| c.name == name && !(c.primary_key && c.identity && one_key))
 }
 
 /// One thing the dump creates, by its place in the list it is in.
