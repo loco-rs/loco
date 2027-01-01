@@ -58,7 +58,7 @@ In code, by dotted name: `ctx.credential("smtp.password")` or
 The keys under `active_record_encryption` encrypt database columns. Any other
 name there, or a misspelling of the block's own name, stops the app. Production
 does not start with a `primary_key` or `deterministic_key` that is short (under
-32 characters) or a placeholder, nor with such a `LOCO_MASTER_KEY`. To replace a
+32 characters) or a common placeholder, nor with such a `LOCO_MASTER_KEY`. To replace a
 key, see [Rotate encryption keys](/docs/how-to/rotate-encryption-keys).
 
 ## Seeing the config without the secrets

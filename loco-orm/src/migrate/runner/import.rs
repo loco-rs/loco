@@ -406,7 +406,8 @@ impl Migrator<'_> {
     }
 
     /// Record the migrations `SeaORM` applied (`seaql_migrations`) in `schema_migrations`, in one
-    /// transaction, with the time `SeaORM` applied each. No other table is written, and
+    /// transaction, with the time `SeaORM` applied each, and the environment in
+    /// `ar_internal_metadata` when none is stored. No other table is written, and
     /// `seaql_migrations` stays. A migration already recorded is left as it is, so running it
     /// again changes nothing.
     ///
@@ -456,6 +457,14 @@ impl Migrator<'_> {
             if self.metadata.get(&s.conn, IMPORTED).await?.as_ref() != Some(&names) {
                 self.metadata.create_table(&s.conn).await?;
                 self.metadata.set(&s.conn, IMPORTED, &names).await?;
+            }
+            // Without a mark, a test run would take the database for one it may empty.
+            if let Some(environment) = &self.environment
+                && self.metadata.get(&s.conn, "environment").await?.is_none()
+            {
+                self.metadata
+                    .record_environment(&s.conn, environment, &[])
+                    .await?;
             }
         }
         if import.imported.is_empty() {

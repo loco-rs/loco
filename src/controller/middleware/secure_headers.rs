@@ -267,7 +267,7 @@ impl SecureHeader {
     /// Applies the preset headers and any custom overrides. Their text stays
     /// for the life of the process: a copy of static text counts nothing,
     /// where the copies of shared text all count in one place.
-    fn as_headers(&self) -> Result<Vec<(HeaderName, HeaderValue)>> {
+    pub(crate) fn as_headers(&self) -> Result<Vec<(HeaderName, HeaderValue)>> {
         let mut pairs = BTreeMap::new();
         if let Some(overrides) = &self.overrides {
             for (key, value) in overrides {

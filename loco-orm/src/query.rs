@@ -5726,6 +5726,10 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// The first row matching `condition`, else a row created from `new` (the scope of
     /// the query and `condition`'s equalities fill the rest); `true` when created
     /// (Rails `find_or_create_by`).
+    ///
+    /// Give the columns of `condition` a unique index: without one, callers at the same time can
+    /// each create a row. With an index and a `uniqueness` rule as well, such a caller can get
+    /// `Error::Validation`.
     pub async fn find_or_create_by<E, N, C, I>(
         self,
         condition: C,

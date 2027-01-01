@@ -2038,7 +2038,7 @@ These only with the feature named after them:
 
 - `const` **DEFAULT_ENVIRONMENT**
 - `enum` **Environment** — Application environment
-- `fn` **resolve_from_env**`() -> String` — The environment name from `LOCO_ENV`, `RAILS_ENV` or `NODE_ENV`
+- `fn` **resolve_from_env**`() -> String` — The environment name from `LOCO_ENV`, `RAILS_ENV`, `RACK_ENV` or
 
 ### `Environment`
 

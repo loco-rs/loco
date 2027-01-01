@@ -585,11 +585,9 @@ async fn answers(db: &Db, p: &P) -> String {
 }
 
 #[tokio::test]
+#[ignore = "writes the file that tests/qgen/run.sh compares with Active Record; that script runs it"]
 async fn dump_trees_for_activerecord() {
-    let Ok(path) = std::env::var("QGEN_DUMP") else {
-        eprintln!("qgen: QGEN_DUMP is not set; nothing dumped");
-        return;
-    };
+    let path = std::env::var("QGEN_DUMP").expect("QGEN_DUMP names the file to write");
     let sqlite = Db::connect("sqlite::memory:").await.unwrap();
     seed(&sqlite, Dialect::Sqlite).await;
     let pg = match crate::common::pg_test_url() {

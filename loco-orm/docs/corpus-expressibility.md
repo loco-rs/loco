@@ -368,7 +368,7 @@ Classes:
 
 ## legacy
 
-43 steps: 42 A, 0 R, 1 G.
+43 steps: 43 A, 0 R, 0 G.
 
 | Step | Name | Class | Loco API |
 |---|---|:-:|---|

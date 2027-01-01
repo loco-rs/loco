@@ -20,11 +20,9 @@ const MIN_VARIETY: usize = 8;
 
 /// Words of a secret that somebody wrote, without case and punctuation.
 /// Random text does not contain them.
-const PLACEHOLDERS: [&str; 19] = [
+const PLACEHOLDERS: [&str; 25] = [
     "changeme",
     "changethis",
-    "replaceme",
-    "replacethis",
     "placeholder",
     "donotuse",
     "development",
@@ -35,12 +33,23 @@ const PLACEHOLDERS: [&str; 19] = [
     "supersecret",
     "password",
     "example",
-    "replacewith",
     "secretkey",
     "sessionsecret",
     "jwtsecret",
     "thisisa",
+    "replace",
+    "generate",
+    "openssl",
+    "mysecret",
+    "yourkey",
+    "fillmein",
+    "setthis",
+    "qwerty",
+    "asdfgh",
 ];
+
+/// The marks around what a shell or a template would have filled in, had it run.
+const BLANKS: [(&str, char); 4] = [("$(", ')'), ("${", '}'), ("{{", '}'), ("%(", ')')];
 
 const GENERATE: &str = "Generate one with `openssl rand -hex 64`";
 
@@ -141,8 +150,29 @@ pub fn problems(config: &Config) -> Vec<String> {
                  hosts in server.hosts, or {any_host}."
             ));
         }
-        _ => {}
+        Some(hosts) => problems.extend(
+            hosts
+                .iter()
+                .filter_map(|entry| host_authorization::entry_problem(entry)),
+        ),
+        None => {}
     }
+
+    // Each fails where the middleware is built too, in any environment.
+    let middlewares = &config.server.middlewares;
+    let headers = middlewares.secure_headers.as_ref();
+    problems.extend(
+        headers
+            .filter(|headers| headers.enable)
+            .and_then(|headers| headers.as_headers().err())
+            .map(|err| err.to_string()),
+    );
+    let cors = middlewares.cors.as_ref();
+    problems.extend(
+        cors.filter(|cors| cors.enable)
+            .and_then(|cors| cors.cors().err())
+            .map(|err| err.to_string()),
+    );
     problems
 }
 
@@ -150,13 +180,14 @@ pub fn problems(config: &Config) -> Vec<String> {
 /// starts with them, and says so.
 pub fn warnings(config: &Config) -> Vec<String> {
     let mut warnings = Vec::new();
-    let any = |hosts: &Vec<String>| hosts.iter().any(|host| host.trim() == "*");
-    if config.server.hosts.as_ref().is_some_and(any) {
-        warnings.push(
-            "every Host header is accepted: `server.hosts` lists `*`. List the app's hosts \
-             instead, unless a proxy in front of it checks the header."
-                .to_string(),
-        );
+    for host in config.server.hosts.iter().flatten() {
+        if let Some(effect) = host_authorization::too_wide(host) {
+            warnings.push(format!(
+                "{effect}: `server.hosts` lists `{}`. List the app's hosts instead, unless a \
+                 proxy in front of it checks the header.",
+                host.trim()
+            ));
+        }
     }
 
     // Another site can use a session cookie, not a token.
@@ -245,16 +276,65 @@ fn weakness(secret: &str, development: &DevelopmentSecrets) -> Option<String> {
             .to_string()
     } else if development.0.contains(secret) {
         "is the secret of the development or test config, which is not secret".to_string()
-    } else if PLACEHOLDERS.iter().any(|word| words.contains(word)) {
+    } else if left_unfilled(secret) {
+        "is text that a shell or a template should have filled in".to_string()
+    } else if PLACEHOLDERS.iter().any(|word| words.contains(word)) || says_todo(secret) {
         "is a placeholder or a development secret, not a random one".to_string()
     } else if secret.chars().count() < MIN_SECRET {
         format!("is shorter than {MIN_SECRET} characters")
     } else if variety < MIN_VARIETY || repeats(secret) {
         "repeats a few characters, so it is easy to guess".to_string()
+    } else if counts_up(secret) {
+        "is mostly characters in order, such as `abcdef` or `123456`, so it is easy to guess"
+            .to_string()
     } else {
         return None;
     };
     Some(problem)
+}
+
+/// Whether `secret` is a command or a variable that nothing filled in, such as
+/// `$(openssl rand -hex 64)`, `${SECRET}` or `<your key>`. A random password can
+/// hold the punctuation, so there has to be a name inside it.
+fn left_unfilled(secret: &str) -> bool {
+    let named = |rest: &str, closing: char| {
+        let Some((inside, _)) = rest.split_once(closing) else {
+            return false;
+        };
+        let inside = inside.trim();
+        inside.chars().take_while(char::is_ascii_alphabetic).count() >= 3
+            && inside
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || " _-./:|'\"".contains(c))
+    };
+    BLANKS.iter().any(|(opening, closing)| {
+        secret
+            .match_indices(opening)
+            .any(|(at, _)| named(&secret[at + opening.len()..], *closing))
+    }) || (secret.starts_with('<') && secret.ends_with('>'))
+}
+
+/// Whether one of the words of `secret` is `todo` or the like. They are too
+/// short to look for inside random text.
+fn says_todo(secret: &str) -> bool {
+    secret
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| {
+            ["todo", "fixme", "tbd", "dummy"]
+                .iter()
+                .any(|placeholder| word.eq_ignore_ascii_case(placeholder))
+        })
+}
+
+/// Whether most characters of `secret` come right after, or right before, the
+/// one next to them. In random hex digits about one in eight does.
+fn counts_up(secret: &str) -> bool {
+    let text: Vec<u32> = secret.chars().map(u32::from).collect();
+    let in_order = text
+        .windows(2)
+        .filter(|pair| pair[0].abs_diff(pair[1]) == 1)
+        .count();
+    in_order * 5 > text.len() * 3
 }
 
 /// Whether `secret` is one short text over and over.
@@ -362,6 +442,16 @@ mod tests {
     #[case::example("example/session/value/1234567890/abcdefgh")]
     #[case::replace_with("REPLACE/WITH/SESSION/VALUE/ABCDEFGH")]
     #[case::named("thisisasecretkeythatnobodywillguess1")]
+    #[case::todo(concat!("TO", "DO-kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aPuEiO"))]
+    #[case::todo_generate(concat!("TO", "DO-generate-a-real-value-before-launch"))]
+    #[case::in_order("abcdefghijklmnopqrstuvwxyz0123456789")]
+    #[case::in_order_backwards("zyxwvutsrqponmlkjihgfedcba9876543210")]
+    #[case::command("$(openssl rand -hex 64)-replaced-at-deploy")]
+    #[case::other_command("$(pwgen -s 64 1)-kX3vQ9zR7mB2nL8wT5cY")]
+    #[case::variable("${SESSION_KEY}-kX3vQ9zR7mB2nL8wT5cY1hJ6")]
+    #[case::template("{{ session_key }}-kX3vQ9zR7mB2nL8wT5cY1")]
+    #[case::angle_brackets("<64 random characters of this app go here>")]
+    #[case::keyboard("qwertyuiopasdfghjklzxcvbnm1234567890")]
     fn a_secret_that_is_no_secret_is_refused(#[case] secret: &str) {
         for (config, key) in [
             (config(Some(secret), Some(RANDOM)), "auth.session.secret"),
@@ -378,6 +468,38 @@ mod tests {
             assert!(refuse_unsafe(&config, &Environment::Production).is_err());
             assert!(refuse_unsafe(&config, &Environment::Development).is_ok());
             assert!(refuse_unsafe(&config, &Environment::Test).is_ok());
+        }
+    }
+
+    /// What `openssl rand -hex`, `-base64` and a password manager make.
+    #[test]
+    fn random_text_is_not_taken_for_a_placeholder() {
+        use rand::{rngs::StdRng, Rng, SeedableRng};
+        let sets = [
+            ("0123456789abcdef", 32),
+            ("0123456789abcdef", 128),
+            (
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
+                64,
+            ),
+            (
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&()*<=>?{}",
+                40,
+            ),
+        ];
+        let mut rng = StdRng::seed_from_u64(7);
+        for (set, length) in sets {
+            let set: Vec<char> = set.chars().collect();
+            let refused = (0..2_000)
+                .map(|_| {
+                    (0..length)
+                        .map(|_| set[rng.random_range(0..set.len())])
+                        .collect::<String>()
+                })
+                .filter(|secret| weakness(secret, &DevelopmentSecrets::default()).is_some())
+                .count();
+            // A password manager's punctuation can look like a template.
+            assert!(refused <= 4, "{refused} of 2000, {length} characters");
         }
     }
 
@@ -506,6 +628,12 @@ mod tests {
     #[rstest]
     #[case::fine("{}", None, None, &[])]
     #[case::any_host("{}", Some(" * "), None, &["server.hosts"])]
+    #[case::any_address("{}", Some("0.0.0.0/0"), None, &["server.hosts"])]
+    #[case::any_v6_address("{}", Some("::/0"), None, &["server.hosts"])]
+    #[case::any_org("{}", Some(".org"), None, &["server.hosts"])]
+    #[case::own_domain("{}", Some(".example.org"), None, &[])]
+    #[case::own_network("{}", Some("10.0.0.0/8"), None, &[])]
+    #[case::private_ending("{}", Some(".internal"), None, &[])]
     #[case::no_check("{forgery_protection: {enable: false}}", None, None, &["forgery_protection"])]
     #[case::both(
         "{forgery_protection: {enable: false}}",
@@ -538,10 +666,37 @@ mod tests {
     }
 
     #[rstest]
+    #[case::preset("{secure_headers: {enable: true, preset: nosuch}}", "nosuch")]
+    #[case::cors(
+        "{cors: {enable: true, allow_origins: ['*'], allow_credentials: true}}",
+        "allow_credentials"
+    )]
+    fn a_middleware_that_cannot_be_built_is_a_problem(
+        #[case] middlewares: &str,
+        #[case] named: &str,
+    ) {
+        let mut config = config(Some(RANDOM), None);
+        config.server.middlewares = serde_yaml::from_str(middlewares).unwrap();
+        let found = problems(&config);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains(named), "{found:?}");
+
+        let off = middlewares.replacen("enable: true", "enable: false", 1);
+        config.server.middlewares = serde_yaml::from_str(&off).unwrap();
+        assert_eq!(problems(&config), [""; 0]);
+    }
+
+    #[rstest]
     #[case::empty_list(Some(vec![]), "https://example.com", false)]
     #[case::blank_host(Some(vec![" "]), "https://example.com", false)]
     #[case::no_list_local(None, "http://localhost", false)]
     #[case::no_list_no_host(None, "", false)]
+    #[case::no_list_any(None, "https://*", false)]
+    #[case::no_list_any_port(None, "https://*:443", false)]
+    #[case::no_list_pattern(None, "https://.example.com", false)]
+    #[case::no_host(Some(vec!["example.com", "."]), "https://example.com", false)]
+    #[case::own_address(None, "https://192.0.2.7", true)]
+    #[case::own_v6_address(None, "https://[2001:db8::7]:8443", true)]
     #[case::own_host(None, "https://example.com", true)]
     #[case::listed(Some(vec!["example.com"]), "http://localhost", true)]
     #[case::any_on_purpose(Some(vec!["*"]), "http://localhost", true)]

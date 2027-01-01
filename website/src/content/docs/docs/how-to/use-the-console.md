@@ -110,7 +110,7 @@ A job started in a sandbox outside production depends on `workers.mode`. `Backgr
 
 - **Your own SQL functions.** A function, operator, cast or view of yours that is declared stable but calls something with an effect gets through. PostgreSQL trusts the declaration, and so does Loco. A function behind an index, an operator class or a type's own input and output is not looked at.
 - **A superuser role.** A superuser can read and write files on the server and end other sessions. Loco refuses the ways it knows, but the database does not stop such a role.
-- **The app's own code.** A handler or `Hooks::after_context` that opens a connection without Loco (`loco_orm::Db::connect`, `sqlx`, a Redis client), calls another service, starts a process or writes a file without `ctx.storage` does so in a read-only session as well. So do sessions kept in Redis.
+- **The app's own code.** A handler, a `#[console]` method or `Hooks::after_context` that opens a connection without Loco (`loco_orm::Db::connect`, `sqlx`, a Redis client), calls another service, starts a process or writes a file without `ctx.storage` does so in a read-only session as well. So do sessions kept in Redis.
 - **`dblink` and foreign tables.** Loco refuses `dblink_exec` and its like. A function of yours that reaches another server is one of your own SQL functions, see above.
 - **Sequences and locks in a sandbox.** Rows are undone. The numbers they took from a PostgreSQL sequence are not, and the locks they need are held until you leave.
 

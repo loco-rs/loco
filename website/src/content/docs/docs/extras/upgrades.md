@@ -1562,7 +1562,7 @@ Mount a volume on `log/` if the file is to outlive the container. See [Run a wri
 
 ## Commands that empty a database check whose it is
 
-`cargo loco db drop`, `reset`, `truncate`, `seed --reset` and `schema load` refuse a database that was last migrated in another environment, a production database, and one that has migrations but does not say where it belongs. `cargo loco db migrate` records the environment, in the table `ar_internal_metadata`; run it once on a database that lacks it. Where a script has to empty a production database, set `DISABLE_DATABASE_ENVIRONMENT_CHECK=1` for that command.
+`cargo loco db drop`, `reset`, `truncate`, `seed --reset` and `schema load` refuse a database that was last migrated in another environment, a production database, and one that has migrations but does not say where it belongs. `cargo loco db migrate` records the environment, in the table `ar_internal_metadata`; run it once on a database that lacks it. `cargo loco db migrations import` records it too. A start or a test run whose config says `dangerously_truncate` or `dangerously_recreate` refuses the same databases, so `cargo loco test` with a production `DATABASE_URL` empties nothing. Where a script has to empty a production database, set `DISABLE_DATABASE_ENVIRONMENT_CHECK=1` for that command.
 
 ## Rules on associations and shared tables
 
@@ -1643,7 +1643,7 @@ unknown key `server.middlewares.forgery_protecton`: did you mean `forgery_protec
 
 Only what the app owns is free-form: `settings:`, the blocks of its own initializers, and maps whose names you choose, such as job names or HTTP headers. A key that needs a cargo feature the app does not enable is refused too, and the error names the feature; so is `auth.session.store: redis` without the `redis` feature. Among the names you choose, a name that looks like a known security header (`X-Frame-Option`, `Strict-Transport-Policy`) or a misspelled OAuth parameter (`promt`) is refused, and an OAuth provider that is not `github` or `google` needs a `strategy`.
 
-**Production does not start with a secret that is not secret.** That is a missing, empty or short (under 32 characters) `auth.session.secret` or `auth.jwt.secret`, a placeholder such as `changeme`, Loco's development secret, or a secret that `config/development.yaml` or `config/test.yaml` holds. A JWT secret that is not valid base64 is refused too, because no sign-in works with it; `openssl rand -base64 64`, which older docs named, prints two lines and so makes such a secret. Generate each with `openssl rand -hex 64` and set it from the environment. Changing the session secret signs everyone out, and changing the JWT secret ends the tokens that are in use.
+**Production does not start with a secret that is not secret.** That is a missing, empty or short (under 32 characters) `auth.session.secret` or `auth.jwt.secret`, a common placeholder such as `changeme` or `TODO`, Loco's development secret, or a secret that `config/development.yaml` or `config/test.yaml` holds. A JWT secret that is not valid base64 is refused too, because no sign-in works with it; `openssl rand -base64 64`, which older docs named, prints two lines and so makes such a secret. Generate each with `openssl rand -hex 64` and set it from the environment. Changing the session secret signs everyone out, and changing the JWT secret ends the tokens that are in use.
 
 An app that only uses JWT needs the session secret as well:
 

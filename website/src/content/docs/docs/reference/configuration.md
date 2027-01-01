@@ -28,10 +28,11 @@ This page is a dictionary of every key Loco's configuration loader understands. 
 
 1. `LOCO_ENV`
 2. `RAILS_ENV`
-3. `NODE_ENV`
-4. fallback: `"development"` (`DEFAULT_ENVIRONMENT`)
+3. `RACK_ENV`
+4. `NODE_ENV`
+5. fallback: `"development"` (`DEFAULT_ENVIRONMENT`)
 
-All three are looked up in the process environment first, then in the base `.env` file. `cargo loco -e <name>` overrides them.
+All four are looked up in the process environment first, then in the base `.env` file. `cargo loco -e <name>` overrides them.
 
 ## Top-level `Config`
 
@@ -126,7 +127,7 @@ auth:
 
 | Key | Type | Required? | Notes |
 |---|---|---|---|
-| `auth.session.secret` | `Option<String>` | required in production | Keys every signed and encrypted cookie (SHA-512-derived). Unset in development/test means a public default and a warning. Production does not start when it is missing, shorter than 32 characters, a placeholder, made of a few repeated characters, or the secret of the development or test config; `doctor` reports the same. Generate one with `openssl rand -hex 64` |
+| `auth.session.secret` | `Option<String>` | required in production | Keys every signed and encrypted cookie (SHA-512-derived). Unset in development/test means a public default and a warning. Production does not start when it is missing, shorter than 32 characters, one of the common placeholders (`changeme`, `TODO`, `replace-with-…`, `$(openssl …)`, `<your secret>`), made of a few repeated characters or of characters in order, or the secret of the development or test config. The check cannot know every guessable text, such as a sentence of your own; `doctor` reports the same. Generate one with `openssl rand -hex 64` |
 | `auth.session.cookie_name` | `Option<String>` | optional, default `loco_session` | |
 | `auth.session.max_age` | `Option<u64>` | optional, default 30 days | Cookie store only: the cookie `Max-Age` and the server-enforced expiry inside the signed value. Server-side stores use `ttl`, and their session cookie has no `Max-Age` |
 | `auth.session.ttl` | `Option<u64>` | optional, default 1 day | Server-side stores only: how long an idle session lives, in seconds, at least 1. A request starts it anew when less than half of it is left |
@@ -644,7 +645,8 @@ errors:
 |---|---|---|
 | `LOCO_ENV` | Selects the active environment; highest precedence | `src/environment.rs` |
 | `RAILS_ENV` | Falls back to this if `LOCO_ENV` is unset | `src/environment.rs` |
-| `NODE_ENV` | Falls back to this if both above are unset | `src/environment.rs` |
+| `RACK_ENV` | Falls back to this if the two above are unset | `src/environment.rs` |
+| `NODE_ENV` | Falls back to this if the three above are unset | `src/environment.rs` |
 | `LOCO_CONFIG_FOLDER` | Overrides the `config/` folder Loco loads from | `src/environment.rs` |
 | `LOCO_DOTENV` | `1` reads the `.env` files in production too. Set it in the process environment | `src/env_vars.rs` |
 | `LOCO_MASTER_KEY` | The key of the [encrypted credentials](/docs/reference/credentials) | `src/credentials.rs` |

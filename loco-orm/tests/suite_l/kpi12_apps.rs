@@ -4,9 +4,8 @@
 //! no differences. A run in `KNOWN_FAILING` must still differ; when it starts to pass the test fails
 //! (XPASS) so the entry is removed in the same change as the fix.
 //!
-//! It builds every corpus binary into the shared target directory, so it runs only when
-//! `LOCO_ORM_KPI_APPS=1`; otherwise each test returns at
-//! once. One `cargo build -p loco-orm-corpus --bins` builds all the apps before the first diff.
+//! It builds every corpus binary into the shared target directory, so it runs only with
+//! `-- --ignored`. One `cargo build -p loco-orm-corpus --bins` builds all the apps before the first diff.
 
 // Tests fail by panicking.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -17,11 +16,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
-}
-
-/// Whether the app runs happen in this process (`LOCO_ORM_KPI_APPS=1`).
-fn enabled() -> bool {
-    std::env::var("LOCO_ORM_KPI_APPS").is_ok_and(|v| v == "1")
 }
 
 /// Builds all the corpus apps with one cargo command, once per process.
@@ -122,10 +116,8 @@ fn jobs() -> usize {
     reason = "the arms stay separate so each case reads on its own"
 )]
 #[test]
+#[ignore = "builds and runs every corpus app, about 15 minutes; scripts/orm/verify.sh runs it"]
 fn every_corpus_app() {
-    if !enabled() {
-        return;
-    }
     let apps = corpus_apps();
     assert!(
         apps.len() >= 100,
@@ -152,7 +144,7 @@ fn every_corpus_app() {
     // No silent skip: a gate that quietly drops the pg axis is not the gate.
     assert!(
         pg_url.is_some() || std::env::var("LOCO_ORM_KPI_APPS_SQLITE_ONLY").is_ok_and(|v| v == "1"),
-        "LOCO_ORM_KPI_APPS=1 needs ORM_PG_URL (the pg axis); set LOCO_ORM_KPI_APPS_SQLITE_ONLY=1 to run sqlite only on purpose"
+        "this test needs ORM_PG_URL (the pg axis); set LOCO_ORM_KPI_APPS_SQLITE_ONLY=1 to run sqlite only on purpose"
     );
     let mut runs: Vec<(&str, &'static str, Option<&str>)> = Vec::new();
     for app in &apps {

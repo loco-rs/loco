@@ -1104,6 +1104,53 @@ async fn a_loco_1_database_is_refused_until_its_records_are_imported() {
     .await;
 }
 
+/// A database of Loco 1.x has no mark of its environment until the import leaves one. A test run
+/// whose `DATABASE_URL` is production's must not empty it, with the mark or without.
+#[tokio::test]
+async fn a_test_run_does_not_empty_an_imported_database() {
+    use loco_rs::boot::{create_context, run_db, RunDbCommand, StartMode};
+
+    on_each_dialect(|test_db| async move {
+        let mut config = test_db.config();
+        config.database.auto_migrate = false;
+        let owner = Environment::Any("staging".to_string());
+        let ctx = create_context::<SeamApp>(&owner, config.clone())
+            .await
+            .unwrap();
+        migrated_by_loco_1(&ctx.db, "m20240101_000002_create_users").await;
+        run_db::<SeamApp>(&ctx, RunDbCommand::MigrationsImport { dry_run: false })
+            .await
+            .unwrap();
+        let before = tables_and_rows(&ctx.db).await;
+
+        for (marked, says) in [(true, "`staging`"), (false, "Environment data not found")] {
+            if !marked {
+                loco_orm::raw::execute("DROP TABLE ar_internal_metadata")
+                    .run()
+                    .on(&ctx.db)
+                    .await
+                    .unwrap();
+            }
+            let before = tables_and_rows(&ctx.db).await;
+            for recreate in [false, true] {
+                let mut config = config.clone();
+                config.database.auto_migrate = true;
+                config.database.dangerously_truncate = !recreate;
+                config.database.dangerously_recreate = recreate;
+                let booted = SeamApp::boot(StartMode::ServerOnly, &Environment::Test, config).await;
+                let err = booted.err().expect(says).to_string();
+                assert!(err.contains(says), "{err}");
+                assert_eq!(tables_and_rows(&ctx.db).await, before, "{says}, {recreate}");
+            }
+        }
+        assert_eq!(tables_and_rows(&ctx.db).await.1, before.1);
+
+        ctx.db.close().await;
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn an_unmatched_loco_1_migration_changes_nothing() {
     use loco_rs::boot::{create_context, run_db, RunDbCommand};

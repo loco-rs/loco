@@ -33,6 +33,8 @@ pub const LOCO_ENV: &str = "LOCO_ENV";
 /// The key for the application's environment (e.g., development, production).
 pub const RAILS_ENV: &str = "RAILS_ENV";
 /// The key for the application's environment (e.g., development, production).
+pub const RACK_ENV: &str = "RACK_ENV";
+/// The key for the application's environment (e.g., development, production).
 pub const NODE_ENV: &str = "NODE_ENV";
 // The key for the application environment configuration
 pub const CONFIG_FOLDER: &str = "LOCO_CONFIG_FOLDER";

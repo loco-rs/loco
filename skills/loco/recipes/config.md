@@ -16,7 +16,7 @@ config/
   production.yaml
 ```
 
-Selected by `LOCO_ENV`, else `RAILS_ENV`, else `NODE_ENV` (`development` when none is set). A `<env>.local.yaml` beside
+Selected by `LOCO_ENV`, else `RAILS_ENV`, else `RACK_ENV`, else `NODE_ENV` (`development` when none is set). A `<env>.local.yaml` beside
 any of them is merged over it and is git-ignored — that is where a developer's
 personal overrides go, not in the committed file.
 
@@ -175,7 +175,7 @@ boots with an empty secret instead of refusing to. Leave the default off there.
 - The overlay is loaded once per process (`OnceLock`): the first environment
   loaded wins, later loads are ignored.
 - A real process variable always beats a `.env` value, including for
-  `LOCO_ENV`/`RAILS_ENV`/`NODE_ENV` themselves.
+  `LOCO_ENV`/`RAILS_ENV`/`RACK_ENV`/`NODE_ENV` themselves.
 - `RAILS_LOG_LEVEL` and `RAILS_MAX_THREADS` stand in for `LOG_LEVEL` and
   `DB_MAX_CONNECTIONS` in a new app's config. `SECRET_KEY_BASE` is not read: set
   `SESSION_SECRET`. `doctor` names a Rails variable that is set and not read.
@@ -223,8 +223,9 @@ A key Loco does not know is an error in every environment; the message names the
 closest valid key. The app's own values go under `settings:`, which is free-form.
 
 Production does not start with a missing, short (under 32 characters),
-placeholder or development `auth.session.secret` or `auth.jwt.secret` (the JWT
-one only when the app uses JWT), nor with an empty `server.hosts`. Generate a secret with `openssl rand -hex 64`.
+placeholder (`changeme`, `TODO`, characters in order) or development `auth.session.secret` or `auth.jwt.secret` (the JWT
+one only when the app uses JWT), nor with an empty or unreadable
+`server.hosts`, or a `server.host` that names no single public host. Generate a secret with `openssl rand -hex 64`.
 
 `cargo loco config show` prints the merged config with the secrets as
 `[secret]`.

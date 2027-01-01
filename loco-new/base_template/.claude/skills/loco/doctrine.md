@@ -212,6 +212,9 @@ possible and Loco took another one.
 | `render json: @post` | `format::json(PostView::new(&post))` | Choice: a model has no `Serialize`, so a password hash cannot leak |
 | `post_path(post)` | `path(posts::show, &post)` | Choice: the handler is the name, so a stale link does not compile |
 | instance variables in a mailer | a struct of locals, passed to `Self::mail(..)` | Rust: no instance variables to copy |
+| `ApplicationMailer` with `default from:` | `fn defaults()` in each mailer; for one sender everywhere, call one function of yours from it | Rust: no inheritance |
+| `app/helpers/posts_helper.rb` | a Tera function or filter, registered in `src/initializers/view_engine.rs`; or a field of the view struct | Choice: what a template needs is passed to it or registered by name |
+| `app/assets/stylesheets/application.css` | none: a generated page carries no stylesheet of its own; put yours in `assets/static/` and link it | Choice: no asset pipeline, and no look to undo |
 | **Commands** | | |
 | `rails db:migrate`, `rails server`, `rails g`, `rails d` | `cargo loco db migrate`, `start`, `generate`, `destroy`; the Rails spellings are accepted | Choice |
 | `rails dbconsole`, `rails db` | `cargo loco dbconsole`; in production only with `--write` | Choice: `db` is the group of `db` commands |
@@ -220,7 +223,7 @@ possible and Loco took another one.
 | `db:schema:cache:dump`, `db:schema:cache:clear` | none | There is no cache file to write or clear: the columns are the fields of the `#[model]` struct, compiled in |
 | `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `SECRET_KEY_BASE` | the first two are read; `SESSION_SECRET` for the third, and `doctor` says so | Choice |
 | `generate authentication`: `users.email_address` | `users.email` | Choice: the shorter name, which Loco has always used |
-| `RAILS_ENV` | `LOCO_ENV`; `RAILS_ENV` is read when it is not set | Choice of name |
+| `RAILS_ENV`, `RACK_ENV` | `LOCO_ENV`; the other two are read, in that order, when it is not set | Choice of name |
 | `belongs_to :author` refuses a missing author | `#[belongs_to(author: Author)]` leaves that to the foreign key; add `required` for Rails' check and message | Choice: a foreign key in the database refuses such a row already |
 | `dependent: :destroy`, `dependent: :delete_all` | `dependent = delete`, `dependent = delete_all` | Choice of name: `delete` takes each child through its own `delete`, callbacks included, and `delete_all` is one statement |
 | `rails about`, `stats`, `notes`, `secret` | none | Choice: not built |
@@ -245,6 +248,9 @@ possible and Loco took another one.
 | `rails r`, `rails t` | `cargo loco runner`, `cargo loco test`; `t` is `task` | Choice |
 | `/up` answers a green or red page | `/up` answers JSON, 200 or 503 | Choice: machines read it |
 | `slug:string:uniq` adds `index_posts_on_slug` | the column is `UNIQUE`, and the database names the constraint | Choice: the rule stands with the column |
+| `g model Post user:references slug:string` keeps the order you typed | the `references` columns come after the others | Choice: a model lists its own fields first, then what it belongs to |
+| `turbo:install`, `stimulus:install`, `importmap:install` and their `:node` and `:bun` forms | none; a script tag in your layout loads Turbo, and `loco_rs::controller::turbo` answers it | Choice: no JavaScript tool is chosen for you |
+| `db:seed:replant` empties the tables | `db seed --reset` drops them, runs the migrations and seeds (`db:seed:replant` runs it) | Choice: one way to start over |
 
 ---
 

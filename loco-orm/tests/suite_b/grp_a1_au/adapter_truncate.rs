@@ -1,5 +1,5 @@
 //! `adapter_test.rb` truncate / reset-key rows, on SQLite and, when
-//! `LOCO_ORM_PG_URL`-style `DATABASE_URL_PG` is set, PostgreSQL.
+//! `ORM_PG_URL` is set, PostgreSQL.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 #![allow(non_snake_case)]
 
@@ -26,8 +26,11 @@ static LOCK: scratch::Serial = scratch::Serial::new("adapter_truncate_LOCK");
 
 async fn dbs() -> Vec<Db> {
     let mut out = vec![Db::connect("sqlite::memory:").await.unwrap()];
-    if let Ok(url) = std::env::var("TEST_PG_URL") {
-        out.push(Db::connect(&url).await.unwrap());
+    match crate::common::pg_url() {
+        Ok(url) => out.push(Db::connect(&url).await.unwrap()),
+        Err(_) => {
+            eprintln!("adapter_truncate: ORM_PG_URL is not set; the Postgres run is skipped");
+        }
     }
     out
 }

@@ -454,19 +454,17 @@ pub(crate) async fn check_environment(db: &Db, environment: &Environment) -> Res
 }
 
 /// [`check_environment`] for the switches of the config that empty the database at boot: the config
-/// says it for this environment, so only a database of another one is refused.
+/// says it for this environment, so a database of another one is refused, and one whose migrations ran
+/// without storing their environment: it may be production's.
 async fn check_environment_of_boot(db: &Db, environment: &Environment) -> Result<()> {
     if environment_check_disabled() {
         return Ok(());
     }
-    match DatabaseTasks::new("db")
+    DatabaseTasks::new("db")
         .protected_environments(&[])
         .check_protected_environments(db, &environment.to_string())
-        .await
-    {
-        Err(loco_orm::Error::NoEnvironmentInSchema) | Ok(()) => Ok(()),
-        Err(refused) => Err(refused.into()),
-    }
+        .await?;
+    Ok(())
 }
 
 /// Drop the database (Rails `db:drop`): `Dropped database 'name'`.
@@ -994,7 +992,7 @@ pub(crate) async fn check_unapplied(hooks: AnyApp, db: &Db) -> crate::doctor::Ch
 /// `dangerously_recreate` resets the schema; otherwise `auto_migrate` migrates and
 /// `dangerously_truncate` calls [`Hooks::truncate`]. Each of them first refuses a database
 /// Loco 1.x migrated whose records were not carried over ([`check_imported`]), and the two
-/// `dangerously_` ones a database that was last migrated in another environment.
+/// `dangerously_` ones a database that was last migrated in another environment, or does not say in which.
 ///
 /// With `auto_migrate` off, such a database is refused too, and a warning names the migrations
 /// that are not applied. A database whose columns still hold values in the form of 1.x

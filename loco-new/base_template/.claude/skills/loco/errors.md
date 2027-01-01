@@ -54,7 +54,7 @@ Two Rails names are answered by the compiler itself: the message is not
 | Compiler says | Write |
 |---|---|
 | a record has no `save`: it is a value, and a change is a statement | `post.change().set(Post::title, "x").update().await?`; `Post::new().set(Post::title, "x").create()` for a new row |
-| a query has no `update_all(db)`: say what to set | `Post::filter(..).change().set(Post::votes, 0).update_all()` |
+| a query has no `update_all()`: say what to set | `Post::filter(..).change().set(Post::votes, 0).update_all()` |
 
 The column operators (`eq`, `like`, `in_list`, `asc`, ...) are trait methods,
 and `loco_rs::prelude::*` imports those traits. Every file the generators write

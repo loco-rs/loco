@@ -144,17 +144,54 @@ pub(crate) fn an_allowed_host(ctx: &AppContext) -> String {
 }
 
 /// The host in `server.host` (`https://example.com`), unless it is this
-/// machine's.
+/// machine's or no single host: in `https://*` and `https://.example.com` the
+/// text would be a pattern of `server.hosts`.
 pub(crate) fn own_host(url: &str) -> Option<String> {
     let host = url
         .parse::<Uri>()
         .ok()
         .and_then(|uri| uri.host().map(str::to_ascii_lowercase))?;
+    let one_host = match Permission::parse(&host).ok()? {
+        Permission::Any | Permission::Domain(..) => false,
+        Permission::Host(..) => true,
+        Permission::Range(ip, prefix) => prefix == bits(&ip),
+    };
+    if !one_host {
+        return None;
+    }
     let local = host == "localhost"
         || unbracketed(&host)
             .parse::<IpAddr>()
             .is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified());
     (!local).then_some(host)
+}
+
+/// What is wrong with an entry of `server.hosts`, if anything.
+pub(crate) fn entry_problem(entry: &str) -> Option<String> {
+    Permission::parse(entry).err().map(|err| err.to_string())
+}
+
+/// What an entry of `server.hosts` lets in when that is more than anyone's own
+/// hosts: any name or address, or every site under `.com`.
+pub(crate) fn too_wide(entry: &str) -> Option<&'static str> {
+    /// Endings that no site on the internet has.
+    const PRIVATE: [&str; 7] = [
+        "localhost",
+        "test",
+        "local",
+        "internal",
+        "lan",
+        "intranet",
+        "corp",
+    ];
+    match Permission::parse(entry).ok()? {
+        Permission::Any => Some("every Host header is accepted"),
+        Permission::Range(_, 0) => Some("every address is accepted as the Host header"),
+        Permission::Domain(name, _) if !name.contains('.') && !PRIVATE.contains(&name.as_str()) => {
+            Some("every site with this ending is accepted as the Host header")
+        }
+        _ => None,
+    }
 }
 
 fn unbracketed(host: &str) -> &str {

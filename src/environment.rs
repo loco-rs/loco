@@ -26,9 +26,10 @@ impl From<String> for Environment {
     }
 }
 
-/// The environment name from `LOCO_ENV`, `RAILS_ENV` or `NODE_ENV`.
+/// The environment name from `LOCO_ENV`, `RAILS_ENV`, `RACK_ENV` or
+/// `NODE_ENV`.
 ///
-/// Read in that order, falling back to `development`. All three are checked in
+/// Read in that order, falling back to `development`. All four are checked in
 /// the real process environment first, so a real `RAILS_ENV` beats a `.env`
 /// `LOCO_ENV`. Only then is the base `.env` file consulted (only the base one:
 /// the env-specific files cannot be chosen before the environment is known).
@@ -41,7 +42,12 @@ fn resolve_with(
     real: impl Fn(&str) -> Option<String>,
     file: impl Fn(&str) -> Option<String>,
 ) -> String {
-    const NAMES: [&str; 3] = [env_vars::LOCO_ENV, env_vars::RAILS_ENV, env_vars::NODE_ENV];
+    const NAMES: [&str; 4] = [
+        env_vars::LOCO_ENV,
+        env_vars::RAILS_ENV,
+        env_vars::RACK_ENV,
+        env_vars::NODE_ENV,
+    ];
     NAMES
         .iter()
         .find_map(|n| real(n))
@@ -144,6 +150,18 @@ mod tests {
         assert_eq!(resolve_with(real, file), "production");
         assert_eq!(resolve_with(|_| None, file), "development");
         assert_eq!(resolve_with(|_| None, |_| None), "development");
+    }
+
+    #[test]
+    fn rack_env_counts_after_rails_env() {
+        let rack = |n: &str| (n == env_vars::RACK_ENV).then(|| "test".to_string());
+        assert_eq!(resolve_with(rack, |_| None), "test");
+        let both = |n: &str| match n {
+            env_vars::RAILS_ENV => Some("production".to_string()),
+            env_vars::RACK_ENV => Some("test".to_string()),
+            _ => None,
+        };
+        assert_eq!(resolve_with(both, |_| None), "production");
     }
 
     #[test]

@@ -19,12 +19,13 @@ Two independent questions get resolved before any YAML is even opened:
 
 1. `LOCO_ENV`
 2. `RAILS_ENV`
-3. `NODE_ENV`
-4. falls back to `"development"`
+3. `RACK_ENV`
+4. `NODE_ENV`
+5. falls back to `"development"`
 
-All three are looked up in the process environment first, then in the base `.env` file.
+All four are looked up in the process environment first, then in the base `.env` file.
 
-The `RAILS_ENV`/`NODE_ENV` fallbacks exist so that a Loco app dropped into infrastructure already standardized on Rails- or Node-style environment naming doesn't need a separate variable just for Loco.
+The `RAILS_ENV`, `RACK_ENV` and `NODE_ENV` fallbacks exist so that a Loco app dropped into infrastructure already standardized on Rails- or Node-style environment naming doesn't need a separate variable just for Loco.
 
 **Which file, for that environment name?** `Config::from_folder` reads both tiers and layers them:
 
