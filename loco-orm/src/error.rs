@@ -1512,7 +1512,7 @@ impl Error {
     /// `includes`. `None` for another error, another model, and a query with no model (raw SQL).
     ///
     #[cfg_attr(feature = "guide", doc = "```")]
-    #[cfg_attr(not(feature = "guide"), doc = "```ignore (needs the `guide` feature)")]
+    #[cfg_attr(not(feature = "guide"), doc = "```ignore (needs the guide feature)")]
     /// # use loco_orm::{guide::bookstore::*, prelude::*};
     /// # async fn run(db: &Db) -> Result<()> {
     /// let found = Customer::filter(Customer::last_name.eq("Lewis")).sole().on(db).await;
