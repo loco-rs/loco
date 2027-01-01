@@ -38,7 +38,10 @@ neither in the manifest nor in that list.
 | `deferred` | applicable, but waits for the feature it names | 0 |
 | `untriaged` | not looked at yet | 0 |
 
-A `port` or `compile-fail` row says what the test must be, not that it passes; the next section has the last run.
+A `port` or `compile-fail` row says what the test must be, not that it passes; the last section has the gaps.
+These counts say how the work is divided. They are no measure of how much of Rails' behaviour loco-orm has: many ports check less than
+the Rails test does, a `compile-fail` test can refuse the code for another reason than the Rails test is about, and some rows marked
+`na` or `compile-fail` are about something a user can reach.
 The reasons for `na` are a closed list, `manifest/reasons.toml`:
 
 | reason | meaning | rows |
@@ -63,16 +66,16 @@ The reasons for `na` are a closed list, `manifest/reasons.toml`:
 | R18 | object-graph autosave / nested attributes | 3 |
 | R19 | duplicate run of a shared module | 9 |
 
-## What passes
+## What does not pass
 
 The table is the last full run on both databases of 10009 of the 11216 Rails tests above, the `port` rows; 59 of the
 490 test files are out of scope, with no row that is a port or `compile-fail`. "Skipped by Rails" are tests that Rails
 itself does not run on that database. The `compile-fail` rows are checked by `tests/ui.rs`, on no database.
 
-| database | passes | skipped by Rails | known gap | needs PostgreSQL 18, not run | fails | not run |
-|---|---:|---:|---:|---:|---:|---:|
-| SQLite | 8931 | 977 | 101 | 0 | 0 | 0 |
-| PostgreSQL | 9660 | 239 | 110 | 0 | 0 | 0 |
+| database | skipped by Rails | known gap | needs PostgreSQL 18, not run | fails | not run |
+|---|---:|---:|---:|---:|---:|
+| SQLite | 977 | 101 | 0 | 0 | 0 |
+| PostgreSQL | 239 | 110 | 0 | 0 | 0 |
 
 Some rows that pass leave out one or more assertions of the Rails test, because no Rust value could answer
 it with no: 263 rows and 455 assertions on SQLite; 266 rows and 456 assertions on PostgreSQL. The test names each one, with the reason, in `unchecked(..)`.

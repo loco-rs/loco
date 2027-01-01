@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write loco-orm-conformance/SCOPE.md: which Rails test suites the conformance suite covers (D3853), and what passes.
+"""Write loco-orm-conformance/SCOPE.md: which Rails test suites the conformance suite covers (D3853), and what does not pass.
 
   scope.py             write the file
   scope.py --run DIR.. read the reports of a full run first (`*.jsonl` of `ORACLE_REPORT`, both databases) and
@@ -59,14 +59,17 @@ neither in the manifest nor in that list.
 |---|---|---:|
 {statuses}
 
-A `port` or `compile-fail` row says what the test must be, not that it passes; the next section has the last run.
+A `port` or `compile-fail` row says what the test must be, not that it passes; the last section has the gaps.
+These counts say how the work is divided. They are no measure of how much of Rails' behaviour loco-orm has: many ports check less than
+the Rails test does, a `compile-fail` test can refuse the code for another reason than the Rails test is about, and some rows marked
+`na` or `compile-fail` are about something a user can reach.
 The reasons for `na` are a closed list, `manifest/reasons.toml`:
 
 | reason | meaning | rows |
 |---|---|---:|
 {reasons}
 
-## What passes
+## What does not pass
 
 {results}
 """
@@ -87,7 +90,7 @@ it with no: {figures}. The test names each one, with the reason, in `unchecked(.
 """
 NO_RESULTS = "No run is recorded: `scripts/orm/scope.py --run` reads one."
 DATABASES = {"sqlite": "SQLite", "postgres": "PostgreSQL"}
-OUTCOMES = [("passed", "passes"), ("rails_skipped", "skipped by Rails"), ("gap", "known gap"),
+OUTCOMES = [("rails_skipped", "skipped by Rails"), ("gap", "known gap"),
             ("pg18", "needs PostgreSQL 18, not run"), ("failed", "fails"), ("missing", "not run")]
 
 MEANING = {
