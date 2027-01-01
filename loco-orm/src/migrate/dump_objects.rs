@@ -638,6 +638,7 @@ impl Scope<'_> {
     #[allow(clippy::too_many_lines, reason = "one query a kind of object")]
     fn attachments_sql(self) -> String {
         let dumped = self.dumped();
+        let key = lit(KEY);
         let table = self.named("c.relname");
         let options = "string_agg(quote_ident(split_part(o, '=', 1)) || ' = ' || \
                        quote_literal(substr(o, strpos(o, '=') + 1)), ', ')";
@@ -684,7 +685,7 @@ impl Scope<'_> {
             ),
             // `PRIMARY KEY (..) INCLUDE (..)` and `DEFERRABLE`, in the place of the key the DSL makes.
             format!(
-                "'{KEY}', k.conname::text, 'ALTER TABLE ' || {table} || ' DROP CONSTRAINT ' || \
+                "{key}, k.conname::text, 'ALTER TABLE ' || {table} || ' DROP CONSTRAINT ' || \
                  quote_ident(left(c.relname, 58) || '_pkey') || ', ADD CONSTRAINT ' || quote_ident(k.conname) || ' ' || \
                  pg_get_constraintdef(k.oid) \
                  {from} JOIN pg_constraint k ON k.conrelid = c.oid AND k.contype = 'p' \
@@ -692,7 +693,7 @@ impl Scope<'_> {
                  WHERE c.relkind IN ('r', 'p') AND {SPECIAL_KEY}"
             ),
             format!(
-                "'{KEY}', k.conname::text, 'ALTER TABLE ' || {table} || ' ADD CONSTRAINT ' || \
+                "{key}, k.conname::text, 'ALTER TABLE ' || {table} || ' ADD CONSTRAINT ' || \
                  quote_ident(k.conname) || ' ' || pg_get_constraintdef(k.oid) \
                  {from} JOIN pg_constraint k ON k.conrelid = c.oid AND k.contype = 'u' \
                  JOIN pg_index x ON x.indexrelid = k.conindid \

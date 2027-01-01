@@ -2706,7 +2706,8 @@ impl SchemaDump {
                         } else {
                             "VIEW"
                         };
-                        let sql = format!("CREATE {kind} {name} AS {}", view.sql);
+                        let sql =
+                            format!("CREATE {kind} {} AS {}", quote_table(&view.name), view.sql);
                         let _ = writeln!(out, "    s.execute({});", rust_sql(&sql));
                     }
                 }
