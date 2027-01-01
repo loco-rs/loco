@@ -30,7 +30,7 @@
 //! Legacy `{{ }}` templates still render, with a deprecation warning, so config
 //! files written before this change keep working.
 
-use std::path::Path;
+use std::{ops::Range, path::Path};
 
 use crate::{tera::Reads, Error, Result};
 
@@ -68,7 +68,8 @@ pub fn render_file(content: &str, file: &Path) -> Result<(String, Reads)> {
 }
 
 /// `err` of the template engine, about the file and not about the text the engine got: its name, and
-/// the line with the tags that are in it.
+/// the line with the tags that are in it. A value written in the file may be a secret, so the line
+/// has its key, its tags and the names they ask for, and no value.
 fn as_written(err: Error, content: &str, file: &Path) -> Error {
     let message = match err {
         Error::MissingEnvVars { file, names, cause } => {
@@ -78,6 +79,7 @@ fn as_written(err: Error, content: &str, file: &Path) -> Error {
         Error::Tera(_) | Error::Message(_) => err.to_string(),
         err => return err,
     };
+    let values = values(content);
     let message = message.strip_prefix("error: ").unwrap_or(&message);
     let mut lines = message.lines();
     let mut out = Vec::new();
@@ -90,37 +92,214 @@ fn as_written(err: Error, content: &str, file: &Path) -> Error {
                 Some((before, line, column))
             });
         let Some((before, number, column)) = place else {
-            out.push(line.replace(crate::tera::INLINE_TEMPLATE, &file.display().to_string()));
+            let line = line.replace(crate::tera::INLINE_TEMPLATE, &file.display().to_string());
+            out.push(without_values(line, content, &values));
             continue;
         };
         // ` |`, the line, and what is wrong in it.
         let bar = lines.next().unwrap_or_default();
         let _ = lines.next();
         let width = lines.next().unwrap_or_default().matches('^').count();
-        let written = content.lines().nth(number - 1).unwrap_or_default();
+        let start = line_start(content, number);
+        let written = content[start..].lines().next().unwrap_or_default();
         let column = written_column(written, column);
-        out.push(format!("{before}{}:{number}:{column}", file.display()));
+        out.push(format!(
+            "{}{}:{number}:{column}",
+            without_values(before.to_string(), content, &values),
+            file.display()
+        ));
         out.push(bar.to_string());
-        let marked: String = written.chars().skip(column - 1).take(width).collect();
-        let shown = crate::credentials::mask_passwords(written);
+        let (shown, columns) = shown_line(start, written, &values);
         out.push(format!("{number} | {shown}"));
-        if let Some(at) = marked_at(&shown, &marked, (shown == written).then_some(column - 1)) {
-            out.push(format!(
-                "{bar} {}{}",
-                " ".repeat(at),
-                "^".repeat(width.max(1))
-            ));
-        }
+        let at = |column: usize| {
+            columns
+                .get(column)
+                .copied()
+                .unwrap_or(shown.chars().count())
+        };
+        let (from, to) = (at(column - 1), at(column - 1 + width));
+        out.push(format!(
+            "{bar} {}{}",
+            " ".repeat(from),
+            "^".repeat(to.saturating_sub(from).max(1))
+        ));
     }
     Error::Message(out.join("\n"))
 }
 
-/// Where in `shown` the text `marked` stands; `known` when nothing in it was masked.
-fn marked_at(shown: &str, marked: &str, known: Option<usize>) -> Option<usize> {
-    known.or_else(|| {
-        let at = shown.find(marked).filter(|_| !marked.is_empty())?;
-        Some(shown[..at].chars().count())
-    })
+/// What stands in an error for a value the file has.
+const NOT_SHOWN: &str = "[not shown]";
+
+/// `message`, which the engine made, without the values of the file it repeats.
+fn without_values(mut message: String, content: &str, values: &[Range<usize>]) -> String {
+    for value in values {
+        let value = content[value.clone()].trim_matches(['"', '\'', '`']);
+        // A shorter one is part of ordinary words.
+        if value.chars().count() >= 6 {
+            message = message.replace(value, NOT_SHOWN);
+        }
+    }
+    message
+}
+
+/// Where line `number` of `content` starts.
+fn line_start(content: &str, number: usize) -> usize {
+    let lines = content.split_inclusive('\n').take(number - 1);
+    lines.map(str::len).sum()
+}
+
+/// `line`, which starts at `start` of the file, without its `values`, and the column in the result of
+/// each of its characters.
+fn shown_line(start: usize, line: &str, values: &[Range<usize>]) -> (String, Vec<usize>) {
+    let mut shown = String::new();
+    let mut columns = Vec::new();
+    let mut length = 0;
+    let mut hidden = None;
+    for (at, character) in line.char_indices() {
+        let at = start + at;
+        if let Some(value) = values.iter().position(|value| value.contains(&at)) {
+            if hidden != Some(value) {
+                hidden = Some(value);
+                shown.push_str(NOT_SHOWN);
+                length += NOT_SHOWN.len();
+            }
+            columns.push(length - NOT_SHOWN.len());
+        } else {
+            columns.push(length);
+            shown.push(character);
+            length += 1;
+        }
+    }
+    (shown, columns)
+}
+
+/// Where `content` has a value: the text after a key and around the tags, a comment, and a string in
+/// a tag, other than the name of what to read. None of them goes over the end of a line.
+fn values(content: &str) -> Vec<Range<usize>> {
+    const TAGS: [(&str, &str); 4] = [(OPEN, CLOSE), ("{{", "}}"), ("{%", "%}"), ("{#", "#}")];
+    let mut found = Vec::new();
+    let mut at = 0;
+    loop {
+        let rest = &content[at..];
+        let next = TAGS
+            .iter()
+            .filter_map(|(open, close)| Some((rest.find(open)?, *open, *close)))
+            .min();
+        let text = at..next.map_or(content.len(), |(start, ..)| at + start);
+        for line in lines_of(content, text) {
+            let line = without_key(content, line);
+            if content[line.clone()].contains(char::is_alphanumeric) {
+                found.push(line);
+            }
+        }
+        let Some((start, open, close)) = next else {
+            return found;
+        };
+        let start = at + start + open.len();
+        let end = content[start..]
+            .find(close)
+            .map_or(content.len(), |end| start + end);
+        let body = &content[start..end];
+        if open == "{#" || (open == OPEN && body.starts_with('#')) {
+            found.extend(lines_of(content, start + usize::from(open == OPEN)..end));
+        } else {
+            for string in strings(body).into_iter().chain(bare_arguments(body)) {
+                found.extend(lines_of(content, start + string.start..start + string.end));
+            }
+        }
+        at = (end + close.len()).min(content.len());
+    }
+}
+
+/// The part of each line of `range`, without the space around it.
+fn lines_of(content: &str, range: Range<usize>) -> Vec<Range<usize>> {
+    let mut start = range.start;
+    let mut out = Vec::new();
+    for line in content[range].split_inclusive('\n') {
+        let from = start + line.len() - line.trim_start().len();
+        let to = from + line.trim().len();
+        if from < to {
+            out.push(from..to);
+        }
+        start += line.len();
+    }
+    out
+}
+
+/// `text`, a part of a line, without the key it begins with when it is the start of that line.
+fn without_key(content: &str, text: Range<usize>) -> Range<usize> {
+    let before = content[..text.start].rsplit('\n').next();
+    if !before.unwrap_or_default().trim().is_empty() {
+        return text;
+    }
+    let line = &content[text.clone()];
+    let item = line.len() - line.trim_start_matches(['-', ' ']).len();
+    let key = line[item..]
+        .find(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '-' | '.')))
+        .unwrap_or(line.len() - item);
+    let after = &line[item + key..];
+    match after.strip_prefix(':') {
+        Some(value) if key > 0 && (value.is_empty() || value.starts_with(' ')) => {
+            text.end - value.trim_start().len()..text.end
+        }
+        _ => text.start + item..text.end,
+    }
+}
+
+/// The strings in the `body` of a tag, without their quotes and without the one of `name=`. One that
+/// is not closed goes on to the end.
+fn strings(body: &str) -> Vec<Range<usize>> {
+    let mut out = Vec::new();
+    let mut at = 0;
+    while let Some(open) = body[at..].find(['"', '\'', '`']) {
+        let open = at + open;
+        let quote = char::from(body.as_bytes()[open]);
+        let start = open + 1;
+        let mut escaped = false;
+        let closed = body[start..].find(|c: char| {
+            let closes = c == quote && !escaped;
+            escaped = c == '\\' && !escaped;
+            closes
+        });
+        let end = closed.map_or(body.len(), |end| start + end);
+        let names = body[..open]
+            .trim_end()
+            .strip_suffix('=')
+            .is_some_and(|before| {
+                let before = before.trim_end();
+                before.strip_suffix("name").is_some_and(|before| {
+                    !before.ends_with(|c: char| c.is_alphanumeric() || c == '_')
+                })
+            });
+        if !names || closed.is_none() {
+            out.push(start..end);
+        }
+        at = (end + 1).min(body.len());
+    }
+    out
+}
+
+/// The arguments in the `body` of a tag that are written without quotes, such as the one in
+/// `default=5150`, other than `name=` and the call of a function.
+fn bare_arguments(body: &str) -> Vec<Range<usize>> {
+    let in_word = |c: char| c.is_alphanumeric() || c == '_';
+    let quoted = strings(body);
+    let mut out = Vec::new();
+    for (at, _) in body.match_indices('=') {
+        let (before, after) = (body[..at].trim_end(), &body[at + 1..]);
+        let key = before.rsplit(|c| !in_word(c)).next().unwrap_or_default();
+        if key.is_empty() || key == "name" || quoted.iter().any(|string| string.contains(&at)) {
+            continue;
+        }
+        let start = at + 1 + after.len() - after.trim_start().len();
+        let end = body[start..]
+            .find(|c: char| c.is_whitespace() || "=\"'`(),|[]{}".contains(c))
+            .map_or(body.len(), |end| start + end);
+        if start < end && !body[end..].starts_with('(') {
+            out.push(start..end);
+        }
+    }
+    out
 }
 
 /// The column of `line` that `column` is in Tera's spelling of it, both from 1: `<%=` is a character
@@ -499,8 +678,8 @@ database:
             "Unknown function `nofn`\n \
              --> config/test.yaml:2:58\n  \
              |\n\
-             2 | b: <%= get_env(name=\"LOCO_TPL_NOPE\", default=\"x\") %>-<%= nofn(name=\"y\") %>\n  \
-             |                                                          ^^^^^^^^^^^^^^"
+             2 | b: <%= get_env(name=\"LOCO_TPL_NOPE\", default=\"[not shown]\") %>-<%= nofn(name=\"y\") %>\n  \
+             |                                                                    ^^^^^^^^^^^^^^"
         );
         let filter = error("b: <%= 1 | nofilter %>");
         assert!(filter.contains("config/test.yaml:1:12\n"), "{filter}");
@@ -511,7 +690,39 @@ database:
         assert!(open.contains("config/test.yaml:2: "), "{open}");
         let password = error("uri: postgres://app:PW@<%= nofn() %>/db");
         assert!(!password.contains("PW"), "{password}");
-        assert!(password.contains("[secret]@<%= nofn() %>/db"), "{password}");
+        assert!(
+            password.contains("uri: [not shown]<%= nofn() %>[not shown]"),
+            "{password}"
+        );
+    }
+
+    /// A value in the file may be a secret, whatever its key is called.
+    #[test]
+    fn an_error_shows_no_value_of_the_file() {
+        for line in [
+            r#"secret: <%= getenv(name="SESSION_SECRET", default="Hidden-Value") %>"#,
+            r#"secret: <%= getenv(name="SESSION_SECRET", default='Hidden-Value') %>"#,
+            r#"secret: <%= getenv(name="SESSION_SECRET", default = "a\"Hidden-Value") %>"#,
+            r#"secret: <%= get_env(name="SESSION_SECRET", default="Hidden-Value" %>"#,
+            r#"secret: <%= get_env(name="SESSION_SECRET", default="Hidden-Value) %>"#,
+            r#"secret: <%= get_env(name="SESSION_SECRET", default="Hidden-Value") | nofilter %>"#,
+            r#"secret: <%= get_env(name="LOCO_TPL_NOPE", default="Hidden-Value") | int %>"#,
+            r#"secret: <%= getenv(name="SESSION_SECRET", default=HiddenValue) %>"#,
+            r#"secret: <%= get_env(name="LOCO_TPL_NOPE", default=HiddenValue) %>"#,
+            r#"secret: <%= nofn() %> # was Hidden-Value"#,
+            r#"secret: <%= nofn() %><%# was Hidden-Value %>"#,
+            r#"secret: Hidden-Value<%= nofn() %>"#,
+            r#"- Hidden-Value<%= nofn() %>"#,
+            r#"{secret: "Hidden-Value", port: <%= nofn() %>}"#,
+            r#"secret: {{ getenv(name="SESSION_SECRET", default="Hidden-Value") }}"#,
+            "secret: <%= getenv(name=\"SESSION_SECRET\",\n  default=\"Hidden-Value\") %>",
+            "secret: <%= get_env(name=\"SESSION_SECRET\",\n  default=\"Hidden-Value\" | nofilter) %>",
+        ] {
+            let error = render_file(line, Path::new("config/test.yaml")).unwrap_err();
+            let message = error.to_string();
+            assert!(!message.contains("Hidden"), "{line}\n{message}");
+            assert!(message.contains("config/test.yaml:"), "{line}\n{message}");
+        }
     }
 
     #[test]
