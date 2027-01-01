@@ -25,7 +25,7 @@ tables that are derived from Ruby on Rails (<https://github.com/rails/rails>):
 | `loco-new/base_template/.claude/skills/loco/recipes/config.md`, `loco-new/base_template/.claude/skills/loco/recipes/endpoint.md` | the same list, in the documentation of a new app | `loco` |
 | `skills/loco/errors.md`, `skills/loco/recipes/background-job.md` | Active Record's error messages that `loco-orm` gives, quoted: "You are attempting to modify a database that was last run in", "Environment data not found in the schema", "could not obtain a connection from the pool" | no |
 | the same two files in `loco-new/base_template/.claude/skills/loco/` | the same messages, in the documentation of a new app | `loco` |
-| `loco-orm/docs/guide/` | Active Record's error messages and option names, quoted where the guide explains them | no |
+| `loco-orm/docs/`, `loco-orm/SPEC.md` | Active Record's error messages and option names, quoted where the guide, the test notes and the specification explain them | no |
 | `src/controller/rate_limit.rs` | the message "Try again later." of a request over the limit (the authentication generator) | `loco-core` |
 | `src/console/repl.rs` | the greeting of the sandbox console | `loco-core` |
 | `src/db/mod.rs` | the message for a database that does not exist | `loco-core` |
@@ -39,7 +39,7 @@ tables that are derived from Ruby on Rails (<https://github.com/rails/rails>):
 | `loco-new/base_template/frontend/src/auth/` | wording of the sign-in and password reset pages | `loco` |
 | `examples/reference_spa/frontend/src/auth/`, `examples/reference_spa/src/controllers/sessions.rs`, `examples/reference_spa/assets/views/passwords_mailer/`, `examples/golden_blog/src/controllers/api/sessions.rs` | the same text in the example apps | no |
 | `src/validation.rs`, `src/controller/extractor/valid.rs` | the messages of Active Model's validations | `loco-core` |
-| `loco-new/base_template/config/deploy.yml.t` | the sections and comments of the Kamal configuration that `rails new` writes | `loco` |
+| `loco-new/base_template/config/deploy.yml.t` | the layout and example values of the Kamal configuration that `rails new` writes | `loco` |
 | `loco-new/base_template/assets/views/errors/` | wording of the error pages | `loco` |
 | `tests/golden/*/src/controllers/{sessions,passwords}.rs`, `tests/golden/*/assets/views/` | the same text in generated apps | no |
 

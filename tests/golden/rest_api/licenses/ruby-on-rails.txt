@@ -1,6 +1,7 @@
 Some text and code that `loco new` and `cargo loco generate authentication`
 wrote into this app is derived from Ruby on Rails (https://github.com/rails/rails):
-the error pages, the sign-in and password reset controllers, forms and mails, and
+the error pages, the sign-in and password reset controllers, forms and mails,
+the layout of the Kamal configuration (`config/deploy.yml`), and
 the list of filtered parameters in the agent skill (`.claude/`, `.agents/`).
 Keep this notice while the app contains them.
 

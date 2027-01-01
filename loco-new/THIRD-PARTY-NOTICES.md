@@ -3,7 +3,9 @@
 ## Ruby on Rails
 
 In `base_template/`, the error pages (`assets/views/errors/`) and the sign-in
-pages (`frontend/src/auth/`) contain wording of Ruby on Rails. In
+pages (`frontend/src/auth/`) contain wording of Ruby on Rails, and
+`config/deploy.yml.t` has the layout and example values of its Kamal
+configuration. In
 `.claude/skills/loco/`, `recipes/config.md` and `recipes/endpoint.md` have its
 default list of filtered parameters, and `errors.md` and
 `recipes/background-job.md` quote error messages of Active Record
