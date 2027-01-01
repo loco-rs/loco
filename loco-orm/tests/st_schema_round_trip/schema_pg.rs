@@ -35,6 +35,7 @@ pub fn schema(s: &mut Schema) {
     s.execute("CREATE DOMAIN positive AS integer DEFAULT 1 CONSTRAINT positive_check CHECK ((VALUE > 0))");
     s.execute("CREATE SEQUENCE before_id_seq");
     s.execute("CREATE SEQUENCE invoice_no INCREMENT BY 5 START WITH 1000");
+    s.execute("CREATE SEQUENCE spare INCREMENT BY 5");
     s.execute("SET LOCAL check_function_bodies = off");
     s.execute(r#"CREATE OR REPLACE FUNCTION next_code(prefix text)
  RETURNS text
@@ -49,6 +50,12 @@ AS $function$ BEGIN
   RETURN NEW;
 END $function$
 "#);
+
+    s.create_table("accounts", |t| {
+        t.bigserial("account_no").primary_key();
+        t.decimal_unbounded("n").null().default_sql("0");
+        t.float("f").null().default_sql("1");
+    });
 
     s.create_table("authors", |t| {
         t.id();
@@ -211,6 +218,12 @@ END $function$
         t.integer("two").null();
     });
 
+    s.create_table("parts", |t| {
+        t.bigserial("id");
+        t.bigserial("no");
+        t.primary_key(["id", "no"]);
+    });
+
     s.create_table("pg_things", |t| {
         t.comment("a table's comment");
         t.id();
@@ -325,6 +338,7 @@ END $function$
     s.create_view("cheap", "SELECT id,\n    price\n   FROM packed");
     s.execute("ALTER SEQUENCE before_id_seq OWNED BY \"behind\".\"id\"");
     s.execute("ALTER SEQUENCE behind_k_seq RENAME TO \"before_k_seq\"");
+    s.execute("ALTER SEQUENCE spare OWNED BY \"accounts\".\"account_no\"");
     s.execute("ALTER TABLE behind RENAME CONSTRAINT behind_pkey TO before_pkey");
     s.execute("ALTER TABLE behind ALTER COLUMN k SET GENERATED ALWAYS");
     s.execute("ALTER TABLE packed ALTER COLUMN note SET COMPRESSION pglz");

@@ -416,7 +416,7 @@ impl Scope<'_> {
 
     /// Sequences: `(oid, name, statement, options that are not the defaults, owner table, owner
     /// column, how it is owned, the owner's name, `UNLOGGED`, the name its column gives it, if it has
-    /// another)`.
+    /// another, whether its column's default draws from it)`.
     fn sequences_sql(self) -> String {
         let dumped = self.dumped();
         let named = self.named("c.relname");
@@ -434,7 +434,10 @@ impl Scope<'_> {
                     oc.relname::text, a.attname::text, d.deptype::text, \
                     quote_ident(ocn.nspname) || '.' || quote_ident(oc.relname), \
                     CASE WHEN to_jsonb(c) ->> 'relpersistence' = 'u' THEN 'UNLOGGED ' ELSE '' END, \
-                    CASE WHEN {renamed} THEN {made} END \
+                    CASE WHEN {renamed} THEN {made} END, \
+                    EXISTS (SELECT 1 FROM pg_attrdef f JOIN pg_depend fd ON fd.classid = 'pg_attrdef'::regclass \
+                            AND fd.objid = f.oid AND fd.refclassid = 'pg_class'::regclass AND fd.refobjid = c.oid \
+                            WHERE f.adrelid = d.refobjid AND f.adnum = d.refobjsubid)::text \
              FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
              JOIN pg_sequence q ON q.seqrelid = c.oid \
              LEFT JOIN pg_depend d ON d.classid = 'pg_class'::regclass AND d.objid = c.oid \
@@ -477,7 +480,9 @@ impl Scope<'_> {
                 quote(&table.name)
             };
             let identity = text(r, 7)? == "i";
-            let serial = table.columns.iter().any(|c| c.name == *column && c.serial);
+            // A column may own more sequences than the one it draws from.
+            let serial = text(r, 11)? == "true"
+                && table.columns.iter().any(|c| c.name == *column && c.serial);
             if identity || serial {
                 owned.insert(key.clone(), relation_key(&self.full(&table.name)));
                 let made = r.get_string(10)?;
@@ -578,8 +583,7 @@ impl Scope<'_> {
                  quote_ident(k.conname) || ' ' || pg_get_constraintdef(k.oid) \
                  {from} JOIN pg_constraint k ON k.conrelid = c.oid AND k.conparentid = 0 \
                  WHERE c.relkind IN ('r', 'p') AND ((k.contype = 'c' AND k.connoinherit) OR (k.contype = 'f' AND \
-                   (k.confmatchtype = 'f' OR to_jsonb(k) ->> 'confdelsetcols' IS NOT NULL OR {period})))",
-                period = PERIOD_KEY
+                   (k.confmatchtype = 'f' OR to_jsonb(k) ->> 'confdelsetcols' IS NOT NULL OR {PERIOD_KEY})))"
             ),
             // `PRIMARY KEY (..) INCLUDE (..)` and `DEFERRABLE`, in the place of the key the DSL makes.
             format!(
@@ -902,8 +906,6 @@ fn granted(acl: &str, kind: &str, owner: &str) -> String {
     )
 }
 
-/// Every object outside `schemas`, and every one inside no part of the dump can write.
-/// `on_path` are further schemas whose tables, but not their views and enums, are dumped.
 /// Column `a` of table `c` is only inherited, and `INHERITS` alone makes it what it is.
 const INHERITED: &str = "c.relkind = 'r' AND NOT c.relispartition AND a.attnum > 0 AND NOT a.attisdropped AND NOT a.attislocal \
      AND a.attidentity = '' AND col_description(c.oid, a.attnum) IS NULL \
@@ -915,7 +917,82 @@ const INHERITED: &str = "c.relkind = 'r' AND NOT c.relispartition AND a.attnum >
        WHERE h.inhrelid = c.oid AND (q.attnotnull <> a.attnotnull OR q.attgenerated <> a.attgenerated \
          OR pg_get_expr(o.adbin, o.adrelid) IS DISTINCT FROM pg_get_expr(m.adbin, m.adrelid)))";
 
-fn not_dumped_sql(schemas: &[String], on_path: &[String], named: bool) -> String {
+const USER_SCHEMA: &str = "n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'";
+
+/// An object of the dumped schemas goes by its name, one of another schema by both.
+fn name_of(in_dump: &str, of: &str) -> String {
+    format!("CASE WHEN {in_dump} THEN '' ELSE n.nspname || '.' END || {of}")
+}
+
+fn space(alias: &str) -> String {
+    format!("JOIN pg_namespace n ON n.oid = {alias}")
+}
+
+fn privileges(in_dump: &str) -> Vec<String> {
+    let name = |of: &str| name_of(in_dump, of);
+    vec![
+        format!(
+            "'privileges on ' || CASE c.relkind WHEN 'S' THEN 'sequence ' WHEN 'v' THEN 'view ' \
+             WHEN 'm' THEN 'materialized view ' ELSE 'table ' END || {} FROM pg_class c {} \
+             WHERE {in_dump} AND c.relkind IN ('r', 'p', 'v', 'm', 'S') AND {} AND {}",
+            name("c.relname"), space("c.relnamespace"), own("pg_class", "c.oid"),
+            granted("c.relacl", "CASE c.relkind WHEN 'S' THEN 's'::\"char\" ELSE 'r'::\"char\" END", "c.relowner")
+        ),
+        format!(
+            "'privileges on column ' || {} || '.' || a.attname FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid {} \
+             WHERE {in_dump} AND a.attnum > 0 AND NOT a.attisdropped AND cardinality(a.attacl) > 0 AND {}",
+            name("c.relname"), space("c.relnamespace"), own("pg_class", "c.oid")
+        ),
+        format!(
+            "'privileges on ' || CASE p.prokind WHEN 'p' THEN 'procedure ' ELSE 'function ' END || {} || \
+             '(' || pg_get_function_identity_arguments(p.oid) || ')' FROM pg_proc p {} \
+             WHERE {in_dump} AND p.prokind <> 'a' AND {} AND {}",
+            name("p.proname"), space("p.pronamespace"), own("pg_proc", "p.oid"),
+            granted("p.proacl", "'f'", "p.proowner")
+        ),
+        format!(
+            "'privileges on type ' || {} FROM pg_type t {} WHERE {in_dump} AND {} AND {}",
+            name("t.typname"), space("t.typnamespace"), own("pg_type", "t.oid"),
+            granted("t.typacl", "'T'", "t.typowner")
+        ),
+        format!(
+            "'privileges on schema ' || n.nspname FROM pg_namespace n \
+             LEFT JOIN pg_init_privs i ON i.classoid = 'pg_namespace'::regclass AND i.objoid = n.oid AND i.objsubid = 0 \
+             WHERE {in_dump} AND (i.initprivs IS NULL OR NOT (n.nspacl @> i.initprivs AND n.nspacl <@ i.initprivs)) AND {}",
+            granted("n.nspacl", "'n'", "n.nspowner")
+        ),
+    ]
+}
+
+fn rarely_used(in_dump: &str) -> Vec<String> {
+    let name = |of: &str| name_of(in_dump, of);
+    let user = USER_SCHEMA;
+    vec![
+        format!("'operator ' || {} FROM pg_operator o {} WHERE {user} AND {}", name("o.oprname"), space("o.oprnamespace"), own("pg_operator", "o.oid")),
+        format!("'operator class ' || {} FROM pg_opclass o {} WHERE {user} AND {}", name("o.opcname"), space("o.opcnamespace"), own("pg_opclass", "o.oid")),
+        format!("'operator family ' || {} FROM pg_opfamily o {} WHERE {user} AND {}", name("o.opfname"), space("o.opfnamespace"), own("pg_opfamily", "o.oid")),
+        format!("'collation ' || {} FROM pg_collation o {} WHERE {user} AND {}", name("o.collname"), space("o.collnamespace"), own("pg_collation", "o.oid")),
+        format!("'conversion ' || {} FROM pg_conversion o {} WHERE {user} AND {}", name("o.conname"), space("o.connamespace"), own("pg_conversion", "o.oid")),
+        format!("'text search configuration ' || {} FROM pg_ts_config o {} WHERE {user} AND {}", name("o.cfgname"), space("o.cfgnamespace"), own("pg_ts_config", "o.oid")),
+        format!("'text search dictionary ' || {} FROM pg_ts_dict o {} WHERE {user} AND {}", name("o.dictname"), space("o.dictnamespace"), own("pg_ts_dict", "o.oid")),
+        format!("'text search parser ' || {} FROM pg_ts_parser o {} WHERE {user} AND {}", name("o.prsname"), space("o.prsnamespace"), own("pg_ts_parser", "o.oid")),
+        format!("'text search template ' || {} FROM pg_ts_template o {} WHERE {user} AND {}", name("o.tmplname"), space("o.tmplnamespace"), own("pg_ts_template", "o.oid")),
+        format!(
+            "'cast from ' || format_type(o.castsource, NULL) || ' to ' || format_type(o.casttarget, NULL) \
+             FROM pg_cast o WHERE o.oid >= 16384 AND {}",
+            own("pg_cast", "o.oid")
+        ),
+        format!("'language ' || o.lanname FROM pg_language o WHERE o.oid >= 16384 AND {}", own("pg_language", "o.oid")),
+        format!("'foreign-data wrapper ' || o.fdwname FROM pg_foreign_data_wrapper o WHERE {}", own("pg_foreign_data_wrapper", "o.oid")),
+        format!("'foreign server ' || o.srvname FROM pg_foreign_server o WHERE {}", own("pg_foreign_server", "o.oid")),
+        format!("'event trigger ' || o.evtname FROM pg_event_trigger o WHERE {}", own("pg_event_trigger", "o.oid")),
+        "'publication ' || o.pubname FROM pg_publication o".to_owned(),
+    ]
+}
+
+/// Every object outside `schemas`, and every one inside no part of the dump can write.
+/// `on_path` are further schemas whose tables, but not their views and enums, are dumped.
+fn not_dumped_sql(schemas: &[String], on_path: &[String], schema_is_named: bool) -> String {
     let among = |names: &mut dyn Iterator<Item = &String>| {
         let names: Vec<String> = names.map(|s| lit(s)).collect();
         if names.is_empty() {
@@ -926,13 +1003,10 @@ fn not_dumped_sql(schemas: &[String], on_path: &[String], named: bool) -> String
     };
     let first = among(&mut schemas.iter());
     let dumped = among(&mut schemas.iter().chain(on_path));
-    let user = "n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'";
+    let user = USER_SCHEMA;
     let in_dump = format!("n.nspname IN ({dumped})");
     let outside = format!("{user} AND n.nspname NOT IN ({dumped})");
-    // An object of the dumped schemas goes by its name, one of another schema by both.
-    let name = |of: &str| format!("CASE WHEN {in_dump} THEN '' ELSE n.nspname || '.' END || {of}");
-    let space = |alias: &str| format!("JOIN pg_namespace n ON n.oid = {alias}");
-    let own = |class: &str, oid: &str| own(class, oid);
+    let name = |of: &str| name_of(&in_dump, of);
     let selects = [
         // The schema an extension is in is made with the extension.
         format!(
@@ -975,36 +1049,6 @@ fn not_dumped_sql(schemas: &[String], on_path: &[String], named: bool) -> String
             name("c.relname"), space("c.relnamespace")
         ),
         format!(
-            "'privileges on ' || CASE c.relkind WHEN 'S' THEN 'sequence ' WHEN 'v' THEN 'view ' \
-             WHEN 'm' THEN 'materialized view ' ELSE 'table ' END || {} FROM pg_class c {} \
-             WHERE {in_dump} AND c.relkind IN ('r', 'p', 'v', 'm', 'S') AND {} AND {}",
-            name("c.relname"), space("c.relnamespace"), own("pg_class", "c.oid"),
-            granted("c.relacl", "CASE c.relkind WHEN 'S' THEN 's'::\"char\" ELSE 'r'::\"char\" END", "c.relowner")
-        ),
-        format!(
-            "'privileges on column ' || {} || '.' || a.attname FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid {} \
-             WHERE {in_dump} AND a.attnum > 0 AND NOT a.attisdropped AND cardinality(a.attacl) > 0 AND {}",
-            name("c.relname"), space("c.relnamespace"), own("pg_class", "c.oid")
-        ),
-        format!(
-            "'privileges on ' || CASE p.prokind WHEN 'p' THEN 'procedure ' ELSE 'function ' END || {} || \
-             '(' || pg_get_function_identity_arguments(p.oid) || ')' FROM pg_proc p {} \
-             WHERE {in_dump} AND p.prokind <> 'a' AND {} AND {}",
-            name("p.proname"), space("p.pronamespace"), own("pg_proc", "p.oid"),
-            granted("p.proacl", "'f'", "p.proowner")
-        ),
-        format!(
-            "'privileges on type ' || {} FROM pg_type t {} WHERE {in_dump} AND {} AND {}",
-            name("t.typname"), space("t.typnamespace"), own("pg_type", "t.oid"),
-            granted("t.typacl", "'T'", "t.typowner")
-        ),
-        format!(
-            "'privileges on schema ' || n.nspname FROM pg_namespace n \
-             LEFT JOIN pg_init_privs i ON i.classoid = 'pg_namespace'::regclass AND i.objoid = n.oid AND i.objsubid = 0 \
-             WHERE {in_dump} AND (i.initprivs IS NULL OR NOT (n.nspacl @> i.initprivs AND n.nspacl <@ i.initprivs)) AND {}",
-            granted("n.nspacl", "'n'", "n.nspowner")
-        ),
-        format!(
             "'default privileges of ' || pg_get_userbyid(a.defaclrole) || COALESCE(' in schema ' || n.nspname, '') \
              FROM pg_default_acl a LEFT JOIN pg_namespace n ON n.oid = a.defaclnamespace \
              WHERE a.defaclnamespace = 0 OR {in_dump}"
@@ -1013,30 +1057,13 @@ fn not_dumped_sql(schemas: &[String], on_path: &[String], named: bool) -> String
         format!(
             "'comment on schema ' || n.nspname FROM pg_namespace n WHERE {in_dump} AND n.nspname <> 'public' \
              AND {unnamed} AND obj_description(n.oid, 'pg_namespace') IS NOT NULL",
-            unnamed = !named
+            unnamed = !schema_is_named
         ),
-        format!("'operator ' || {} FROM pg_operator o {} WHERE {user} AND {}", name("o.oprname"), space("o.oprnamespace"), own("pg_operator", "o.oid")),
-        format!("'operator class ' || {} FROM pg_opclass o {} WHERE {user} AND {}", name("o.opcname"), space("o.opcnamespace"), own("pg_opclass", "o.oid")),
-        format!("'operator family ' || {} FROM pg_opfamily o {} WHERE {user} AND {}", name("o.opfname"), space("o.opfnamespace"), own("pg_opfamily", "o.oid")),
-        format!("'collation ' || {} FROM pg_collation o {} WHERE {user} AND {}", name("o.collname"), space("o.collnamespace"), own("pg_collation", "o.oid")),
-        format!("'conversion ' || {} FROM pg_conversion o {} WHERE {user} AND {}", name("o.conname"), space("o.connamespace"), own("pg_conversion", "o.oid")),
-        format!("'text search configuration ' || {} FROM pg_ts_config o {} WHERE {user} AND {}", name("o.cfgname"), space("o.cfgnamespace"), own("pg_ts_config", "o.oid")),
-        format!("'text search dictionary ' || {} FROM pg_ts_dict o {} WHERE {user} AND {}", name("o.dictname"), space("o.dictnamespace"), own("pg_ts_dict", "o.oid")),
-        format!("'text search parser ' || {} FROM pg_ts_parser o {} WHERE {user} AND {}", name("o.prsname"), space("o.prsnamespace"), own("pg_ts_parser", "o.oid")),
-        format!("'text search template ' || {} FROM pg_ts_template o {} WHERE {user} AND {}", name("o.tmplname"), space("o.tmplnamespace"), own("pg_ts_template", "o.oid")),
-        format!(
-            "'cast from ' || format_type(o.castsource, NULL) || ' to ' || format_type(o.casttarget, NULL) \
-             FROM pg_cast o WHERE o.oid >= 16384 AND {}",
-            own("pg_cast", "o.oid")
-        ),
-        format!("'language ' || o.lanname FROM pg_language o WHERE o.oid >= 16384 AND {}", own("pg_language", "o.oid")),
-        format!("'foreign-data wrapper ' || o.fdwname FROM pg_foreign_data_wrapper o WHERE {}", own("pg_foreign_data_wrapper", "o.oid")),
-        format!("'foreign server ' || o.srvname FROM pg_foreign_server o WHERE {}", own("pg_foreign_server", "o.oid")),
-        format!("'event trigger ' || o.evtname FROM pg_event_trigger o WHERE {}", own("pg_event_trigger", "o.oid")),
-        "'publication ' || o.pubname FROM pg_publication o".to_owned(),
     ];
     let union: Vec<String> = selects
-        .iter()
+        .into_iter()
+        .chain(privileges(&in_dump))
+        .chain(rarely_used(&in_dump))
         .map(|select| format!("SELECT {select}"))
         .collect();
     format!(

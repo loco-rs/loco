@@ -471,6 +471,7 @@ macro_rules! both {
 
 both! {
     wide_integer_defaults "st_sd1",
+    a_whole_number_default_stays_as_written "st_sd_whole",
     a_composite_key_is_written_once "st_sd2",
     a_name_may_hold_a_dot "st_sd_dots",
     views_come_whole_and_in_order "st_sd3",
@@ -495,4 +496,44 @@ async fn pg_makes_the_schema_an_extension_is_in() {
             "s.enable_extension(\"ext.hstore\");",
         ],
     );
+}
+
+/// A `bigserial` keeps its sequence whatever the key is, and a column's other sequences are
+/// written too.
+#[tokio::test]
+async fn pg_keeps_the_sequences_of_a_serial_column() {
+    let Some(db) = common::pg("st_sd_serial").await else {
+        return;
+    };
+    let (_, text) = dump(
+        &db,
+        &[
+            "CREATE TABLE accounts (account_no bigserial PRIMARY KEY)",
+            "CREATE TABLE parts (id bigserial, no bigserial, PRIMARY KEY (id, no))",
+            "CREATE TABLE people (id bigserial PRIMARY KEY, no serial)",
+            "CREATE SEQUENCE extra INCREMENT BY 5 OWNED BY people.no",
+        ],
+    )
+    .await;
+    has(&text, "t.bigserial(\"account_no\").primary_key();");
+    has(&text, "t.bigserial(\"id\");");
+    has(&text, "t.bigserial(\"no\");");
+    has(&text, "t.id();");
+    has(&text, "t.serial(\"no\");");
+    has(
+        &text,
+        "s.execute(\"CREATE SEQUENCE extra INCREMENT BY 5\");",
+    );
+    assert!(text.contains("ALTER SEQUENCE extra OWNED BY"), "{text}");
+    assert_eq!(text.matches("SEQUENCE").count(), 2, "{text}");
+}
+
+async fn a_whole_number_default_stays_as_written(db: Db) {
+    let (_, text) = dump(
+        &db,
+        &["CREATE TABLE sums (f float DEFAULT 1, g float DEFAULT 1.0)"],
+    )
+    .await;
+    assert!(text.contains(".default_sql(\"1\")"), "{text}");
+    assert!(text.contains(".default(1.0)"), "{text}");
 }

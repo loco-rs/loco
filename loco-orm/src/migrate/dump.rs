@@ -992,12 +992,12 @@ fn literal(text: &str, quoted: Option<String>, ty: &DumpType) -> DumpDefault {
         (DumpType::Float | DumpType::Real | DumpType::Double, quoted) => {
             let n = quoted.unwrap_or_else(|| text.to_owned());
             if n.parse::<f64>().is_ok() && !n.contains(['n', 'N', 'i', 'I']) {
-                let n = if n.contains(['.', 'e', 'E']) {
-                    n
+                if n.contains(['.', 'e', 'E']) {
+                    DumpDefault::Literal(n)
                 } else {
-                    format!("{n}.0")
-                };
-                DumpDefault::Literal(n)
+                    // `DEFAULT 0`, where `.default(0.0)` writes `0.0`.
+                    DumpDefault::Sql(n)
+                }
             } else {
                 DumpDefault::Sql(text.to_owned())
             }
@@ -1124,7 +1124,7 @@ fn sqlite_default(raw: &str, ty: &DumpType) -> DumpDefault {
 
 /// A catalog column as the dump words it: the DSL's type names and defaults, the SQLite
 /// quirks (a primary key is never null; a generated column carries no default).
-fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
+fn lower_column(c: &DbColumn, pg: bool, sole_key: bool, enums: &[String]) -> DumpColumn {
     let mut ty = if pg {
         pg_type(&c.sql_type, enums)
     } else {
@@ -1133,9 +1133,10 @@ fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
     // Rails `serial?`: the default draws from the sequence `serial` would have named. A default
     // drawing from any other sequence is kept as the SQL it is (`default: -> { "nextval(..)" }`).
     let serial = pg && c.serial;
-    // A serial column other than the bigint `id` key is `t.serial` / `t.bigserial` /
+    // A serial column other than the bigint `id` key (`t.id()`) is `t.serial` / `t.bigserial` /
     // `t.smallserial` (Rails `schema_dumper`, `serial_test.rb` `test_schema_dump_with_shorthand`).
-    if serial && !(c.primary_key && matches!(ty, DumpType::BigInt)) {
+    let id = sole_key && c.primary_key && c.name == "id" && matches!(ty, DumpType::BigInt);
+    if serial && !id {
         match ty {
             DumpType::SmallInt => ty = DumpType::Pg("smallserial"),
             DumpType::Integer(_) => ty = DumpType::Pg("serial"),
@@ -2503,10 +2504,12 @@ impl SchemaDump {
             out.push('\n');
             return;
         }
+        let key = table.primary_key();
+        let sole = key.len() == 1;
         let mut columns: Vec<DumpColumn> = table
             .columns
             .iter()
-            .map(|c| lower_column(c, pg, enums))
+            .map(|c| lower_column(c, pg, sole, enums))
             .collect();
         for column in &mut columns {
             // A range literal names its types by path.
@@ -2517,8 +2520,6 @@ impl SchemaDump {
             }
         }
         let text = self.table_text(table, sqlite);
-        let key = table.primary_key();
-        let sole = key.len() == 1;
         let call = if self.force_cascade {
             "create_table_force_cascade"
         } else {

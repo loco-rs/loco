@@ -557,11 +557,14 @@ fn identity_spec(column: &ColumnDef, dialect: Dialect, parts: &mut Vec<String>) 
 /// `DEFAULT ..` for a column.
 fn column_default(column: &ColumnDef, default: &DefaultDef, dialect: Dialect) -> Result<String> {
     let mut text = default_sql(default, dialect)?;
-    // Rails writes a whole number given as the default of a float or decimal column as `0.0`.
-    if matches!(
-        column.ty,
-        ColType::Float | ColType::Real | ColType::Double | ColType::Decimal(_)
-    ) && !text.is_empty()
+    // Rails writes a whole number given as the default of a float or decimal column as `0.0`. One
+    // given as SQL stays as it is.
+    if matches!(default, DefaultDef::Value(_))
+        && matches!(
+            column.ty,
+            ColType::Float | ColType::Real | ColType::Double | ColType::Decimal(_)
+        )
+        && !text.is_empty()
         && text
             .trim_start_matches('-')
             .bytes()

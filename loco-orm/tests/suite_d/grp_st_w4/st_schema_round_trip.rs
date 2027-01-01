@@ -404,6 +404,9 @@ fn pg_settings(s: &mut Schema) {
         "COMMENT ON STATISTICS packed_xy IS 'statistics'",
         "COMMENT ON COLUMN pair.two IS 'attribute'",
         "COMMENT ON SEQUENCE before_id_seq IS 'sequence'",
+        "CREATE TABLE accounts (account_no bigserial PRIMARY KEY, n numeric DEFAULT 0, f float8 DEFAULT 1)",
+        "CREATE TABLE parts (id bigserial, no bigserial, PRIMARY KEY (id, no))",
+        "CREATE SEQUENCE spare INCREMENT BY 5 OWNED BY accounts.account_no",
     ] {
         s.execute(sql);
     }

@@ -579,6 +579,11 @@ deferrable primary key, the settings of a column, rules, statistics and comments
 cannot write (a base type, an aggregate, an object in another PostgreSQL schema, privileges, an
 inherited column that differs from its parent's) is in `SchemaDump::not_dumped`, and `cargo loco db schema` prints each by name.
 
+A SQLite table made by raw SQL is written in the DSL where the DSL can say it, so a database loaded
+from the dump spells three things its own way, with the same effect: type names are in lower case, an
+`INTEGER PRIMARY KEY` says `NOT NULL` (SQLite still fills it when it is left out), and a foreign key
+without a name gets one. A table the DSL cannot say (`STRICT`, a named key) keeps its own SQL.
+
 ### 3.11 Messages
 
 ```rust
