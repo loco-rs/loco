@@ -444,6 +444,41 @@ async fn a_function_with_effects_is_refused_however_it_is_reached() {
     }
 }
 
+/// PostgreSQL cuts a name to 63 bytes, and before a character that would be split.
+#[tokio::test]
+async fn a_function_with_a_cut_name_is_still_found() {
+    let Some(db) = self::postgres("cut").await else {
+        return;
+    };
+    seed(&db).await;
+    for name in ["x".repeat(70), "\u{e9}".repeat(40)] {
+        let create = format!(
+            "CREATE FUNCTION \"{name}\"() RETURNS text LANGUAGE sql \
+             AS $$SELECT pg_notify('a', 'b')::text$$"
+        );
+        run(&db, &create).await.unwrap();
+        for protection in BOTH {
+            let pinned = db.pinned_protected(protection).await.unwrap();
+            let sql = format!("SELECT \"{name}\"()");
+            let error = run(&pinned, &sql).await.expect_err(&sql);
+            assert!(matches!(error, Error::Refused(_)), "{sql}: {error:?}");
+            pinned.unpin().await.unwrap();
+        }
+    }
+    let harmless = "\u{e8}".repeat(40);
+    let create = format!(
+        "CREATE FUNCTION \"{harmless}\"() RETURNS int IMMUTABLE LANGUAGE sql AS 'SELECT 1'"
+    );
+    run(&db, &create).await.unwrap();
+    for protection in BOTH {
+        let pinned = db.pinned_protected(protection).await.unwrap();
+        run(&pinned, &format!("SELECT \"{harmless}\"()"))
+            .await
+            .unwrap();
+        pinned.unpin().await.unwrap();
+    }
+}
+
 /// Writing a value as JSON runs the cast its type has to JSON, however deep the value sits. A cast
 /// is the whole database's, so this one is not made where the other tests run.
 #[tokio::test]
@@ -496,6 +531,43 @@ async fn a_cast_to_json_with_effects_is_refused_inside_a_value() {
     run(&admin, "DROP DATABASE guard_json_cast WITH (FORCE)")
         .await
         .unwrap();
+}
+
+/// Keywords compare too: `NATURAL JOIN` with `=`, and `NOT BETWEEN` with `<` and `>`.
+#[tokio::test]
+async fn an_operator_with_effects_is_refused_behind_a_keyword() {
+    let Some(db) = self::postgres("keywords").await else {
+        return;
+    };
+    seed(&db).await;
+    for object in [
+        "TYPE worded AS (n text)",
+        "FUNCTION same(worded, worded) RETURNS boolean LANGUAGE sql VOLATILE \
+         AS $$SELECT pg_notify('a', 'b') IS NULL$$",
+        "OPERATOR = (leftarg = worded, rightarg = worded, function = same)",
+        "OPERATOR < (leftarg = worded, rightarg = worded, function = same)",
+        "TABLE left_side (w worded)",
+        "TABLE right_side (w worded)",
+    ] {
+        run(&db, &format!("CREATE {object}"))
+            .await
+            .unwrap_or_else(|e| panic!("{object}: {e}"));
+    }
+    for protection in BOTH {
+        for sql in [
+            "SELECT 1 FROM left_side NATURAL JOIN right_side",
+            "SELECT 1 FROM left_side JOIN right_side USING (w)",
+            "SELECT 1 FROM left_side WHERE w NOT BETWEEN w AND w",
+        ] {
+            let pinned = db.pinned_protected(protection).await.unwrap();
+            // Twice: what was refused is not taken for known.
+            for _ in 0..2 {
+                let error = run(&pinned, sql).await.expect_err(sql);
+                assert!(matches!(error, Error::Refused(_)), "{sql}: {error:?}");
+            }
+            pinned.unpin().await.unwrap();
+        }
+    }
 }
 
 /// An operator, cast, domain and aggregate that only compute go through.
@@ -672,6 +744,7 @@ async fn reads_are_not_refused() {
         "EXPLAIN (ANALYZE, FORMAT JSON) SELECT * FROM guarded",
         "EXPLAIN ANALYZE VERBOSE SELECT 1",
         "SELECT $$COMMIT; it's$$, $a$ $$ $a$, E'it\\'s; COMMIT'",
+        "SELECT $tag$COMMIT; it's$tag$, $a$ $tag$ $a$",
         "SELECT now(), clock_timestamp(), gen_random_uuid(), pg_total_relation_size('guarded')",
         "SELECT g.name, g.id::text, '{\"a\":1}'::jsonb ->> 'a' FROM guarded g",
         "SELECT string_agg(name, ',' ORDER BY id) FILTER (WHERE id > 0) FROM guarded",

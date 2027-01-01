@@ -868,8 +868,10 @@ impl Names {
 /// The operators a keyword stands for.
 fn operators_of(keyword: &str) -> &'static [&'static str] {
     match keyword {
-        "in" | "any" | "some" | "all" | "case" | "nullif" | "distinct" | "using" => &["=", "<>"],
-        "between" => &["<=", ">="],
+        "in" | "any" | "some" | "all" | "case" | "nullif" | "distinct" | "using" | "natural" => {
+            &["=", "<>"]
+        }
+        "between" => &["<=", ">=", "<", ">"],
         "like" => &["~~", "!~~"],
         "ilike" => &["~~*", "!~~*"],
         "similar" => &["~", "!~"],
