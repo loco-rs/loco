@@ -1127,11 +1127,12 @@ where
 {
     let mut nodes = Vec::new();
     projection.nodes(&mut nodes);
+    let decode = super::decoder::<(), I, P>(&nodes);
     let mut ast = SelectAst::new("", nodes);
     ast.tableless = true;
     Select {
         ast,
-        decode: super::decoder::<(), I, P>(),
+        decode,
         _marker: PhantomData,
     }
 }

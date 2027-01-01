@@ -74,6 +74,7 @@ impl Generator<'_> {
                     // A `#[column(decimal(p, s))]` column casts what a projection reads to its scale.
                     let post_read = field.decimal_pq.map(|(precision, scale)| {
                         quote! {
+                            const SCALE: Option<u32> = Some(#scale);
                             #[inline]
                             fn post(value: Self::Type) -> Self::Type {
                                 #krate::types::cast_decimal::<#precision, #scale>(value)

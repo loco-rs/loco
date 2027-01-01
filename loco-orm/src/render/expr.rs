@@ -389,7 +389,11 @@ fn other_prec<D: SqlDialect>(node: &Node) -> Prec {
         Node::Func(func, _)
             if !matches!(
                 func,
-                Func::SumDistinct | Func::AvgDistinct | Func::MinDistinct | Func::MaxDistinct
+                Func::SumDistinct
+                    | Func::AvgDistinct
+                    | Func::MinDistinct
+                    | Func::MaxDistinct
+                    | Func::DecimalSum { distinct: true, .. }
             ) =>
         {
             Prec::Atom
@@ -1835,6 +1839,7 @@ const fn aggregate_shape(func: Func) -> Option<(&'static str, bool, usize)> {
         Func::CountDistinct => ("COUNT", true, 1),
         Func::Sum => ("SUM", false, 1),
         Func::SumDistinct => ("SUM", true, 1),
+        Func::DecimalSum { distinct, .. } => ("SUM", distinct, 1),
         Func::Avg => ("AVG", false, 1),
         Func::AvgDistinct => ("AVG", true, 1),
         Func::Min => ("MIN", false, 1),

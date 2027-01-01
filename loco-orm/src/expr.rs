@@ -24,6 +24,9 @@ pub trait IntoExpr: Sized {
     type Type: SqlType;
     /// Whether the expression can be NULL.
     type Null: Nullability;
+    /// The scale of a `#[column(decimal(p, s))]` column ([`Column::SCALE`]).
+    #[doc(hidden)]
+    const SCALE: Option<u32> = None;
     #[doc(hidden)]
     fn into_node(self) -> Node;
     /// What a projection does to a value read at this expression ([`Column::post`] for a column).
@@ -37,6 +40,7 @@ impl<C: Column> IntoExpr for C {
     type Scope = C::Model;
     type Type = C::Type;
     type Null = C::Null;
+    const SCALE: Option<u32> = C::SCALE;
     fn into_node(self) -> Node {
         Node::Column {
             table: <C::Model as Model>::TABLE,
@@ -2745,7 +2749,11 @@ where
     X: IntoExpr,
     X::Type: Summable,
 {
-    let node = Node::Func(Func::Sum, vec![expr.into_node()]);
+    let func = X::SCALE.map_or(Func::Sum, |scale| Func::DecimalSum {
+        distinct: false,
+        scale,
+    });
+    let node = Node::Func(func, vec![expr.into_node()]);
     Expr::from_node(match <X::Type as Summable>::CAST {
         Some(to) => Node::Cast(Box::new(node), to),
         None => node,
@@ -2758,7 +2766,11 @@ where
     X: IntoExpr,
     X::Type: Summable,
 {
-    let node = Node::Func(Func::SumDistinct, vec![expr.into_node()]);
+    let func = X::SCALE.map_or(Func::SumDistinct, |scale| Func::DecimalSum {
+        distinct: true,
+        scale,
+    });
+    let node = Node::Func(func, vec![expr.into_node()]);
     Expr::from_node(match <X::Type as Summable>::CAST {
         Some(to) => Node::Cast(Box::new(node), to),
         None => node,

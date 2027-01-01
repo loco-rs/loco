@@ -80,6 +80,12 @@ pub enum Func {
     MinDistinct,
     Max,
     MaxDistinct,
+    /// `SUM(column)`, or `SUM(DISTINCT column)`, of a `decimal(p, s)` column: written as any other sum. SQLite adds the
+    /// values as floats, so what a select list reads is rounded to `scale` ([`Node::sum_scale`]).
+    DecimalSum {
+        distinct: bool,
+        scale: u32,
+    },
     Coalesce,
     Greatest,
     Least,
@@ -450,12 +456,39 @@ impl Node {
                     | Func::MinDistinct
                     | Func::Max
                     | Func::MaxDistinct
+                    | Func::DecimalSum { .. }
             ),
             Self::Cast(inner, _) | Self::Aliased(inner, _) | Self::Keyed(inner, _) => {
                 inner.is_aggregate()
             }
             Self::Filter { aggregate, .. } => aggregate.is_aggregate(),
             _ => false,
+        }
+    }
+
+    /// The scale a value read at this node is rounded to on `SQLite`: that of the decimal column it sums. A sum with a
+    /// filter, a window, a name or a fallback, and sums added to or taken from each other, keep it.
+    #[must_use]
+    pub fn sum_scale(&self) -> Option<u32> {
+        match self {
+            Self::Func(Func::DecimalSum { scale, .. }, _) => Some(*scale),
+            Self::Aliased(inner, _)
+            | Self::Keyed(inner, _)
+            | Self::Filter {
+                aggregate: inner, ..
+            }
+            | Self::Over { func: inner, .. } => inner.sum_scale(),
+            Self::Binary(a, BinOp::Add | BinOp::Sub, b) => Some(a.sum_scale()?.max(b.sum_scale()?)),
+            Self::Func(Func::Coalesce, args) => {
+                let (sum, rest) = args.split_first()?;
+                rest.iter().try_fold(sum.sum_scale()?, |scale, arg| {
+                    Some(scale.max(match arg {
+                        Self::Bind(Bind::Decimal(v)) => v.scale(),
+                        other => other.sum_scale()?,
+                    }))
+                })
+            }
+            _ => None,
         }
     }
 
@@ -466,7 +499,7 @@ impl Node {
             Self::CountStar => Some(StatementKind::Count),
             Self::Func(func, _) => match func {
                 Func::Count | Func::CountDistinct => Some(StatementKind::Count),
-                Func::Sum | Func::SumDistinct => Some(StatementKind::Sum),
+                Func::Sum | Func::SumDistinct | Func::DecimalSum { .. } => Some(StatementKind::Sum),
                 Func::Avg | Func::AvgDistinct => Some(StatementKind::Average),
                 Func::Min | Func::MinDistinct => Some(StatementKind::Minimum),
                 Func::Max | Func::MaxDistinct => Some(StatementKind::Maximum),

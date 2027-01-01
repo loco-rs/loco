@@ -17,6 +17,7 @@ const fn aggregate(f: Func) -> bool {
             | Func::MinDistinct
             | Func::Max
             | Func::MaxDistinct
+            | Func::DecimalSum { .. }
     )
 }
 

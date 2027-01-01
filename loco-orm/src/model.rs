@@ -3104,6 +3104,9 @@ pub trait Column: Copy + Send + Sync + 'static {
     type Label;
     /// Column name in the database.
     const NAME: &'static str;
+    /// The scale of a `#[column(decimal(p, s))]` column.
+    #[doc(hidden)]
+    const SCALE: Option<u32> = None;
     /// What reading the column through a projection (`select(col)`, a `group` tuple) does to the stored value: a
     /// `#[column(decimal(p, s))]` column casts to its scale, as Rails' column type does for a plucked value.
     #[doc(hidden)]

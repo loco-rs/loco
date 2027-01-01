@@ -150,6 +150,7 @@ fn func(f: Func, args: &[Node]) -> DotNode {
         Func::CountDistinct => ("Arel::Nodes::Count", true),
         Func::Sum => ("Arel::Nodes::Sum", false),
         Func::SumDistinct => ("Arel::Nodes::Sum", true),
+        Func::DecimalSum { distinct, .. } => ("Arel::Nodes::Sum", distinct),
         Func::Avg => ("Arel::Nodes::Avg", false),
         Func::AvgDistinct => ("Arel::Nodes::Avg", true),
         Func::Min => ("Arel::Nodes::Min", false),

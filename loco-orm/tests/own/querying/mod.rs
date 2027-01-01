@@ -65,6 +65,7 @@ mod select;
 mod shown;
 mod sized;
 mod strict;
+mod summed;
 mod taken_off;
 mod tallied;
 mod text;

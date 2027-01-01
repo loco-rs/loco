@@ -2426,6 +2426,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         stash_reverse_fallback(crate::facts::facts::<M>(), &mut ast);
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
+        let read = decoder::<S, I, P>(&nodes);
         if nodes.is_empty() {
             nodes = model_columns(crate::facts::facts::<M>());
         }
@@ -2433,7 +2434,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         ast.narrowed = false;
         Select {
             ast,
-            decode: decoder::<S, I, P>(),
+            decode: read,
             _marker: PhantomData,
         }
     }
@@ -2453,12 +2454,13 @@ impl<M: Model, S, L> Query<M, S, L> {
         stash_reverse_fallback(crate::facts::facts::<M>(), &mut ast);
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
+        let read = decoder::<S, I, P>(&nodes);
         if ast.narrowed {
             // The scope's columns come first in the row; the projection reads after them.
             let skip = ast.columns.len();
             ast.columns.extend(nodes);
             ast.narrowed = false;
-            let inner = decoder::<S, I, P>();
+            let inner = read;
             return Select {
                 ast,
                 decode: std::sync::Arc::new(move |row: &Row, index: &mut usize| {
@@ -2471,7 +2473,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         ast.columns = nodes;
         Select {
             ast,
-            decode: decoder::<S, I, P>(),
+            decode: read,
             _marker: PhantomData,
         }
     }
@@ -2591,11 +2593,12 @@ impl<M: Model, S, L> Query<M, S, L> {
         ast.refined();
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
+        let read = decoder::<S, I, G>(&nodes);
         ast.group_by.clone_from(&nodes);
         Grouped {
             ast,
             key: nodes,
-            decode_key: decoder::<S, I, G>(),
+            decode_key: read,
             _marker: PhantomData,
         }
     }
@@ -2662,7 +2665,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         join_loads::<M, L>(&mut self.ast, &mut self.loads);
         let mut nodes = Vec::new();
         aggregate.nodes(&mut nodes);
-        let read: DecodeFn<P::Output> = decoder::<S, I, P>();
+        let read = decoder::<S, I, P>(&nodes);
         Self::per_target::<R, P::Output, E>(self.ast, nodes, |row, at| read(row, &mut { at }), db)
             .await
     }
@@ -2992,7 +2995,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         let extra = self.loads.eager_columns();
         let mut lead = Vec::new();
         projection.nodes(&mut lead);
-        let read: DecodeFn<P::Output> = decoder::<S, I, P>();
+        let read = decoder::<S, I, P>(&lead);
         self.all_joined(extra, lead, &*read, db).await
     }
 
@@ -4591,7 +4594,16 @@ projection_tuples!(
     (P16, I16)
 );
 
-fn decoder<S, I, P: Projection<S, I>>() -> DecodeFn<P::Output> {
+/// How a row of the select list `nodes`, which `P` built, is read.
+fn decoder<S, I, P: Projection<S, I>>(nodes: &[Node]) -> DecodeFn<P::Output> {
+    let scales: Vec<Option<u32>> = nodes.iter().map(Node::sum_scale).collect();
+    if scales.iter().any(Option::is_some) {
+        let scales: std::sync::Arc<[Option<u32>]> = scales.into();
+        return std::sync::Arc::new(move |row, index| {
+            row.scaled(*index, &scales);
+            decode_row::<S, I, P>(row, index)
+        });
+    }
     let f: fn(&Row, &mut usize) -> Result<P::Output> = decode_row::<S, I, P>;
     std::sync::Arc::new(f)
 }
@@ -4701,11 +4713,12 @@ impl<S, M, K> Grouped<S, M, K> {
     {
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
+        let read = decoder::<S, I, G>(&nodes);
         self.ast.group_by.clone_from(&nodes);
         Grouped {
             ast: self.ast,
             key: nodes,
-            decode_key: decoder::<S, I, G>(),
+            decode_key: read,
             _marker: PhantomData,
         }
     }
@@ -4737,9 +4750,10 @@ impl<S, M, K> Grouped<S, M, K> {
         // The aggregate comes first, as in Rails' statement.
         let mut columns = Vec::new();
         aggregate.nodes(&mut columns);
+        let read = decoder::<S, I, A>(&columns);
         columns.extend(self.key);
         ast.columns = columns;
-        let (key, one) = (self.decode_key, decoder::<S, I, A>());
+        let (key, one) = (self.decode_key, read);
         let rows = Select::<S, (K, V)> {
             ast,
             decode: std::sync::Arc::new(move |row, at| {
@@ -4922,10 +4936,11 @@ impl<S, M, K> Grouped<S, M, K> {
         let mut ast = self.ast;
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
+        let read = decoder::<S, I, P>(&nodes);
         ast.columns = nodes;
         Select {
             ast,
-            decode: decoder::<S, I, P>(),
+            decode: read,
             _marker: PhantomData,
         }
     }
@@ -5068,12 +5083,13 @@ impl<S, T> Select<S, T> {
         let mut ast = self.ast;
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
+        let read = decoder::<S, I, P>(&nodes);
         if !nodes.is_empty() {
             ast.columns = nodes;
         }
         Select {
             ast,
-            decode: decoder::<S, I, P>(),
+            decode: read,
             _marker: PhantomData,
         }
     }

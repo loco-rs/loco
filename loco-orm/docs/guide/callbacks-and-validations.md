@@ -874,8 +874,9 @@ pub terms: Option<bool>,
 Errors are listed in declaration order, as Rails lists them: a required `belongs_to` first (`Writer must exist`), then
 the rules of the fields from the top down, a `uniqueness` failure where its rule stands. A required column nothing set
 is reported last (`Slug can't be blank`), beside the other failures. It is looked at just before the `INSERT`, so a
-`before_validation`, `before_save` or `before_create` callback may set it. `errors.details()` and `errors.full_messages()` therefore
-match Rails' `errors.details` and `errors.full_messages` entry for entry. A `belongs_to(.., required)` whose key is
+`before_validation`, `before_save` or `before_create` callback may set it. `errors.details()` and `errors.full_messages()` list
+what Rails' `errors.details` and `errors.full_messages` list, in the same order when the Rails model validates its attributes
+in the order of the fields here. A `belongs_to(.., required)` whose key is
 implicit (`owner_id`) is checked; its text is `must exist`, as Rails' `required`
 (`validates_presence_of`, `message: :required`).
 

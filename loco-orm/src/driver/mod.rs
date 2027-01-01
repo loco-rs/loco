@@ -1884,9 +1884,20 @@ pub enum RowInner {
 /// query cache turns the rows it keeps into shared ones, the only place a row is cloned.
 ///
 /// The third field maps a position in the select list as built to the one that was sent
-/// (`query/listed.rs`, `names.rs`); `None` when they agree. The last says that the caller wrote the
+/// (`query/listed.rs`, `names.rs`); `None` when they agree. The fourth says that the caller wrote the
 /// statement (`Row::written`).
-pub struct Row(Repr, bool, Option<std::sync::Arc<[usize]>>, bool);
+///
+/// The last one holds the scales of the decimal sums the row is read with (`Row::scaled`).
+pub struct Row(
+    Repr,
+    bool,
+    Option<std::sync::Arc<[usize]>>,
+    bool,
+    std::sync::OnceLock<Scales>,
+);
+
+/// Where a select list starts in the row, and the scale each of its entries is rounded to (`Node::sum_scale`).
+type Scales = (usize, std::sync::Arc<[Option<u32>]>);
 
 enum Repr {
     Owned(RowInner),
@@ -1895,7 +1906,13 @@ enum Repr {
 
 impl Row {
     pub(crate) const fn new(inner: RowInner) -> Self {
-        Self(Repr::Owned(inner), false, None, false)
+        Self(
+            Repr::Owned(inner),
+            false,
+            None,
+            false,
+            std::sync::OnceLock::new(),
+        )
     }
 
     /// The row came from a pool with `default_timezone(Local)`: SQLite `timestamp` text is local wall time.
@@ -1916,6 +1933,37 @@ impl Row {
     pub(crate) const fn written(mut self) -> Self {
         self.3 = true;
         self
+    }
+
+    /// The select list read from `start` on holds sums of decimal columns, to round to these scales: SQLite adds them as
+    /// floats, and a sum of prices would read `2028.699999999999`. PostgreSQL's are exact.
+    pub(crate) fn scaled(&self, start: usize, scales: &std::sync::Arc<[Option<u32>]>) {
+        #[cfg(feature = "sqlite")]
+        if matches!(self.inner(), RowInner::Sqlite(_)) {
+            let _ = self.4.set((start, scales.clone()));
+        }
+        #[cfg(not(feature = "sqlite"))]
+        let _ = (start, scales, &self.4);
+    }
+
+    /// The decimal at `index`, rounded to its scale when it is a sum ([`Self::scaled`]).
+    #[doc(hidden)]
+    pub fn get_decimal(&self, index: usize) -> Result<Option<Decimal>> {
+        use rust_decimal::RoundingStrategy::MidpointAwayFromZero as HalfUp;
+        let value = match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_decimal(row, self.at(index)),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => postgres::get_decimal(row, self.at(index)),
+        }?;
+        let scale = self
+            .4
+            .get()
+            .and_then(|(start, scales)| *scales.get(index.checked_sub(*start)?)?);
+        Ok(match (value, scale) {
+            (Some(v), Some(scale)) => Some(v.round_dp_with_strategy(scale, HalfUp)),
+            (value, _) => value,
+        })
     }
 
     /// Where the column built at `index` stands in the answer.
@@ -1970,7 +2018,13 @@ impl Row {
 
     /// A row over a shared inner value.
     pub(crate) const fn from_shared(inner: std::sync::Arc<RowInner>, local: bool) -> Self {
-        Self(Repr::Shared(inner), local, None, false)
+        Self(
+            Repr::Shared(inner),
+            local,
+            None,
+            false,
+            std::sync::OnceLock::new(),
+        )
     }
 }
 
@@ -2118,7 +2172,6 @@ getters! {
     get_date -> Date;
     get_time -> Time;
     get_uuid -> Uuid;
-    get_decimal -> Decimal;
     get_numeric -> String;
     get_json -> serde_json::Value;
     get_raw -> Vec<u8>;
