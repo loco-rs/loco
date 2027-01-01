@@ -37,6 +37,7 @@ include = [
     "/build.rs",
     "/README.md",
     "/LICENSE",
+    "/THIRD-PARTY-NOTICES.md",
 ]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

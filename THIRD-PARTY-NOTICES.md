@@ -25,6 +25,8 @@ tables that are derived from Ruby on Rails (<https://github.com/rails/rails>):
 | `skills/loco/recipes/`, `website/src/content/docs/`, `CHANGELOG.md` | the same list, in the documentation | no |
 | `loco-new/base_template/.claude/skills/loco/recipes/` | the same list, in the documentation of a new app | `loco` |
 | `src/console/repl.rs` | the greeting of the sandbox console | `loco-core` |
+| `src/db/mod.rs` | the message for a database that does not exist | `loco-core` |
+| `facade/testing/response.rs` | the failure messages of `assert_response` (Action Dispatch) | `loco-rs` |
 | `src/controller/middleware/request_id.rs` | how a request id is cleaned (Action Dispatch) | `loco-core` |
 | `src/attachments/mod.rs`, `src/attachments/routes.rs` | how a filename is cleaned, and the types served as binary (Active Storage) | `loco-core` |
 | `loco-gen/src/templates/authentication/` | wording and structure of the authentication generator | `loco-gen` |
