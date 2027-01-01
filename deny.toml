@@ -55,6 +55,12 @@ alternative release exists. It is part of Loco's public API and also comes in
 through `sqlx` and `loco-orm`, so replacing it (with `jiff` or `time`) needs
 those to move first.
 """ },
+  { id = "RUSTSEC-2026-0555", reason = """
+`chrono-tz` is unmaintained; the advisory reports no vulnerability and there is
+no patched version. `loco-orm` reads time zone names and offsets with it, and it
+belongs to `chrono`, so the two are replaced together. Its time zone data stays
+at the release in `Cargo.lock`.
+""" },
 ]
 
 [licenses]
