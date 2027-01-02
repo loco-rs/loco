@@ -563,7 +563,10 @@ lock (PostgreSQL). `avg_interval(expr)` averages an interval column. `Query::wit
 **Migrations.** `t.oid(name)` (`TableBuilder::oid`, `ColumnBuilder::oid`) is a PostgreSQL `oid` column.
 Schemas: `schema.create_schema_if_not_exists(name)`, `create_schema_force(name)` (drop then create),
 `create_schema_with(name, force, if_not_exists)`, `drop_schema_if_exists(name)` and
-`set_schema_search_path(&[..])`. `SchemaReader::schema_names()` lists schemas,
+`set_schema_search_path(&[..])`, which holds until the end of the migration. The migrator keeps
+`schema_migrations` in the first schema of the connection's path. PostgreSQL's default path starts with a
+schema named as the user, so a migration that makes that schema hides the ledger from the next run: name the
+path in the URL (`?options=-c%20search_path%3Dpublic`). `SchemaReader::schema_names()` lists schemas,
 `pk_and_sequence_for(table)` returns a `PkSequence` (the key column and its sequence, `None` for a UUID key), and
 `set_pk_sequence(table, value)` sets that sequence so the next key is `value + 1`.
 

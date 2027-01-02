@@ -160,7 +160,7 @@ With `dependent = delete`, `post.destroy()` loads each comment and destroys it (
 An attachment can belong to a post *or* a comment. Generate the model with the possible parents:
 
 ```sh
-$ cargo loco generate model attachment name:string! attachable:morph{Post,Comment}
+$ cargo loco generate model attachment name:string! 'attachable:morph{Post,Comment}'
 ```
 
 Its migration has the column pair:

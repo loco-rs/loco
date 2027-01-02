@@ -362,4 +362,5 @@ too small shows up as `could not obtain a connection from the pool` after `conne
 
 Set `ForegroundBlocking` in `config/test.yaml` so `perform_later` completes
 before the assertion runs. Otherwise the test races the queue. To test the
-work itself, call `perform_now` and assert on what it changed.
+work itself, call `app.scope(MyJob::perform_now(&app.ctx, args)).await?` and
+assert on what it changed; without `app.scope(..)` its queries find no database.

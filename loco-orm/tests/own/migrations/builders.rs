@@ -374,6 +374,27 @@ fn opclass(s: &mut Schema, class: &str) {
 }
 
 #[tokio::test]
+async fn an_index_expression_has_every_column_given() {
+    let calls: [(Change, bool); 3] = [
+        (|s| lowered(s, "lower(name)"), false),
+        (|s| lowered(s, "account_id, lower(name)"), true),
+        (|s| lowered(s, "\"ACCOUNT_ID\", lower(name)"), true),
+    ];
+    for dialect in [Dialect::Postgres, Dialect::Sqlite] {
+        for (i, (call, taken)) in calls.into_iter().enumerate() {
+            let made = sql(call, dialect).await;
+            assert_eq!(made.is_ok(), taken, "{i}: {made:?}");
+        }
+    }
+}
+
+fn lowered(s: &mut Schema, expression: &str) {
+    s.add_index("projects", ["account_id"])
+        .expression(expression)
+        .unique();
+}
+
+#[tokio::test]
 async fn the_columns_of_an_index_may_be_a_list_made_at_run_time() {
     let made = sql(
         |s| {

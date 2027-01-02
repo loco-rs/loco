@@ -196,7 +196,7 @@ fn three(s: &mut Schema) {
     s.add_index("things", ["a"])
         .name("ix_a_where_b")
         .where_("b > 0");
-    s.add_index("things", "a")
+    s.add_index("things", Vec::<&str>::new())
         .name("ix_expr_b")
         .expression("(b + 1)");
 }

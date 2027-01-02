@@ -1206,6 +1206,8 @@ async fn can_find_by_email() {
 - Many tests no longer use `ctx`: write `_ctx` where the compiler says so.
 - A `serde_json::Value` keeps the order of its keys, where 1.x sorted them. A snapshot of one changes, and so
   does the order of the keys in a response made with `json!`.
+- A snapshot of a finder that found nothing, such as `can_find_by_email`, changes from
+  `EntityNotFound` to `NotFound { model: "User", lookup: None }`.
 - A snapshot of a validation error changes from `Err(Custom("{..}"))` to
   `Err(Validation(ValidationErrors { .. }))`. Review it and accept it
   (`cargo insta review`, or `INSTA_UPDATE=always cargo test` without that tool).
@@ -1376,7 +1378,12 @@ Outside `config/`:
 4. `cargo loco db migrations import --write`, check `cargo loco db status`, then
    `cargo loco db migrate --write`. Both need `LOCO_ACTOR` and a `log/` they can write to
    ([details](#production-writes-need---write)).
-5. Start 2.0.
+5. If a 1.x worker was killed, its jobs are still `processing`: run
+   `cargo loco jobs requeue --write` now, while no worker runs.
+6. Start 2.0.
+
+Going back to 1.4 after that, drain the queue first: 1.x does not run the jobs
+2.0 queued.
 
 Do this by hand for the first deployment: an entrypoint that runs
 `db prepare --write`, or `auto_migrate: true`, stops with the error of step 13.

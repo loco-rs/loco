@@ -175,7 +175,7 @@ A command whose reader goes away (`cargo loco jobs list | head -1`) does its wor
 | `forward` | `[steps]` (default `1`) | Apply the given number of migrations after the current version |
 | `rollback` | `[steps]` (default `1`) | Roll back the given number of migrations. Without a number it is refused right after a migration failed and was undone, because the last one applied is then another |
 | `redo` | `[steps]` (default `1`) | Roll back the last migrations and apply them again |
-| `reset` | `--no-seed` | Drop everything in the database (tables, views, types, functions, sequences, and on PostgreSQL the schemas that migrations made with `create_schema`), reapply every migration, then seed, as Rails' `db:reset` does. `--no-seed` is Rails' `db:migrate:reset` |
+| `reset` | `--no-seed` | Drop everything in the database (tables, views, types, functions, sequences, and on PostgreSQL the schemas that migrations made with `create_schema`; also what in another schema uses something dropped), reapply every migration, then seed, as Rails' `db:reset` does. `--no-seed` is Rails' `db:migrate:reset` |
 | `status` | — | Show migration status. Fails when a migration stopped half way or the database does not exist |
 | `version` | — | Print the version of the last applied migration |
 | `abort-if-pending-migrations` | — | End with status 1 when a migration is not applied, for a deploy script |

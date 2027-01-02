@@ -194,6 +194,60 @@ async fn a_migration_can_set_the_search_path() {
     run(&db, "DROP SCHEMA own_mg_path_2 CASCADE").await;
 }
 
+/// A rollback undoes each operation under the path it ran under, and no migration inherits one.
+#[tokio::test]
+async fn a_rollback_follows_the_search_path() {
+    fn table(s: &mut Schema) {
+        s.create_table("things", |t| {
+            t.id();
+        });
+    }
+    let Some((db, _)) = super::common::pg_database("own_mg_path_back").await else {
+        return;
+    };
+    let all = Migrations::new()
+        .add(
+            1,
+            "schemas",
+            F(|s| {
+                s.create_schema("a");
+                s.create_schema("b");
+            }),
+        )
+        .add(2, "public", F(table))
+        .add(
+            3,
+            "others",
+            F(|s| {
+                s.set_schema_search_path(&["a", "public"]);
+                table(s);
+                s.set_schema_search_path(&["b", "public"]);
+                table(s);
+            }),
+        )
+        .add(
+            4,
+            "after",
+            F(|s| {
+                s.change_table("things", |t| {
+                    t.integer("extra").null();
+                });
+            }),
+        );
+    let schemas = "SELECT string_agg(schemaname, ',' ORDER BY schemaname)::text \
+                   FROM pg_tables WHERE tablename = 'things'";
+    let migrator = Migrator::new(&db, all);
+    for _ in 0..2 {
+        migrator.up().await.unwrap();
+        assert_eq!(text(&db, schemas).await.unwrap(), "a,b,public");
+        run(&db, "INSERT INTO public.things (extra) VALUES (1)").await;
+        migrator.down(2).await.unwrap();
+        assert_eq!(text(&db, schemas).await.unwrap(), "public");
+        assert_eq!(number(&db, "SELECT count(*) FROM public.things").await, 1);
+        run(&db, "DELETE FROM public.things").await;
+    }
+}
+
 /// Before PostgreSQL 18 a virtual column is refused in Rails' words, before a statement is sent.
 #[tokio::test]
 async fn a_virtual_column_needs_postgresql_18() {

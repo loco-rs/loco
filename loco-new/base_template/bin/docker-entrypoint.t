@@ -11,6 +11,13 @@ fi
 
 # A write in production: `--write` allows it, `LOCO_ACTOR` says who runs it, and
 # it is recorded in log/audit.jsonl. Mount a volume on log/ to keep that file.
+{%- if settings.db %}
+# With `DB_AUTO_MIGRATE=false` you migrate as a separate release step.
+if [ "${DB_AUTO_MIGRATE:-true}" != "false" ]; then
+  LOCO_ACTOR="${LOCO_ACTOR:-docker-entrypoint}" ./bin/{{settings.module_name}}-cli db prepare --write
+fi
+{%- else %}
 LOCO_ACTOR="${LOCO_ACTOR:-docker-entrypoint}" ./bin/{{settings.module_name}}-cli db prepare --write
+{%- endif %}
 {%- endif %}
 exec ./bin/{{settings.module_name}}-cli start --all

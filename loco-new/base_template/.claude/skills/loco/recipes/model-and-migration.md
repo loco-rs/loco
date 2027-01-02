@@ -38,7 +38,7 @@ Foreign keys use `references`, and **invert the convention on purpose**:
 | `user:references?` | FK to `users`, nullable |
 | `author:references{to_table=users}` | FK to `users`, column `author_id` |
 | `parent:references?{to_table=categories}` | a category's parent: FK to the model's own table, column `parent_id` |
-| `attachable:morph{Post,Comment}` | polymorphic, `NOT NULL` (`attachable_type`, `attachable_id`) |
+| `'attachable:morph{Post,Comment}'` | polymorphic, `NOT NULL` (`attachable_type`, `attachable_id`) |
 
 ```sh
 cargo loco generate model comment content:text! post:references user:references?
@@ -322,7 +322,7 @@ loaded `post`: read the rows with `includes`, or from `Comment::query()`.
 `count`, `sum`, `exists` and `find` through `related` still run.
 
 - A polymorphic column (`#[polymorphic(Post, Comment)] attachable: Attachable`)
-  is `t.morph("attachable")` in the migration; `attachable:morph{Post,Comment}`
+  is `t.morph("attachable")` in the migration; `'attachable:morph{Post,Comment}'`
   writes both. The `Attachable` enum is not `Deserialize`, so a model with one
   cannot derive it. In `has_many(.., as = attachable)` name the model by its
   full path, `crate::models::attachment::Attachment`.

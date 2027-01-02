@@ -368,6 +368,8 @@ struct Plan {
     seen: Option<BTreeMap<i64, Recorded>>,
     /// Foreign keys are off meanwhile, and checked at the end.
     fk_off: bool,
+    /// PostgreSQL's search path before it, when it may change it: the next migration must not inherit that.
+    path: Option<String>,
 }
 
 /// One row of `schema_migrations`.
@@ -729,6 +731,12 @@ impl Session {
             Some(seen) => Ok(self.rows().await? != *seen),
             None => Ok(false),
         }
+    }
+
+    async fn search_path(&self) -> Result<Option<String>> {
+        let sql = "SELECT current_setting('search_path')";
+        let rows = self.fetch(sql, Vec::new()).await?;
+        rows.first().map_or(Ok(None), |row| row.get_string(0))
     }
 
     async fn recorded(&self, version: i64) -> Result<bool> {
@@ -1674,7 +1682,10 @@ impl<'a> Migrator<'a> {
 
     /// Drop everything migrations can create in the database (PostgreSQL: in the current
     /// schema, except what an extension owns, and the schemas that `create_schema` of an applied
-    /// migration made, with all they hold), then apply every migration.
+    /// migration made, with all they hold), then apply every migration. What was made without a
+    /// migration goes too, also in another schema when it uses something dropped: it is for a
+    /// database whose contents you can lose. A schema made with `execute` stays, and the
+    /// migration that makes it must allow for one that is there.
     #[boxed]
     pub async fn reset(&self) -> Result<Vec<Applied>> {
         self.with_session(async |s| {
@@ -2317,6 +2328,11 @@ impl<'a> Migrator<'a> {
             .plan_part(s, entry, first, &mut catalog, before.as_ref())
             .await?;
         rebuilds |= planned.iter().any(|p| !p.rebuilds.is_empty());
+        let sets_path = s.dialect == Dialect::Postgres
+            && ops
+                .iter()
+                .flat_map(|op| &op.steps)
+                .any(|step| matches!(step, DdlOp::Execute(sql) if sql.contains("search_path")));
         Ok(Plan {
             planned,
             later: parts[1..]
@@ -2335,6 +2351,11 @@ impl<'a> Migrator<'a> {
             answers,
             unknown: probe.unknown(),
             fk_off: seen.is_some() && rebuilds,
+            path: if sets_path {
+                s.search_path().await?
+            } else {
+                None
+            },
             seen,
         })
     }
@@ -2441,6 +2462,7 @@ impl<'a> Migrator<'a> {
             if fk_off {
                 s.foreign_keys_off().await?;
             }
+            let path = plan.path.take();
             let ran = if plan.transactional {
                 self.run_transactional(s, entry, direction, &mut plan).await
             } else {
@@ -2449,6 +2471,14 @@ impl<'a> Migrator<'a> {
             };
             if fk_off {
                 Self::restore_foreign_keys(s, ran.is_ok()).await?;
+            }
+            if let Some(path) = path {
+                let sql = "SELECT set_config('search_path', $1, false)";
+                let back = s.fetch(sql, vec![Bind::Text(path)]).await;
+                // After a failure, its own error is the one to report.
+                if ran.is_ok() {
+                    back?;
+                }
             }
             // Rails clears the schema cache after a migration: what an index check read is stale.
             self.db.clear_schema_cache();
@@ -2922,7 +2952,13 @@ impl<'a> Migrator<'a> {
             let ops = entry.record_with(Direction::Up, probe).unwrap_or_default();
             let here = ops
                 .into_iter()
-                .filter(|op| op.only.is_none() || op.only == Some(s.dialect));
+                .filter(|op| op.only.is_none() || op.only == Some(s.dialect))
+                // One that stopped half way made what it got to.
+                .take(if row.dirty {
+                    row.completed_operations as usize
+                } else {
+                    usize::MAX
+                });
             for step in here.flat_map(|op| op.steps) {
                 match step {
                     DdlOp::CreateSchema {

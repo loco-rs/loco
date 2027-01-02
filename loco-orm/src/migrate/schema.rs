@@ -127,6 +127,9 @@ impl Columns for Vec<String> {
     }
 }
 
+/// What undoes `set_schema_search_path`.
+const DEFAULT_SEARCH_PATH: &str = "SET search_path TO DEFAULT";
+
 /// One recorded operation and how to invert it.
 #[derive(Clone, Debug)]
 pub struct Op {
@@ -168,6 +171,12 @@ impl Op {
 
     pub fn description(&self) -> String {
         format!("{} {}", self.recorded.verb(), self.target)
+    }
+
+    /// Whether this is `set_schema_search_path`.
+    fn sets_search_path(&self) -> bool {
+        matches!(&self.recorded, RecordedOp::Execute { sql, down: Some(down) }
+            if down == DEFAULT_SEARCH_PATH && sql.starts_with("SET search_path TO "))
     }
 
     fn invert(&self) -> Self {
@@ -745,7 +754,9 @@ impl IndexBuilder {
         self
     }
 
-    /// An expression index, for example `lower(email)`; replaces the columns.
+    /// An expression index, for example `lower(email)`. It replaces the columns, so write those
+    /// it also has in it: `account_id, lower(name)`. A column given and not written there is an
+    /// error.
     pub fn expression(&mut self, sql: impl Into<String>) -> &mut Self {
         self.def.expression = Some(sql.into());
         self
@@ -826,6 +837,17 @@ impl IndexBuilder {
 
     fn finish(&self, errors: &mut Vec<String>) -> IndexDef {
         let mut def = self.def.clone();
+        if let Some(sql) = &def.expression {
+            let sql = sql.to_lowercase();
+            let lost = |c: &&String| !sql.contains(&c.to_lowercase());
+            if let Some(column) = def.columns.iter().find(lost) {
+                errors.push(format!(
+                    "index on {}: `.expression(..)` replaces the columns, and `{column}` is not in \
+                     it; write them all there: `.expression(\"{column}, lower(name)\")`",
+                    def.table
+                ));
+            }
+        }
         for column in def.desc.iter().chain(def.lengths.iter().map(|(c, _)| c)) {
             if !def.columns.contains(column) {
                 errors.push(format!(
@@ -5193,9 +5215,10 @@ impl Schema {
     }
 
     /// `SET search_path TO ..` (PostgreSQL) for the connection the migration runs on, the
-    /// names quoted; the inverse is `SET search_path TO DEFAULT`. Rails'
-    /// `schema_search_path=`. An empty list is ignored. The session keeps the new path, so
-    /// leave the schema that holds `schema_migrations` on it.
+    /// names quoted. Rails' `schema_search_path=`. An empty list is ignored. It holds for the
+    /// operations after it in this migration, which a rollback undoes under the same path; the
+    /// next migration starts from the connection's own. Leave the schema that holds
+    /// `schema_migrations` on it.
     pub fn set_schema_search_path(&mut self, schemas: &[&str]) {
         if schemas.is_empty() {
             return;
@@ -5205,10 +5228,7 @@ impl Schema {
             .map(|s| crate::render::ddl::quote(s))
             .collect::<Vec<_>>()
             .join(", ");
-        self.execute_with_down(
-            &format!("SET search_path TO {list}"),
-            "SET search_path TO DEFAULT",
-        );
+        self.execute_with_down(&format!("SET search_path TO {list}"), DEFAULT_SEARCH_PATH);
     }
 
     /// Raw SQL. Irreversible; `execute_with_down` is reversible.
@@ -5398,8 +5418,15 @@ impl Schema {
         self.probe.revert(false);
         let (ops, errors) = inner.finish();
         self.errors.extend(errors);
+        // Each operation is undone under the search path it ran under: the last one first, and
+        // in the place of each `SET` the path before it.
+        let mut paths: Vec<&Op> = ops.iter().filter(|op| op.sets_search_path()).collect();
+        if let Some(last) = paths.pop() {
+            self.push(last.clone());
+        }
         for op in ops.iter().rev() {
-            self.push(op.invert());
+            let before = op.sets_search_path().then(|| paths.pop()).flatten();
+            self.push(before.map_or_else(|| op.invert(), Op::clone));
         }
     }
 

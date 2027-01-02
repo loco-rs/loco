@@ -263,7 +263,8 @@ default.
 an `IndexBuilder`: `.unique()`, `.name(..)`, `.where_("deleted_at IS NULL")` for a
 partial index, `.expression("lower(email)")`, `.nulls_not_distinct()`, `.using("gin")`
 and `.concurrently()` ([section 6.3](#63-concurrent-indexes)). `.using` takes a method name; the condition and the expression
-are raw SQL, the index name is quoted. `columns` is anything that implements `Columns`: one
+are raw SQL, the index name is quoted. The expression replaces the columns: for a name that is unique in each
+account, write `.expression("account_id, lower(name)")`. `columns` is anything that implements `Columns`: one
 name, an array, a slice or a vector of names. Rails reads `"lower(email)"` there as an
 expression; Loco takes it as a name and refuses it unless there is such a column. On SQLite a misspelled plain
 name (`pubished_on`) is not refused: SQLite reads it as a string and indexes that. Set
@@ -804,7 +805,7 @@ Every method returns the `Applied` migrations in the order they ran.
 | `db:forward STEP=n` | `forward(n)`: the next `n` after the latest applied |
 | `db:rollback STEP=n` | `down(n)` |
 | `db:migrate:redo STEP=n` | `redo(n)` |
-| `db:migrate:reset` | `reset()`: drop everything migrations can create (PostgreSQL: in the current schema, except what an extension owns, and the schemas an applied migration made with `create_schema`), then `up()`. A schema made with `execute()` stays |
+| `db:migrate:reset` | `reset()`: drop everything migrations can create (PostgreSQL: in the current schema, except what an extension owns, and the schemas an applied migration made with `create_schema`), then `up()`. Like Rails' drop of the whole database, it is for a database whose contents you can lose: tables, schemas and rows made without a migration go too, and so does what uses them in other schemas (a column of a dropped enum). A schema made with `execute()` stays, so write `CREATE SCHEMA IF NOT EXISTS` there, or `up()` fails on it |
 | `db:migrate:status` | `status()` |
 
 In a Loco app: `cargo loco db migrate`, `cargo loco db rollback`,

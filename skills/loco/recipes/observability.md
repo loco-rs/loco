@@ -12,7 +12,8 @@ status, timings. `format: json` (production) is one object per line. At level
 adds them. `db_ms` includes the wait for a free
 pool connection: when even one-query requests have a high `db_ms`, look for a
 transaction held open during slow work (`idle in transaction` in
-`pg_stat_activity`), not for slow SQL.
+`pg_stat_activity`), not for slow SQL. A transaction's own wait for a connection
+is only in the total time.
 
 In development, `cargo loco start` also writes `log/development.jsonl`:
 
