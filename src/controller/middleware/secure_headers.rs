@@ -148,6 +148,19 @@ fn meant(name: &str) -> Option<&'static str> {
     })
 }
 
+const HSTS: &str = "Strict-Transport-Security";
+
+/// How long a browser keeps to https, as an HSTS header says it.
+fn hsts_seconds(value: &str) -> Option<u64> {
+    value.split(';').find_map(|directive| {
+        let (name, seconds) = directive.split_once('=')?;
+        let seconds = seconds.trim().trim_matches('"');
+        name.trim()
+            .eq_ignore_ascii_case("max-age")
+            .then(|| seconds.parse().ok())?
+    })
+}
+
 static PRESETS: OnceLock<HashMap<String, BTreeMap<String, String>>> = OnceLock::new();
 fn get_presets() -> &'static HashMap<String, BTreeMap<String, String>> {
     PRESETS.get_or_init(|| {
@@ -262,6 +275,30 @@ impl MiddlewareLayer for SecureHeader {
 }
 
 impl SecureHeader {
+    /// Whether no header that protects something is sent.
+    pub(crate) fn protects_nothing(&self) -> bool {
+        let protects = |name: &String| {
+            KNOWN
+                .iter()
+                .filter(|known| !matches!(**known, "Cache-Control" | "Content-Type"))
+                .any(|known| known.eq_ignore_ascii_case(name))
+        };
+        self.preset == "empty"
+            && !self
+                .overrides
+                .iter()
+                .flatten()
+                .any(|(name, _)| protects(name))
+    }
+
+    /// Whether an override tells browsers to forget https.
+    pub(crate) fn turns_hsts_off(&self) -> bool {
+        self.overrides
+            .iter()
+            .flatten()
+            .any(|(name, value)| name.eq_ignore_ascii_case(HSTS) && hsts_seconds(value) == Some(0))
+    }
+
     /// Converts the configuration into a list of headers.
     ///
     /// Applies the preset headers and any custom overrides. Their text stays
@@ -271,6 +308,21 @@ impl SecureHeader {
         let mut pairs = BTreeMap::new();
         if let Some(overrides) = &self.overrides {
             for (key, value) in overrides {
+                if let Some(twin) = pairs
+                    .keys()
+                    .find(|set: &&&String| set.eq_ignore_ascii_case(key))
+                {
+                    return Err(Error::Message(format!(
+                        "secure_headers.overrides: `{twin}` and `{key}` are the same header; \
+                         write it once"
+                    )));
+                }
+                if key.eq_ignore_ascii_case(HSTS) && hsts_seconds(value).is_none() {
+                    return Err(Error::Message(format!(
+                        "secure_headers.overrides: `{key}` has no `max-age=<seconds>`, so a \
+                         browser ignores it"
+                    )));
+                }
                 pairs.insert(key, value);
             }
         }
@@ -500,6 +552,32 @@ mod tests {
         let wrong = overrides(&["X-Frame-Id", "X-My-Header"]);
         let found: Vec<_> = resembling(&wrong).collect();
         assert_eq!(found, [("X-Frame-Id", "X-Frame-Options")]);
+    }
+
+    #[test]
+    fn an_override_that_undoes_a_header_is_refused() {
+        for (overrides, named) in [
+            (
+                "{Strict-Transport-Security: max-age=9, STRICT-TRANSPORT-SECURITY: max-age=0}",
+                "same header",
+            ),
+            ("{X-Mine: a, x-mine: b}", "same header"),
+            ("{Strict-Transport-Security: max-gae=9}", "max-age"),
+            ("{strict-transport-security: max-age=}", "max-age"),
+            ("{strict-transport-security: ''}", "max-age"),
+        ] {
+            let config: SecureHeader =
+                serde_yaml::from_str(&format!("overrides: {overrides}")).unwrap();
+            let err = SecureHeaders::new(&config).unwrap_err().to_string();
+            assert!(err.contains(named), "{err}");
+        }
+        for value in ["max-age=0", "includeSubDomains; Max-Age = \"63072000\""] {
+            let config = SecureHeader {
+                overrides: Some([(HSTS.to_string(), value.to_string())].into()),
+                ..SecureHeader::default()
+            };
+            SecureHeaders::new(&config).unwrap();
+        }
     }
 
     #[tokio::test]

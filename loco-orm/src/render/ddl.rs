@@ -857,7 +857,7 @@ fn index_column_text(index: &IndexDef, c: &String, dialect: Dialect) -> String {
         .iter()
         .find(|(col, _)| col == c && dialect == Dialect::Postgres)
     {
-        text = format!("{text} {class}");
+        text = format!("{text} {}", quote::keywords_quoted(class));
     }
     if let Some((_, order)) = index
         .order_text
@@ -875,10 +875,11 @@ fn index_column_text(index: &IndexDef, c: &String, dialect: Dialect) -> String {
 
 fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
-    // These words go into the statement unquoted.
-    if let Some(method) = &index.using {
-        quote::check_word("index method", method)?;
-    }
+    // These words go into the statement as they are written.
+    let method = index.using.as_ref();
+    let method = method
+        .map(|method| quote::method("index method", method))
+        .transpose()?;
     for (_, class) in &index.opclass {
         quote::check_opclass(class)?;
     }
@@ -916,7 +917,7 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
             );
         }
     }
-    if let (Some(method), true) = (&index.using, pg) {
+    if let (Some(method), true) = (method, pg) {
         let _ = write!(sql, " USING {method}");
     }
     if let Some(expression) = &index.expression {
@@ -1127,7 +1128,7 @@ fn add_exclusion(e: &ExclusionDef) -> Result<String> {
         quote(&e.name)
     );
     if let Some(using) = &e.using {
-        quote::check_word("exclusion constraint method", using)?;
+        let using = quote::method("exclusion constraint method", using)?;
         let _ = write!(sql, " USING {using}");
     }
     let _ = write!(sql, " ({})", e.expression);
@@ -1254,7 +1255,7 @@ fn pg_only(op: &'static str, dialect: Dialect) -> Result<()> {
 
 /// The name PostgreSQL gives the check written with a column (`makeObjectName`): the longer of
 /// the two names is cut until the whole fits in 63 bytes.
-fn column_check_name(table: &str, column: &str) -> String {
+pub(crate) fn column_check_name(table: &str, column: &str) -> String {
     const END: &str = "_check";
     let (_, table) = split_table_name(table);
     let (mut table, mut column) = (table.as_str(), column);
@@ -1575,6 +1576,12 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             made_index_ref(&to.table, from),
             quote(&to.name)
         )],
+        DdlOp::RenameIndex { to, .. } if to.mixed => {
+            return Err(unsupported(
+                "renaming a SQLite index on columns and expressions",
+                dialect,
+            ))
+        }
         DdlOp::RenameIndex { from, to } => vec![
             format!("DROP INDEX {}", quote(from)),
             create_index(to, dialect, false)?,
@@ -1768,7 +1775,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             )];
             if let Some(f) = subtype_diff {
                 quote::check_name_path("subtype_diff", f)?;
-                opts.push(format!("subtype_diff = {f}"));
+                opts.push(format!("subtype_diff = {}", quote::keywords_quoted(f)));
             }
             if let Some(c) = collation {
                 opts.push(format!("collation = {}", quote(c)));

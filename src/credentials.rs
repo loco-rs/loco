@@ -132,7 +132,12 @@ impl Credentials {
         top.iter().find_map(|(name, value)| {
             let name = crate::config::key_text(name);
             let inside = value.as_mapping();
-            let held = keys.contains(&name.as_str())
+            let lower = name.to_lowercase();
+            let meant = lower.contains("encrypt")
+                && (lower.contains("record") || lower.contains("active"))
+                && inside.is_some_and(|inside| inside.contains_key("primary_key"));
+            let held = meant
+                || keys.contains(&name.as_str())
                 || inside.is_some_and(|inside| keys.iter().any(|key| inside.contains_key(*key)));
             held.then_some(name)
         })

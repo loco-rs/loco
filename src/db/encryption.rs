@@ -47,7 +47,8 @@ impl KeySource for Credentials {
                 "the credentials have an unknown key `{key}`: did you mean `{BLOCK}`?"
             )));
         }
-        // `primary_key` alone may be the app's own. The other two are of no other block.
+        // `primary_key` alone may be the app's own, unless its block is named nearly like this
+        // one. The other two are of no other block.
         if let Some(key) = self.elsewhere(BLOCK, &NAMES[1..]) {
             return Err(Error::Message(format!(
                 "the credentials hold keys for encrypted columns at `{key}`, where nothing reads \
@@ -308,6 +309,7 @@ mod tests {
         for misplaced in [
             "active_record_encrypt: {primary_key: hunter1, key_derivation_salt: hunter2}",
             "encryption: {deterministic_key: hunter1}",
+            "record_encryption: {primary_key: hunter1}",
             "deterministic_key: hunter1",
         ] {
             let found = err(misplaced);

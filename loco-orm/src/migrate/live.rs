@@ -159,7 +159,20 @@ pub(super) async fn read(
             uniques = reader.unique_constraints(table).await?;
             exclusions = reader.exclusion_constraints(table).await?;
         }
-        return Ok(Some(described(table, &db, uniques, exclusions)));
+        let mut live = described(table, &db, uniques, exclusions);
+        if exec.dialect() == Dialect::Sqlite {
+            // An index that is renamed is made again.
+            let keys = Keys::of(exec, table, &db).await?;
+            live.indexes = live
+                .indexes
+                .into_iter()
+                .map(|index| {
+                    let name = index.name.clone();
+                    keys.collated(index, &name)
+                })
+                .collect();
+        }
+        return Ok(Some(live));
     }
     let sql = exec
         .__fetch(text_stmt(
@@ -218,6 +231,35 @@ pub(super) async fn read(
         uniques: Vec::new(),
         exclusions: Vec::new(),
     }))
+}
+
+/// A check of a PostgreSQL table: its name, its expression and, when it reads one column, that.
+pub(super) struct HeldCheck {
+    pub name: String,
+    pub sql: String,
+    pub column: Option<String>,
+}
+
+/// The checks `table` has now on PostgreSQL.
+pub(super) async fn held_checks(exec: Erased<'_>, table: &str) -> Result<Vec<HeldCheck>> {
+    let rows = exec
+        .__fetch(text_stmt(
+            "SELECT c.conname::text, pg_get_expr(c.conbin, c.conrelid), a.attname::text \
+             FROM pg_constraint c LEFT JOIN pg_attribute a \
+             ON a.attrelid = c.conrelid AND cardinality(c.conkey) = 1 AND a.attnum = c.conkey[1] \
+             WHERE c.contype = 'c' AND c.conrelid = to_regclass($1::text) ORDER BY c.oid",
+            vec![Bind::Text(crate::render::ddl::quote_table(table))],
+        ))
+        .await?;
+    rows.iter()
+        .map(|row| {
+            Ok(HeldCheck {
+                name: row.get_string(0)?.unwrap_or_default(),
+                sql: row.get_string(1)?.unwrap_or_default(),
+                column: row.get_string(2)?,
+            })
+        })
+        .collect()
 }
 
 /// What a removal can ask of the table: its columns by name, its indexes, keys and constraints.
@@ -308,6 +350,7 @@ pub(super) fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> IndexDe
         named: false,
         made: false,
         with_column: false,
+        mixed: !i.columns.is_empty() && !i.expressions.is_empty(),
     }
 }
 

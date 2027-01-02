@@ -276,6 +276,8 @@ pub(crate) async fn open_for(
     {
         options = options.client_timeout(Duration::from_millis(limit));
     }
+    #[cfg(feature = "sqlite")]
+    crate::sqlite_pragmas::validate(&config.sqlite.pragmas)?;
     for (name, value) in &config.sqlite.pragmas {
         options = options.pragma(name.clone(), value.clone());
     }

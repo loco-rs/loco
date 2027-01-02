@@ -573,6 +573,9 @@ struct Planned {
     /// The foreign keys it removes or validates on PostgreSQL, each with the index of its
     /// statement: the database may hold the key under another name.
     named_keys: Vec<(usize, ForeignKeyDef)>,
+    /// The columns it changes on PostgreSQL, the same way: the check with a column's values may
+    /// have the name of before a rename.
+    lists: Vec<(usize, ListCheck)>,
     /// The indexes it drops, the same way, on both databases.
     dropped_indexes: Vec<(usize, IndexDef)>,
     /// The indexes it makes on SQLite, the same way.
@@ -584,6 +587,24 @@ struct Planned {
     /// Without a database: the objects it may have nothing to do for, each with the index of the
     /// first statement about it.
     unsure: Vec<(usize, String)>,
+}
+
+/// A changed column whose check with the values goes, or comes.
+#[derive(Clone, Debug)]
+struct ListCheck {
+    table: String,
+    column: String,
+    /// The checks the migrations named themselves, which stay.
+    named: Vec<String>,
+}
+
+/// The columns `step` changes.
+fn changed_columns(step: &DdlOp) -> Vec<(&String, &String)> {
+    match step {
+        DdlOp::ChangeColumn { table, column, .. } => vec![(table, &column.name)],
+        DdlOp::Bulk { ops, .. } => ops.iter().flat_map(changed_columns).collect(),
+        _ => Vec::new(),
+    }
 }
 
 /// The foreign keys `step` removes or validates.
@@ -662,7 +683,7 @@ fn prepared_step(
 
 impl Planned {
     /// Add the statements of one resolved step.
-    fn push(&mut self, step: &DdlOp, dialect: Dialect) -> Result<()> {
+    fn push(&mut self, step: &DdlOp, dialect: Dialect, catalog: &catalog::Catalog) -> Result<()> {
         let first = self.statements.len();
         self.statements
             .extend(crate::render::ddl::render(step, dialect)?);
@@ -671,6 +692,14 @@ impl Planned {
             for fk in named_keys(step) {
                 self.named_keys
                     .extend((first..end).map(|at| (at, fk.clone())));
+            }
+            for (table, column) in changed_columns(step) {
+                let list = ListCheck {
+                    table: table.clone(),
+                    column: column.clone(),
+                    named: catalog.named_checks(table),
+                };
+                self.lists.extend((first..end).map(|at| (at, list.clone())));
             }
         }
         if dialect == Dialect::Sqlite {
@@ -785,7 +814,7 @@ fn plan_entry(
             let mut flat = Vec::with_capacity(resolved.len());
             flat_steps(resolved, dialect, &mut flat);
             for step in &flat {
-                planned.push(step, dialect)?;
+                planned.push(step, dialect, catalog)?;
             }
         }
         out.push(planned);

@@ -36,6 +36,7 @@ mod prepared;
 mod rebuilt;
 mod references;
 mod removals;
+mod renames;
 mod runs;
 mod small;
 mod spelling;

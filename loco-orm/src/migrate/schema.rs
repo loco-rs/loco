@@ -770,7 +770,8 @@ impl IndexBuilder {
         self
     }
 
-    /// The index method (PostgreSQL), for example `gin`.
+    /// The index method (PostgreSQL), for example `gin`. PostgreSQL reads
+    /// capitals as small letters unless you quote the name: `"\"MyName\""`.
     pub fn using(&mut self, method: &str) -> &mut Self {
         self.def.using = Some(method.to_owned());
         self
@@ -801,6 +802,7 @@ impl IndexBuilder {
     }
 
     /// An operator class for `column` (Rails `opclass: { column: :text_pattern_ops }`; PostgreSQL).
+    /// PostgreSQL reads capitals as small letters unless you quote the name: `"\"MyOps\""`.
     pub fn opclass(&mut self, column: &str, class: &str) -> &mut Self {
         self.def.opclass.retain(|(c, _)| c != column);
         self.def.opclass.push((column.to_owned(), class.to_owned()));
@@ -1153,7 +1155,8 @@ impl ExclusionBuilder {
         }
     }
 
-    /// The index method (`gist`).
+    /// The index method (`gist`). PostgreSQL reads
+    /// capitals as small letters unless you quote the name: `"\"MyName\""`.
     pub fn using(&mut self, method: &str) -> &mut Self {
         self.using = Some(method.to_owned());
         self
@@ -4971,7 +4974,7 @@ impl Schema {
     }
 
     /// `CREATE EXTENSION IF NOT EXISTS` (PostgreSQL; `Error::Unsupported` on SQLite); the
-    /// inverse is `disable_extension`.
+    /// inverse is `disable_extension`. `"app.hstore"` puts the extension `hstore` in the schema `app`.
     pub fn enable_extension(&mut self, name: &str) {
         self.push(extension_op(name, true, self.compat <= Compat::V7_0));
     }

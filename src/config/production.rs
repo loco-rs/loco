@@ -6,18 +6,17 @@
 //! [`refuse_unsafe`] is the check at start; `cargo loco doctor` lists the same
 //! [`problems`], and the [`warnings`] that a start logs.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-    path::Path,
-};
+use std::{collections::BTreeSet, fs, path::Path};
 
 #[cfg(feature = "auth")]
 use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine as _};
 
 use super::{template, AuthStrategy, Config};
 use crate::{
-    controller::middleware::{host_authorization, limit_payload::DefaultBodyLimitKind},
+    controller::middleware::{
+        content_security_policy, host_authorization, limit_payload::DefaultBodyLimitKind,
+        MiddlewareLayer,
+    },
     environment::Environment,
     Error, Result,
 };
@@ -180,6 +179,8 @@ pub fn problems(config: &Config) -> Vec<String> {
             .and_then(|headers| headers.as_headers().err())
             .map(|err| err.to_string()),
     );
+    let csp = content_security_policy::Middleware::new(config.server.csp.clone());
+    problems.extend(csp.step().err().map(|err| err.to_string()));
     let cors = middlewares.cors.as_ref();
     problems.extend(
         cors.filter(|cors| cors.enable)
@@ -231,19 +232,26 @@ pub fn warnings(config: &Config) -> Vec<String> {
         );
     }
     let headers = config.server.middlewares.secure_headers.as_ref();
-    let none = headers.and_then(|headers| {
-        let empty = headers.preset == "empty" && headers.overrides.iter().all(BTreeMap::is_empty);
-        match (headers.enable, empty) {
+    let none = headers.and_then(
+        |headers| match (headers.enable, headers.protects_nothing()) {
             (false, _) => Some("enable: false"),
             (true, true) => Some("preset: empty"),
             (true, false) => None,
-        }
-    });
+        },
+    );
     if let Some(line) = none {
         warnings.push(format!(
             "responses have no security headers: `server.middlewares.secure_headers` has \
              `{line}`. Remove that line, unless a proxy in front of the app sets them."
         ));
+    }
+    if headers.is_some_and(|headers| headers.enable && headers.turns_hsts_off()) {
+        warnings.push(
+            "browsers are told to forget that the app is on https: \
+             `server.middlewares.secure_headers.overrides` has `max-age=0` for \
+             `Strict-Transport-Security`. Write a longer time, unless the app leaves https."
+                .to_string(),
+        );
     }
     let limit = config.server.middlewares.limit_payload.as_ref();
     if limit.is_some_and(|limit| matches!(limit.body_limit, DefaultBodyLimitKind::Disable)) {
@@ -811,6 +819,18 @@ mod tests {
     )]
     #[case::no_headers("{secure_headers: {enable: false}}", None, None, &["secure_headers"])]
     #[case::no_preset("{secure_headers: {preset: empty}}", None, None, &["preset: empty"])]
+    #[case::only_my_header(
+        "{secure_headers: {preset: empty, overrides: {X-A: b}}}",
+        None,
+        None,
+        &["preset: empty"]
+    )]
+    #[case::no_hsts(
+        "{secure_headers: {overrides: {strict-transport-security: max-age=0}}}",
+        None,
+        None,
+        &["max-age=0"]
+    )]
     #[case::no_limit("{limit_payload: {body_limit: disable}}", None, None, &["limit_payload"])]
     #[case::a_limit("{limit_payload: {body_limit: 5mb}}", None, None, &[])]
     fn a_protection_that_is_turned_off_is_a_warning(
@@ -880,6 +900,10 @@ mod tests {
     }
 
     #[rstest]
+    #[case::header_twice(
+        "{secure_headers: {enable: true, overrides: {X-A: b, x-a: c}}}",
+        "same header"
+    )]
     #[case::preset("{secure_headers: {enable: true, preset: nosuch}}", "nosuch")]
     #[case::cors(
         "{cors: {enable: true, allow_origins: ['*'], allow_credentials: true}}",

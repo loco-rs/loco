@@ -237,6 +237,9 @@ pub struct IndexDef {
     pub made: bool,
     /// Removing with its column, which takes every index on it: none, or several of other names, is no error.
     pub with_column: bool,
+    /// Read from a SQLite database, with both columns and expressions in its key: their order is
+    /// not known, so the index can't be written again.
+    pub mixed: bool,
 }
 
 /// What a foreign key to remove or validate was given beside its tables and columns: the key

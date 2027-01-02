@@ -4749,7 +4749,8 @@ impl Connection {
     }
 
     /// Rails `connection.session_auth = user`: `SET SESSION AUTHORIZATION`, so the connection acts as
-    /// `user` (`None` is `DEFAULT`, the role it logged in with). PostgreSQL only; SQLite has no roles.
+    /// `user` (`None` is `DEFAULT`, the role it logged in with). PostgreSQL only; SQLite has
+    /// no roles, and nothing happens there.
     ///
     /// # Errors
     /// The role does not exist or the login role may not become it.

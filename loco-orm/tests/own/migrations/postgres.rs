@@ -335,3 +335,38 @@ async fn an_exclusion_constraint_is_removed_by_its_name() {
     Migrator::new(&db, history).up().await.unwrap();
     assert_eq!(number(&db, count).await, 0);
 }
+
+/// Names PostgreSQL knows as keywords work where they are written without quotes.
+#[tokio::test]
+async fn an_index_method_named_by_a_keyword() {
+    let Some((db, _)) = super::common::pg_database("own_mg_method_keyword").await else {
+        return;
+    };
+    for sql in [
+        "CREATE ACCESS METHOD \"order\" TYPE INDEX HANDLER hashhandler",
+        "CREATE OPERATOR CLASS \"group\" DEFAULT FOR TYPE text USING \"order\" AS \
+         OPERATOR 1 =, FUNCTION 1 hashtext(text)",
+    ] {
+        loco_orm::raw::execute(sql).run().on(&db).await.unwrap();
+    }
+    let all = Migrations::new().add(
+        1,
+        "things",
+        F(|s| {
+            s.create_table("things", |t| {
+                t.id();
+                t.text("title");
+            });
+            s.add_index("things", ["title"]).using("order").name("one");
+            s.add_index("things", ["title"])
+                .using("\"order\"")
+                .opclass("title", "group")
+                .name("two");
+        }),
+    );
+    let migrator = Migrator::new(&db, all);
+    for _ in 0..2 {
+        migrator.up().await.unwrap();
+        migrator.down(1).await.unwrap();
+    }
+}

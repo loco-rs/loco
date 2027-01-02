@@ -437,6 +437,8 @@ fn read_table(op: &DdlOp, dialect: Dialect) -> Option<(&String, bool)> {
     }
     let table = match op {
         DdlOp::RemoveIndex(index) => &index.table,
+        // The names of its indexes follow.
+        DdlOp::RenameColumn { table, .. } | DdlOp::RenameTable { to: table, .. } => table,
         // SQLite makes the index again under its new name.
         DdlOp::RenameIndexTo { table, .. } if dialect == Dialect::Sqlite => table,
         DdlOp::RemoveConstraint { table, .. } => {
@@ -520,6 +522,8 @@ struct Table {
     exclusions: Vec<ExclusionDef>,
     /// Changed by `execute()`: its definition is no longer known.
     tainted: bool,
+    /// Read from the database.
+    live: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -629,6 +633,60 @@ fn column_uses(text: &str, name: &str) -> Vec<std::ops::Range<usize>> {
 /// Whether the SQL expression `text` reads the column `name`.
 fn reads_column(text: &str, name: &str) -> bool {
     !column_uses(text, name).is_empty()
+}
+
+/// Whether the check `text` only lists the values `column` may have: `status IN ('a', 'b')`, or as
+/// PostgreSQL writes it, `((status)::text = ANY ((ARRAY['a'::character varying])::text[]))`.
+pub(super) fn lists_values(text: &str, column: &str) -> bool {
+    // The values may hold anything.
+    let parts = text.split('\'').enumerate();
+    let text: String = parts
+        .map(|(n, part)| if n % 2 == 0 { part } else { "0" })
+        .collect();
+    let text = text.trim_start_matches(|c: char| c == '(' || c.is_whitespace());
+    let quoted = crate::render::quote::ident(column);
+    let spellings = [
+        quoted,
+        format!("[{column}]"),
+        format!("`{column}`"),
+        column.to_owned(),
+    ];
+    let Some(rest) = spellings.iter().find_map(|name| {
+        let start = text.get(..name.len())?;
+        start
+            .eq_ignore_ascii_case(name)
+            .then(|| text[name.len()..].trim_start_matches(|c: char| c == ')' || c.is_whitespace()))
+    }) else {
+        return false;
+    };
+    let list = if let Some(cast) = rest.strip_prefix("::") {
+        cast.split_once(" = ").map(|(_, list)| list)
+    } else if let Some(list) = rest.strip_prefix('=') {
+        Some(list)
+    } else {
+        rest.get(..2)
+            .filter(|word| word.eq_ignore_ascii_case("in"))
+            .map(|_| &rest[2..])
+            .filter(|list| list.trim_start().starts_with('('))
+    };
+    let Some(list) = list else {
+        return false;
+    };
+    let list = list.trim_start();
+    let list = list.strip_prefix("ANY ").unwrap_or(list);
+    let value = list
+        .trim_start_matches(|c: char| c == '(' || c == '-' || c.is_whitespace())
+        .starts_with(|c: char| c.is_ascii_digit() || c == '\'')
+        || list.contains("ARRAY[");
+    value
+        && !list.contains(['=', '<', '>', '|', '+', '*', '/', '%', '~'])
+        && !list
+            .split(|c: char| !c.is_alphanumeric() && c != '_')
+            .any(|word| {
+                ["and", "or", "not", "is", "collate", "select"]
+                    .iter()
+                    .any(|w| word.eq_ignore_ascii_case(w))
+            })
 }
 
 /// The SQL expression `text` after the column `from` became `to`, which is quoted, as `SQLite`'s own rename does.
@@ -801,6 +859,7 @@ impl Catalog {
                         uniques: Vec::new(),
                         exclusions: Vec::new(),
                         tainted: false,
+                        live: false,
                     },
                 );
             }
@@ -886,10 +945,27 @@ impl Catalog {
                 }
             }
             DdlOp::RenameColumn { table, from, to } => self.apply_rename_column(table, from, to),
-            DdlOp::ChangeColumn { table, column, .. } => {
+            DdlOp::ChangeColumn {
+                table,
+                column,
+                had_list,
+                ..
+            } => {
                 if let Some(t) = self.table_mut(table)
                     && let Some(old) = t.def.columns.iter_mut().find(|c| c.name == column.name)
                 {
+                    if *had_list || matches!(column.ty, ColType::EnumText(_) | ColType::EnumInt(_))
+                    {
+                        // The list written by hand, which the new one replaces.
+                        let listed = |sql: &str| lists_values(sql, &column.name);
+                        old.check = old.check.take().filter(|sql| !listed(sql));
+                        let unnamed = format!("chk_{table}_");
+                        t.def.checks.retain(|check| {
+                            let number = check.name.strip_prefix(&unnamed);
+                            !(number.is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()))
+                                && listed(&check.sql))
+                        });
+                    }
                     change_column_to(old, column);
                 }
             }
@@ -1236,6 +1312,14 @@ impl Catalog {
         })
     }
 
+    /// The checks the migrations named themselves.
+    pub(super) fn named_checks(&self, table: &str) -> Vec<String> {
+        let table = self.tables.get(table).filter(|t| !t.live);
+        table.map_or_else(Vec::new, |t| {
+            t.def.checks.iter().map(|c| c.name.clone()).collect()
+        })
+    }
+
     pub(super) fn index_names(&self, table: &str) -> Vec<String> {
         self.tables.get(table).map_or_else(Vec::new, |t| {
             t.indexes.iter().map(|i| i.name.clone()).collect()
@@ -1414,7 +1498,7 @@ impl Catalog {
                 format!("Table '{table}' has no index named '{from}'"),
             ));
         };
-        if !index.columns.is_empty() && index.expression.is_some() {
+        if index.mixed {
             return Some(Err(Error::Unsupported {
                 feature: "renaming a SQLite index on columns and expressions",
                 dialect: Dialect::Sqlite,
@@ -1876,6 +1960,7 @@ impl Catalog {
                 uniques: live.uniques,
                 exclusions: live.exclusions,
                 tainted: false,
+                live: true,
             },
         );
     }
@@ -2221,6 +2306,32 @@ mod tests {
     fn words() {
         assert!(mentions("SELECT * FROM posts", "posts"));
         assert!(!mentions("SELECT * FROM posts_old", "posts"));
+    }
+
+    #[test]
+    fn a_check_that_lists_values() {
+        for (text, lists) in [
+            ("status IN ('draft', 'it''s and')", true),
+            ("\"status\" in ('draft')", true),
+            ("[STATUS] IN(1, -2)", true),
+            ("status = 'draft'", true),
+            (
+                "((status)::text = ANY ((ARRAY['a'::character varying, 'b'::character varying])::text[]))",
+                true,
+            ),
+            ("(status = ANY (ARRAY[0, 1]))", true),
+            ("((status)::text = 'a'::text)", true),
+            ("status IN ('a') OR status = 'b'", false),
+            ("status NOT IN ('a')", false),
+            ("status <> 'a'", false),
+            ("status IN (SELECT 1)", false),
+            ("length(status) IN (1, 2)", false),
+            ("((status)::text = lower((status)::text))", false),
+            ("status_of IN ('a')", false),
+            ("other IN ('a')", false),
+        ] {
+            assert_eq!(super::lists_values(text, "status"), lists, "{text}");
+        }
     }
 
     #[test]

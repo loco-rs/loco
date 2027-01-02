@@ -2172,6 +2172,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Adds `text` to the query as SQL, unchecked: never build it from user input.
     /// [`joins_sql`](Self::joins_sql) as Arel's `SelectManager#join` / `Table#join` take a string: blank text is
     /// refused, as `Arel::EmptyJoinError` (Rails' `joins("")` adds nothing; Arel's `join("")` raises).
     ///

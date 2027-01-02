@@ -205,6 +205,12 @@ impl ContentSecurityPolicy {
                     "server.csp.{name}: `{source}` is not one source; write each as its own item"
                 )));
             }
+            if let Some((source, word)) = sources.iter().find_map(|s| Some((s, misspelled(s)?))) {
+                return Err(Error::Message(format!(
+                    "server.csp.{name}: `{source}` is not a source: did you mean `{word}`? Write \
+                     a host of that name with its scheme, `https://{source}`"
+                )));
+            }
         }
         if let Some(name) = self
             .nonce_directives
@@ -255,16 +261,53 @@ impl ContentSecurityPolicy {
     }
 }
 
+/// The word that `source` is one slip away from, and is not. A browser would
+/// take it for a host.
+fn misspelled(source: &str) -> Option<&'static str> {
+    let written = source
+        .trim_matches(['\'', ':'])
+        .replace('_', "-")
+        .to_lowercase();
+    let words = || KEYWORDS.iter().chain(SCHEMES);
+    if words().any(|word| *word == written) {
+        return None;
+    }
+    words()
+        .find(|word| word.len() > 2 && crate::config::distance(&written, word) == 1)
+        .copied()
+}
+
+const KEYWORDS: &[&str] = &[
+    "self",
+    "none",
+    "unsafe-inline",
+    "unsafe-eval",
+    "unsafe-hashes",
+    "strict-dynamic",
+    "report-sample",
+    "wasm-unsafe-eval",
+];
+
+const SCHEMES: &[&str] = &[
+    "http",
+    "https",
+    "data",
+    "mediastream",
+    "blob",
+    "filesystem",
+    "ws",
+    "wss",
+];
+
 /// `self` as `'self'`, `https` as `https:`: Rails' symbols.
 fn keyword(source: &str) -> Cow<'_, str> {
-    match source.replace('_', "-").as_str() {
-        word @ ("self" | "none" | "unsafe-inline" | "unsafe-eval" | "unsafe-hashes"
-        | "strict-dynamic" | "report-sample" | "wasm-unsafe-eval") => {
-            Cow::Owned(format!("'{word}'"))
-        }
-        word @ ("http" | "https" | "data" | "mediastream" | "blob" | "filesystem" | "ws"
-        | "wss") => Cow::Owned(format!("{word}:")),
-        _ => Cow::Borrowed(source),
+    let word = source.replace('_', "-").to_lowercase();
+    if KEYWORDS.contains(&word.as_str()) {
+        Cow::Owned(format!("'{word}'"))
+    } else if SCHEMES.contains(&word.as_str()) {
+        Cow::Owned(format!("{word}:"))
+    } else {
+        Cow::Borrowed(source)
     }
 }
 
@@ -410,6 +453,23 @@ mod tests {
         for source in ["self; script-src *", "a b", ""] {
             let policy = ContentSecurityPolicy::new().default_src([source]);
             assert!(policy.check().is_err(), "{source}");
+        }
+        for source in ["slef", "'slef'", "unsafe_inlin", "htps"] {
+            let policy = ContentSecurityPolicy::new().default_src([source]);
+            let err = policy.check().unwrap_err().to_string();
+            assert!(err.contains("did you mean"), "{err}");
+        }
+        for source in [
+            "self",
+            "'self'",
+            "'nonce-a'",
+            "localhost",
+            "*",
+            "https://slef",
+            "data:",
+        ] {
+            let policy = ContentSecurityPolicy::new().default_src([source]);
+            assert!(policy.check().is_ok(), "{source}");
         }
         let policy = policy().nonce_directives(["script-src"]);
         assert!(policy.check().is_err());

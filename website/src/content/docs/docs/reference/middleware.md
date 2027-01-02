@@ -287,6 +287,9 @@ words (`Strict-Transport-Policy`), or a short name for one (`HSTS`, `CSP`). The 
 other name, such as `X-My-Header`, is sent as it is. If a header of your own looks like a known one (`X-Frame-Id`),
 set the known one next to it (`X-Frame-Options`), and both are sent.
 
+One header written twice, in different case, does not load either, nor does a `Strict-Transport-Security` without
+`max-age=<seconds>`. With `max-age=0`, which tells browsers to forget https, production logs a warning at start.
+
 ### 15. `respond_to`
 
 - **Config key:** `respond_to` · **Struct:** `respond_to::Config { enable, prefix, extension, sign_in_path }` (`respond_to.rs`)
@@ -333,7 +336,7 @@ set the known one next to it (`X-Frame-Options`), and both are sent.
 - **Place in the stack:** between `spa` and `forgery_protection`.
 - **Default:** off.
 - **Purpose:** sends `Content-Security-Policy` with a fresh nonce per request. It runs inside `secure_headers`, whose preset policy yields to it; a response that sets the header itself keeps its own.
-- **Knobs:** `default_src`, `script_src`, `style_src`, `img_src`, `font_src`, `connect_src`, `media_src`, `object_src`, `frame_src`, `child_src`, `worker_src`, `manifest_src`, `base_uri`, `form_action`, `frame_ancestors` (lists of sources; `self`, `none`, `https`, `data` and the other keywords are written without quotes or colons), `upgrade_insecure_requests`, `report_uri`, `report_only`, and `nonce_directives` (default `[script_src]`; only directives the policy sets get the nonce).
+- **Knobs:** `default_src`, `script_src`, `style_src`, `img_src`, `font_src`, `connect_src`, `media_src`, `object_src`, `frame_src`, `child_src`, `worker_src`, `manifest_src`, `base_uri`, `form_action`, `frame_ancestors` (lists of sources; `self`, `none`, `https`, `data` and the other keywords are written without quotes or colons; a source one letter away from such a word stops the app), `upgrade_insecure_requests`, `report_uri`, `report_only`, and `nonce_directives` (default `[script_src]`; only directives the policy sets get the nonce).
 - **Nonce:** templates use `<script nonce="{{ csp_nonce() }}">` or `{{ csp_meta_tag() }}`. Handlers take `loco_rs::controller::middleware::content_security_policy::CspNonce`, which is a `500` when no policy is configured.
 
 ```yaml

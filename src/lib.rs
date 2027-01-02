@@ -64,7 +64,6 @@ pub mod model;
 /// loco-orm, Loco's ORM, re-exported: `loco_rs::orm::Db`, `loco_rs::orm::Error`.
 #[cfg(loco_db)]
 pub use loco_orm as orm;
-// Read only by the SQLite queue worker.
 #[cfg(feature = "sqlite")]
 pub(crate) mod sqlite_pragmas;
 mod tera;

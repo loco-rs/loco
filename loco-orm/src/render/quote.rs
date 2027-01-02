@@ -12,7 +12,7 @@
 //! | a text value | [`text`] |
 //! | a comment | [`block_comment`] |
 //! | the body of a `DO` block | [`dollar_block`] |
-//! | a word the grammar takes unquoted | [`check_word`], [`check_name_path`] |
+//! | a word the grammar takes unquoted | [`method`], [`check_name_path`], [`keywords_quoted`] |
 
 use super::dialect::Sqlite;
 use super::sql::{Sink as _, SinkExt as _, SqlBuf};
@@ -130,12 +130,42 @@ pub fn is_word(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || *b == b'_')
 }
 
-/// An error unless `text` is one plain word; `what` names it in the message.
-pub fn check_word(what: &str, text: &str) -> Result<()> {
-    if is_word(text) {
-        return Ok(());
+/// An index method of PostgreSQL, one word; `what` names it in the message.
+pub fn method(what: &str, text: &str) -> Result<String> {
+    let inner = text.strip_prefix('"').and_then(|t| t.strip_suffix('"'));
+    if is_word(text) || inner.is_some_and(|t| !t.is_empty() && !t.contains(['"', '\0'])) {
+        return Ok(keywords_quoted(text));
     }
     Err(refused(what, text, "a plain name"))
+}
+
+/// The name `text` starts with, as in [`check_name_path`], for PostgreSQL: a word it would not read
+/// as a name (`order`) in quotes. The rest stays as written, so `BTREE` is still `btree`.
+#[must_use]
+pub fn keywords_quoted(text: &str) -> String {
+    let end = name_path_end(text).unwrap_or(0);
+    // Every second part is inside quotes, where a doubled quote makes an empty part.
+    let parts: Vec<String> = text[..end]
+        .split('"')
+        .enumerate()
+        .map(|(n, part)| {
+            if n % 2 == 1 {
+                return part.to_owned();
+            }
+            let words: Vec<String> = part
+                .split('.')
+                .map(|word| {
+                    if is_one_of(word, POSTGRES_RESERVED) {
+                        ident(&word.to_ascii_lowercase())
+                    } else {
+                        word.to_owned()
+                    }
+                })
+                .collect();
+            words.join(".")
+        })
+        .collect();
+    format!("{}{}", parts.join("\""), &text[end..])
 }
 
 /// An error unless `text` is a name, maybe with its schema: plain or quoted words between dots.
@@ -286,6 +316,28 @@ mod tests {
     }
 
     #[test]
+    fn a_keyword_is_quoted_where_a_name_is_written_bare() {
+        for (text, want) in [
+            ("btree", "btree"),
+            ("BTREE", "BTREE"),
+            ("order", "\"order\""),
+            ("ORDER", "\"order\""),
+            ("user.order", "\"user\".\"order\""),
+            ("\"order\"", "\"order\""),
+            ("\"a.order\".group", "\"a.order\".\"group\""),
+            ("\"a\"\"order\"", "\"a\"\"order\""),
+            ("order(siglen = 32)", "\"order\"(siglen = 32)"),
+        ] {
+            assert_eq!(keywords_quoted(text), want);
+        }
+        assert_eq!(method("m", "order").unwrap(), "\"order\"");
+        assert_eq!(method("m", "\"My m\"").unwrap(), "\"My m\"");
+        for text in ["", "\"\"", "a b", "a.b", "\"a\"b\"", "gin (x"] {
+            assert!(method("m", text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
     fn a_name_has_no_zero_byte() {
         assert!(check_name_path("name", "\"a b\"").is_ok());
         assert!(check_name_path("name", "\"a\0b\"").is_err());
@@ -332,8 +384,8 @@ mod tests {
 
     #[test]
     fn words_the_grammar_takes_bare() {
-        assert!(check_word("x", "gin").is_ok());
-        assert!(check_word("x", "gin (a)").is_err());
+        assert!(method("x", "gin").is_ok());
+        assert!(method("x", "gin (a)").is_err());
         for ok in ["f", "float8mi", "s.f", "\"S\".\"a\"\"b\""] {
             assert!(check_name_path("x", ok).is_ok(), "{ok}");
         }

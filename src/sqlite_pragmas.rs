@@ -45,7 +45,7 @@ pub fn open_budget_ms(overrides: &BTreeMap<String, String>) -> u64 {
 ///
 /// # Errors
 ///
-/// On the first invalid name.
+/// On the first invalid name, and on one set twice in different case.
 pub fn validate(overrides: &BTreeMap<String, String>) -> crate::Result<()> {
     for name in overrides.keys() {
         if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
@@ -53,6 +53,15 @@ pub fn validate(overrides: &BTreeMap<String, String>) -> crate::Result<()> {
                 "invalid SQLite pragma name `{name}`"
             )));
         }
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    if let Some(twice) = overrides
+        .keys()
+        .find(|name| !seen.insert(name.to_lowercase()))
+    {
+        return Err(crate::Error::string(&format!(
+            "the SQLite pragma `{twice}` is set twice, in different case"
+        )));
     }
     Ok(())
 }
@@ -75,4 +84,24 @@ pub fn apply(
         opts = opts.pragma(name.clone(), value.clone());
     }
     opts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pragma_set_twice_is_refused() {
+        let set = |names: &[&str]| {
+            validate(
+                &names
+                    .iter()
+                    .map(|name| ((*name).to_string(), "1".to_string()))
+                    .collect(),
+            )
+        };
+        assert!(set(&["foreign_keys", "cache_size"]).is_ok());
+        let err = set(&["foreign_keys", "FOREIGN_KEYS"]).unwrap_err();
+        assert!(err.to_string().contains("twice"), "{err}");
+    }
 }

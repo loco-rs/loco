@@ -2565,6 +2565,45 @@ impl<'a> Migrator<'a> {
                 out = Cow::Owned(out.replace(&clause(&fk.name), &clause(&held[at].name)));
             }
         }
+        for (_, list) in op.lists.iter().filter(|(i, _)| *i == at) {
+            let derived = crate::render::ddl::column_check_name(&list.table, &list.column);
+            let drop = |name: &str| format!("DROP CONSTRAINT IF EXISTS {}", quote(name));
+            let add = format!("ADD CONSTRAINT {} CHECK", quote(&derived));
+            if !out.contains(&drop(&derived)) && !out.contains(&add) {
+                continue;
+            }
+            // A rename leaves the name of a check as it was.
+            let held = super::live::held_checks(Erased::new(&s.conn), &list.table).await?;
+            let mut found: Vec<&str> = held
+                .iter()
+                .filter(|c| c.column.as_deref() == Some(list.column.as_str()))
+                .filter(|c| super::catalog::lists_values(&c.sql, &list.column))
+                .map(|c| c.name.as_str())
+                .filter(|name| {
+                    let name = name.trim_end_matches(|c: char| c.is_ascii_digit());
+                    name.ends_with("_check")
+                })
+                .filter(|name| *name == derived || !list.named.iter().any(|n| n == name))
+                .collect();
+            if found.contains(&derived.as_str()) {
+                found = vec![&derived];
+            }
+            let taken =
+                held.iter().any(|c| c.name == derived) && !found.contains(&derived.as_str());
+            if taken {
+                // Another check has the name: PostgreSQL gives this one the next.
+                out = Cow::Owned(out.replace(&add, "ADD CHECK"));
+            }
+            let drops: Vec<String> = found.iter().map(|name| drop(name)).collect();
+            if !drops.is_empty() {
+                out = Cow::Owned(out.replace(&drop(&derived), &drops.join(", ")));
+            } else if taken && out.ends_with(&drop(&derived)) {
+                // Nothing to drop, and the statement says nothing else.
+                return Ok(None);
+            } else if taken {
+                out = Cow::Owned(out.replace(&format!("{}, ", drop(&derived)), ""));
+            }
+        }
         let drop = |index: &IndexDef| crate::render::ddl::drop_index(index, s.dialect);
         for (_, index) in op.dropped_indexes.iter().filter(|(i, _)| *i == at) {
             if !out.contains(&drop(index)) {
