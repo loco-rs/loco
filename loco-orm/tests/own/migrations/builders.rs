@@ -355,12 +355,13 @@ async fn an_index_option_belongs_to_its_column() {
 
 #[tokio::test]
 async fn an_operator_class_is_a_name_with_parameters() {
-    let calls: [(Change, bool); 5] = [
+    let calls: [(Change, bool); 6] = [
         (|s| opclass(s, "gist_trgm_ops(siglen = 32)"), true),
         (|s| opclass(s, "gist_trgm_ops(siglen = )"), false),
         (|s| opclass(s, "gist_trgm_ops( = 32)"), false),
         (|s| opclass(s, "gist_trgm_ops(siglen, x = 32)"), false),
         (|s| opclass(s, "gist_trgm_ops(siglen = 1); --"), false),
+        (|s| opclass(s, "desc"), false),
     ];
     for (i, (call, taken)) in calls.into_iter().enumerate() {
         let made = sql(call, Dialect::Postgres).await;

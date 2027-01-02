@@ -181,7 +181,11 @@ pub(super) async fn read(
         .into_iter()
         .filter(|i| i.name.starts_with("sqlite_autoindex"))
         .collect::<Vec<_>>();
-    let def = table_def(&db, &sql, &automatic);
+    let keys = Keys::of(exec, table, &db).await?;
+    if let Some(what) = lost_by_a_rebuild(&sql, &db, &keys) {
+        return Err(unsupported(what));
+    }
+    let def = table_def(&db, &sql, &automatic, &keys);
     let mut indexes: Vec<IndexDef> = db
         .indexes
         .iter()
@@ -192,14 +196,14 @@ pub(super) async fn read(
                     "rebuilding a SQLite table with an index on columns and expressions",
                 ));
             }
-            Ok(index_def(table, i, false))
+            Ok(keys.collated(index_def(table, i, false), &i.name))
         })
         .collect::<Result<_>>()?;
     for u in &automatic {
-        if u.columns.len() > 1 {
-            // Several columns: it has no column to carry `UNIQUE`; a unique index
-            // keeps the rule.
-            indexes.push(index_def(table, u, true));
+        if u.columns.len() > 1 || keys.has_collation(&u.name) {
+            // Several columns, or one that compares another way: no column can carry such a
+            // `UNIQUE`; a unique index keeps the rule.
+            indexes.push(keys.collated(index_def(table, u, true), &u.name));
         }
     }
     let column_checks = super::reflect::sqlite_column_checks_in(&sql, table)
@@ -293,6 +297,7 @@ pub(super) fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> IndexDe
         using: None,
         include: i.include.clone(),
         desc: i.desc.clone(),
+        collate: Vec::new(),
         order_text: Vec::new(),
         order_all: None,
         lengths: Vec::new(),
@@ -332,11 +337,97 @@ fn checks(db: &DbTable) -> Vec<CheckDef> {
         .collect()
 }
 
-fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex]) -> TableDef {
+/// One column of an index of a SQLite table.
+struct Key {
+    index: String,
+    /// The index of the primary key.
+    primary: bool,
+    column: String,
+    /// The collation, when it is not the column's own.
+    collation: Option<String>,
+    desc: bool,
+}
+
+/// What the indexes of a SQLite table compare their columns by, which their names and columns
+/// do not say.
+struct Keys(Vec<Key>);
+
+impl Keys {
+    async fn of(exec: Erased<'_>, table: &str, db: &DbTable) -> Result<Self> {
+        let rows = exec
+            .__fetch(text_stmt(
+                "SELECT l.name, l.origin, x.name, x.coll, x.\"desc\" \
+                 FROM pragma_index_list(?1) l, pragma_index_xinfo(l.name) x \
+                 WHERE x.key = 1 AND x.name IS NOT NULL ORDER BY l.seq, x.seqno",
+                vec![Bind::Text(table.to_owned())],
+            ))
+            .await?;
+        let mut keys = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let text = |i| Ok::<_, Error>(row.get_string(i)?.unwrap_or_default());
+            let (column, collation) = (text(2)?, text(3)?);
+            let own = db
+                .columns
+                .iter()
+                .find(|c| c.name.eq_ignore_ascii_case(&column))
+                .and_then(|c| c.collation.as_deref())
+                .unwrap_or("BINARY");
+            keys.push(Key {
+                index: text(0)?,
+                primary: text(1)? == "pk",
+                collation: (!own.eq_ignore_ascii_case(&collation)).then_some(collation),
+                desc: row.get_i64(4)? == Some(1),
+                column,
+            });
+        }
+        Ok(Self(keys))
+    }
+
+    fn has_collation(&self, index: &str) -> bool {
+        self.0
+            .iter()
+            .any(|k| k.index == index && k.collation.is_some())
+    }
+
+    /// `def` with the collations the index `name` has.
+    fn collated(&self, mut def: IndexDef, name: &str) -> IndexDef {
+        if def.expression.is_none() {
+            def.collate = self
+                .0
+                .iter()
+                .filter(|k| k.index == name)
+                .filter_map(|k| Some((k.column.clone(), k.collation.clone()?)))
+                .collect();
+        }
+        def
+    }
+}
+
+/// What the table has that a table made from its definition would be without: a rebuild is
+/// refused rather than weaken it.
+fn lost_by_a_rebuild(sql: &str, db: &DbTable, keys: &Keys) -> Option<&'static str> {
+    if super::dump::has_conflict_clause(&super::reflect::strip_comments(sql)) {
+        return Some("rebuilding a SQLite table with an ON CONFLICT clause");
+    }
+    let mut primary = keys.0.iter().filter(|k| k.primary);
+    if primary.clone().any(|k| k.collation.is_some()) {
+        return Some("rebuilding a SQLite table whose primary key has a COLLATE of its own");
+    }
+    // Not the row id, as the same key without `DESC` is.
+    let first = primary
+        .next()
+        .filter(|k| k.desc && primary.next().is_none())?;
+    db.columns
+        .iter()
+        .any(|c| c.name == first.column && c.sql_type.eq_ignore_ascii_case("integer"))
+        .then_some("rebuilding a SQLite table with an INTEGER PRIMARY KEY DESC")
+}
+
+fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex], keys: &Keys) -> TableDef {
     let key = db.primary_key();
     let mut columns = Vec::with_capacity(db.columns.len());
     for c in &db.columns {
-        columns.push(column_def(c, sql, key.len() == 1, automatic));
+        columns.push(column_def(c, sql, key.len() == 1, automatic, keys));
     }
     TableDef {
         name: db.name.clone(),
@@ -472,7 +563,13 @@ fn number_type(c: &DbColumn) -> ColType {
     }
 }
 
-fn column_def(c: &DbColumn, sql: &str, single_key: bool, automatic: &[DbIndex]) -> ColumnDef {
+fn column_def(
+    c: &DbColumn,
+    sql: &str,
+    single_key: bool,
+    automatic: &[DbIndex],
+    keys: &Keys,
+) -> ColumnDef {
     let ty = column_type(c);
     let precision = precision_of(&ty, c);
     let mut def = ColumnDef::new(&c.name, ty);
@@ -506,7 +603,7 @@ fn column_def(c: &DbColumn, sql: &str, single_key: bool, automatic: &[DbIndex]) 
     });
     def.unique = automatic
         .iter()
-        .any(|u| u.columns.len() == 1 && u.columns[0] == c.name);
+        .any(|u| u.columns.len() == 1 && u.columns[0] == c.name && !keys.has_collation(&u.name));
     if let Some(expression) = &c.generated {
         def.generated = Some(expression.clone());
         def.generated_virtual = c.generated_virtual;

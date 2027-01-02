@@ -533,6 +533,8 @@ struct Planned {
     named_keys: Vec<(usize, ForeignKeyDef)>,
     /// The indexes it drops, the same way, on both databases.
     dropped_indexes: Vec<(usize, IndexDef)>,
+    /// The indexes it makes on SQLite, the same way.
+    made_indexes: Vec<(usize, IndexDef)>,
     /// Its conditional steps: the object of each, and whether the step has something to do.
     outcomes: Vec<(String, bool)>,
     /// What it leaves in place, because nobody knows whether the migration made it.
@@ -557,6 +559,15 @@ fn dropped_indexes(step: &DdlOp) -> Vec<&IndexDef> {
         DdlOp::RemoveIndex(index) => vec![index],
         DdlOp::Bulk { ops, .. } => ops.iter().flat_map(dropped_indexes).collect(),
         _ => Vec::new(),
+    }
+}
+
+/// The indexes `step` makes, each in a statement of its own on SQLite, after any other.
+fn made_indexes(step: &DdlOp) -> &[IndexDef] {
+    match step {
+        DdlOp::AddIndex(index) => std::slice::from_ref(index),
+        DdlOp::CreateTable { indexes, .. } => indexes,
+        _ => &[],
     }
 }
 
@@ -619,6 +630,11 @@ impl Planned {
                 self.named_keys
                     .extend((first..end).map(|at| (at, fk.clone())));
             }
+        }
+        if dialect == Dialect::Sqlite {
+            let made = made_indexes(step);
+            self.made_indexes
+                .extend((end - made.len()..end).zip(made.iter().cloned()));
         }
         for index in dropped_indexes(step) {
             self.dropped_indexes

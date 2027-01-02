@@ -4510,7 +4510,11 @@ impl Connection {
         conn.fetch(plain("ROLLBACK".to_owned())).await?;
         conn.fetch(plain("DISCARD ALL".to_owned())).await?;
         for (name, rhs) in &self.home.inner.session_variables {
-            conn.fetch(plain(format!("SET {name} TO {rhs}"))).await?;
+            conn.fetch(plain(format!(
+                "SET {} TO {rhs}",
+                crate::render::quote::setting(name)
+            )))
+            .await?;
         }
         drop(conn);
         Ok(())

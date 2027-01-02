@@ -351,6 +351,61 @@ async fn a_view_that_calls_a_function_with_effects_is_refused() {
 
 /// A function also runs when nothing names it: through an operator, a cast, an aggregate, a domain,
 /// the default of an argument or the policy of a table.
+/// What a foreign table runs on its server cannot be looked up.
+#[tokio::test]
+async fn a_foreign_table_is_refused_however_it_is_reached() {
+    let Some(db) = self::postgres("foreign").await else {
+        return;
+    };
+    seed(&db).await;
+    for sql in [
+        "CREATE EXTENSION IF NOT EXISTS postgres_fdw",
+        "DROP SERVER IF EXISTS guard_elsewhere CASCADE",
+        "CREATE SERVER guard_elsewhere FOREIGN DATA WRAPPER postgres_fdw",
+        "CREATE FOREIGN TABLE far (id bigint) SERVER guard_elsewhere",
+        "CREATE FOREIGN TABLE \"Far Too\" (id bigint) SERVER guard_elsewhere",
+        "CREATE VIEW seen AS SELECT id FROM far",
+        "CREATE TABLE parts (id bigint) PARTITION BY RANGE (id)",
+        "CREATE TABLE half PARTITION OF parts FOR VALUES FROM (0) TO (9) PARTITION BY RANGE (id)",
+        "CREATE FOREIGN TABLE low PARTITION OF half FOR VALUES FROM (0) TO (5) SERVER guard_elsewhere",
+        "CREATE TABLE high PARTITION OF half FOR VALUES FROM (5) TO (9)",
+        "CREATE TABLE parent (id bigint)",
+        "CREATE FOREIGN TABLE child () INHERITS (parent) SERVER guard_elsewhere",
+    ] {
+        run(&db, sql).await.unwrap();
+    }
+    for protection in BOTH {
+        for sql in [
+            "SELECT * FROM far",
+            "SELECT * FROM guard_foreign.FAR",
+            "TABLE \"Far Too\"",
+            "SELECT id FROM guarded WHERE id IN (SELECT id FROM far)",
+            "SELECT * FROM seen",
+            "SELECT * FROM parts",
+            "SELECT * FROM half",
+            "SELECT * FROM parent",
+        ] {
+            let pinned = db.pinned_protected(protection).await.unwrap();
+            for _ in 0..2 {
+                let error = run(&pinned, sql).await.expect_err(sql);
+                assert!(
+                    matches!(&error, Error::Refused(why) if why.contains("foreign table")),
+                    "{sql}: {error:?}"
+                );
+            }
+            pinned.unpin().await.unwrap();
+        }
+        let pinned = db.pinned_protected(protection).await.unwrap();
+        for sql in ["SELECT * FROM high", "SELECT id FROM guarded"] {
+            run(&pinned, sql).await.unwrap();
+        }
+        pinned.unpin().await.unwrap();
+    }
+    run(&db, "DROP SERVER guard_elsewhere CASCADE")
+        .await
+        .unwrap();
+}
+
 #[tokio::test]
 async fn a_function_with_effects_is_refused_however_it_is_reached() {
     let Some(db) = self::postgres("reached").await else {

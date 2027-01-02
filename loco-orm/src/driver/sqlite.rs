@@ -2268,3 +2268,43 @@ impl DirectCursor {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{atof_prefix, atoi_prefix};
+
+    /// What `SELECT CAST(? AS REAL)` and `CAST(? AS INTEGER)` answer for the same texts.
+    #[test]
+    fn a_number_stored_as_text_is_read_as_sqlite_casts_it() {
+        for (text, real, integer) in [
+            ("", 0.0, 0),
+            ("abc", 0.0, 0),
+            (".", 0.0, 0),
+            ("-", 0.0, 0),
+            ("7", 7.0, 7),
+            ("3.25", 3.25, 3),
+            ("1234.5", 1234.5, 1234),
+            ("-12.0625kg", -12.0625, -12),
+            ("+8.5", 8.5, 8),
+            (".125", 0.125, 0),
+            ("12.", 12.0, 12),
+            (" \t42.75 ", 42.75, 42),
+            ("1.5e3", 1500.0, 1),
+            ("25E-2x", 0.25, 25),
+            ("2e+2", 200.0, 2),
+            ("6e", 6.0, 6),
+            ("6e+", 6.0, 6),
+            ("6.5e-", 6.5, 6),
+            ("9223372036854775807", 9_223_372_036_854_775_807.0, i64::MAX),
+            ("99999999999999999999", 1e20, i64::MAX),
+            ("-99999999999999999999", -1e20, i64::MIN),
+        ] {
+            assert_eq!(atof_prefix(text.as_bytes()), real, "{text:?} as a real");
+            assert_eq!(
+                atoi_prefix(text.as_bytes()),
+                integer,
+                "{text:?} as an integer"
+            );
+        }
+    }
+}

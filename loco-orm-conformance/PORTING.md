@@ -360,7 +360,7 @@ ORM_DIALECT=postgres ORM_PG_URL=postgres://orm:orm@localhost/orm_test \
   scripts/orm/cargo.sh test -p loco-orm-conformance -- --test-threads=1
 ```
 
-Without `ORM_DIALECT=postgres` the tests run on SQLite. `ORM_PG18_URL` is a PostgreSQL 18 server with `pg_hint_plan`: a
+Without `ORM_DIALECT=postgres` the tests run on SQLite. `ORM_PG18_URL` is a PostgreSQL 18 server with `pg_hint_plan` and `uuid-ossp`: a
 few rows need it, and without it they skip themselves, which libtest prints as `ok`.
 
 `--test-threads=1` keeps the libtest thread name equal to the test name; the

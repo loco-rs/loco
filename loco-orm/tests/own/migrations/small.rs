@@ -96,3 +96,38 @@ async fn a_named_sequence_is_reset() {
         assert_eq!(next().await, 5);
     }
 }
+
+/// SQLite would index the text `email COLLATE NOCASE` itself, and a unique index would let one row in.
+#[tokio::test]
+async fn an_expression_given_as_an_index_column_is_refused() {
+    let with_sql: fn(&mut loco_orm::migrate::Schema) =
+        |s| _ = s.add_index("people", "email COLLATE NOCASE").unique();
+    let with_table: fn(&mut loco_orm::migrate::Schema) = |s| {
+        s.create_table("pets", |t| {
+            t.string("name");
+            t.index("lower(name)");
+        });
+    };
+    for (change, column) in [
+        (with_sql, "email COLLATE NOCASE"),
+        (with_table, "lower(name)"),
+    ] {
+        let db = super::common::sqlite().await;
+        up(&db, 1, |s| {
+            s.create_table("people", |t| {
+                t.string("email");
+                t.string("home town");
+            });
+        })
+        .await
+        .unwrap();
+        let error = up(&db, 2, change).await.unwrap_err().to_string();
+        let expected = format!("has no column `{column}`");
+        assert!(error.contains(&expected), "{error}");
+        up(&db, 2, |s| {
+            _ = s.add_index("people", ["EMAIL", "home town"]).unique()
+        })
+        .await
+        .unwrap();
+    }
+}

@@ -52,6 +52,12 @@ pub fn ident_list<S: AsRef<str>>(names: &[S]) -> String {
         .join(", ")
 }
 
+/// The name of a server setting, quoted per part: `"app"."user"`. The server ignores its case.
+#[must_use]
+pub fn setting(name: &str) -> String {
+    name.split('.').map(ident).collect::<Vec<_>>().join(".")
+}
+
 /// A string literal: `'it''s'`. A backslash is an ordinary character (`SQLite`, and PostgreSQL
 /// with `standard_conforming_strings`, which every connection turns on).
 #[must_use]
@@ -149,6 +155,10 @@ pub fn check_name_path(what: &str, text: &str) -> Result<()> {
 pub fn check_opclass(text: &str) -> Result<()> {
     let ok = name_path_end(text).is_some_and(|end| {
         let rest = text[end..].trim();
+        // These words are the order of the index, not a class.
+        if is_one_of(&text[..end], "asc desc nulls") {
+            return false;
+        }
         rest.is_empty()
             || rest
                 .strip_prefix('(')
@@ -241,7 +251,7 @@ fn is_one_of(word: &str, list: &str) -> bool {
 const SQLITE_RESERVED: &str = "add all alter and as autoincrement between case check collate \
     commit constraint create default deferrable delete distinct drop else escape except exists \
     foreign from group having in index insert intersect into is isnull join limit not nothing \
-    notnull null on or order primary references returning select set table then to transaction \
+    notnull null on or order primary raise references returning select set table then to transaction \
     union unique update using values when where";
 
 /// The words PostgreSQL does not read as a column name, or reads as something else (`user`).
@@ -272,6 +282,7 @@ mod tests {
         assert_eq!(table("\"s.t\""), "\"s.t\"");
         assert_eq!(ident_list(&["a", "b\""]), "\"a\", \"b\"\"\"");
         assert_eq!(text("it's"), "'it''s'");
+        assert_eq!(setting("app.user"), "\"app\".\"user\"");
     }
 
     #[test]
@@ -312,6 +323,7 @@ mod tests {
             ("title", "title"),
             ("Title", "\"Title\""),
             ("user", "\"user\""),
+            ("raise", "\"raise\""),
             ("a, b", "\"a, b\""),
         ] {
             assert_eq!(bare_column(name), want);
@@ -331,7 +343,15 @@ mod tests {
         for ok in ["text_pattern_ops", "s.ops", "gist_trgm_ops(siglen = 32)"] {
             assert!(check_opclass(ok).is_ok(), "{ok}");
         }
-        for bad in ["a, b", "ops)", "ops(x)", "ops(a=1) x", "ops(a=')')"] {
+        for bad in [
+            "a, b",
+            "ops)",
+            "ops(x)",
+            "ops(a=1) x",
+            "ops(a=')')",
+            "desc",
+            "ASC",
+        ] {
             assert!(check_opclass(bad).is_err(), "{bad}");
         }
         for ok in ["desc", "DESC NULLS LAST", "nulls first"] {

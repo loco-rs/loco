@@ -322,6 +322,9 @@ const PG_FUNCTIONS: &str = "SELECT p.proname::pg_catalog.text, \
 /// Each row is a name and a text in SQL, whose own names are looked up in turn. `$1` holds the
 /// names, each after a letter: see [`Names::tags`].
 ///
+/// A row without a text is a foreign table, or a table with one among its partitions or children:
+/// what reading it runs is on another server.
+///
 /// Objects made by users have an oid of 16384 or more. PostgreSQL's own do not call theirs.
 const PG_DEFINITIONS: &str = "WITH tag AS (SELECT $1::pg_catalog.text[] AS s, \
     ARRAY(SELECT pg_catalog.substr(t.name, 3)::pg_catalog.name \
@@ -384,7 +387,12 @@ const PG_DEFINITIONS: &str = "WITH tag AS (SELECT $1::pg_catalog.text[] AS s, \
     FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid = a.attrelid \
     JOIN pg_catalog.pg_type u ON u.oid = a.atttypid, tag \
     WHERE c.oid >= 16384 AND u.oid >= 16384 AND a.attnum > 0 \
-    AND ((c.relkind = 'c' AND 'n:' || c.relname = ANY (tag.s)) OR 'r:' || c.relname = ANY (tag.s))";
+    AND ((c.relkind = 'c' AND 'n:' || c.relname = ANY (tag.s)) OR 'r:' || c.relname = ANY (tag.s)) \
+    \
+    UNION ALL (WITH RECURSIVE far (id) AS (SELECT ftrelid FROM pg_catalog.pg_foreign_table \
+    UNION SELECT i.inhparent FROM pg_catalog.pg_inherits i JOIN far ON i.inhrelid = far.id) \
+    SELECT c.relname::pg_catalog.text, NULL FROM pg_catalog.pg_class c \
+    JOIN far ON c.oid = far.id, tag WHERE 'n:' || c.relname = ANY (tag.s))";
 
 /// The state of the pinned transaction: whose it is, when it began, and whether it can write.
 const PG_STATE: &str = "SELECT pg_catalog.concat_ws(' ', pg_catalog.pg_backend_pid(), \
@@ -1216,7 +1224,12 @@ impl StatementGuard {
             checked.extend(std::mem::take(&mut look));
             for row in tx.fetch(asked).await? {
                 let name = row.get_string(0)?.unwrap_or_default();
-                let text = row.get_string(1)?.unwrap_or_default();
+                let Some(text) = row.get_string(1)? else {
+                    return Err(self.refuse(format!(
+                        "`{name}` reads a foreign table, which can have an effect elsewhere that \
+                         is not undone"
+                    )));
+                };
                 let inside = tokens(&text, self.dialect, self.plain_strings)
                     .and_then(|tokens| self::names(&tokens, self.dialect))
                     .map_err(|reason| self.refuse(format!("`{name}`: {reason}")))?;

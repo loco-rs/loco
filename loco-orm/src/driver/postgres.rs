@@ -225,7 +225,7 @@ fn wire(
     }
 }
 
-/// The names are written into `SET` as they are.
+/// A letter, a digit, `_` and `.` only: what the server takes in the name of a setting.
 fn check_variable_names(config: &PoolConfig) -> Result<()> {
     for (name, _) in &config.session_variables {
         if name.is_empty()
@@ -243,8 +243,11 @@ fn check_variable_names(config: &PoolConfig) -> Result<()> {
 
 /// `SET` for as long as `conn` lives; `value` is SQL.
 async fn set(conn: &mut sqlx::PgConnection, name: &str, value: &str) -> Result<()> {
-    let sql = super::statement_text(format!("SET {name} TO {value}"))
-        .map_err(|e| translate(e, Dialect::Postgres))?;
+    let sql = super::statement_text(format!(
+        "SET {} TO {value}",
+        crate::render::quote::setting(name)
+    ))
+    .map_err(|e| translate(e, Dialect::Postgres))?;
     sqlx::query(sql)
         .execute(conn)
         .await

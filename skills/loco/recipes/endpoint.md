@@ -878,6 +878,9 @@ Model invariants still belong on the model (`#[validate(..)]`, P3). `Valid` is f
 the shape of the request; do not restate a model rule on the params struct
 unless the caller needs the message before the insert.
 
+One params struct serves `create` and `update` while both take the same fields, as
+in the scaffold. Write a second one when a partial update makes them optional.
+
 ### HTML forms
 
 An HTML handler should redirect back with the errors, not answer JSON. Take

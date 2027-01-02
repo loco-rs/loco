@@ -227,6 +227,8 @@ async fn session_variables_are_set_on_every_connection() {
             .session_variable("work_mem", SessionValue::text("7MB"))
             .session_variable("work_mem", SessionValue::Default)
             .session_variable("no.such_thing", SessionValue::Unset)
+            .session_variable("app.user", SessionValue::text("7"))
+            .session_variable("app.order", SessionValue::text("8"))
             .schema_search_path(&[])
             .max_connections(2),
     )
@@ -244,6 +246,12 @@ async fn session_variables_are_set_on_every_connection() {
         .unwrap();
         let want = ["it's me", "off", "on", "own_opt_vars"].map(str::to_owned);
         assert_eq!(<[String; 4]>::from(row), want);
+    }
+    one.reset().await.unwrap();
+    for name in ["app.user", "app.order"] {
+        let sql = format!("SELECT current_setting('{name}')");
+        let value = raw::query::<(String,)>(&sql).one().on(&one).await.unwrap();
+        assert_eq!(value.0, if name == "app.user" { "7" } else { "8" });
     }
     drop((one, two));
     assert_ne!(show(&db, "work_mem").await, "7MB");

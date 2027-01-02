@@ -7,7 +7,7 @@ sidebar:
 
 Migrations are written against loco-orm's schema DSL, `loco_rs::orm::migrate`. A migration file imports `loco_rs::orm::migrate::prelude::*`, which brings `Change`, `Schema`, `Migrations`, `Migrator`, `MigrationState`, `Direction`, `DefaultValue`, `OnDelete`, `Collation`, `Columns`, `Compat` and `Dialect`. It is the Rails migration DSL with Rust closures in place of blocks. loco-orm's own guide (`loco-orm/docs/guide/migrations.md`) is the exhaustive reference; this page covers what a Loco app uses day to day.
 
-The module needs a database feature (`sqlite` or `postgres`). Only PostgreSQL and SQLite are supported; where SQLite cannot alter a table in place, the runner rebuilds it. The new table has the same columns, constraints and indexes. SQL you wrote with `execute()` is written anew from what it means, so its spacing or the quotes around a name can differ.
+The module needs a database feature (`sqlite` or `postgres`). Only PostgreSQL and SQLite are supported; where SQLite cannot alter a table in place, the runner rebuilds it. The new table has the same columns, constraints and indexes. A table with an `ON CONFLICT` clause, an `INTEGER PRIMARY KEY DESC` or a primary key with its own `COLLATE` cannot be written again this way: the migration stops and changes nothing. SQL you wrote with `execute()` is written anew from what it means, so its spacing or the quotes around a name can differ.
 
 ## Where migrations live
 

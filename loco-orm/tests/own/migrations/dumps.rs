@@ -355,3 +355,32 @@ async fn a_dump_of_two_schemas_holds_what_they_have_from_each_other() {
     assert!(!text.contains(".pg_"), "{text}");
     assert!(dump.not_dumped.is_empty(), "{:?}", dump.not_dumped);
 }
+
+/// `'a' || 'b'` starts and ends with a quote and is no single text.
+#[tokio::test]
+async fn a_default_of_several_texts_is_dumped_as_sql() {
+    let made = sqlite().await;
+    up(&made, 1, |s| {
+        s.create_table("codes", |t| {
+            t.string("joined").default_sql("'A' || '-' || 'B'");
+            t.text("quoted").default_sql("'it''s' || ''''");
+            t.date("day").default_sql("'2026-01-' || '02'");
+            t.string("one").default("it's");
+            t.string("empty").default("");
+            t.string("quote").default("'");
+        });
+    })
+    .await
+    .unwrap();
+    let text = dump(&made).await;
+    for call in [
+        r#"t.string("joined").default_sql("'A' || '-' || 'B'")"#,
+        r#"t.text("quoted").default_sql("'it''s' || ''''")"#,
+        r#"t.date("day").default_sql("'2026-01-' || '02'")"#,
+        r#"t.string("one").default("it's")"#,
+        r#"t.string("empty").default("")"#,
+        r#"t.string("quote").default("'")"#,
+    ] {
+        assert!(text.contains(call), "no {call} in {text}");
+    }
+}

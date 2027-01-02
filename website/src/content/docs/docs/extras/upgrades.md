@@ -1293,8 +1293,8 @@ cargo loco db status                        # every old migration is `up`
 ```
 
 It matches each record to the file of the same name in `src/migrations/` and
-writes the versions to `schema_migrations`, in one transaction. No other table
-is changed, `seaql_migrations` stays, and a second run does nothing. If a record
+writes the versions to `schema_migrations`, in one transaction, with the current
+environment in `ar_internal_metadata`. No other table is changed, `seaql_migrations` stays, and a second run does nothing. If a record
 has no matching file, it lists it and records nothing: add the missing file, or
 correct its name.
 
@@ -1861,7 +1861,7 @@ where `ok_or(ModelError::EntityNotFound)` stood.
 | SeaORM | loco-orm |
 |---|---|
 | `posts::Entity::find()` | `Post::query()` (a `ModelQuery<Post>`) |
-| `.filter(posts::Column::Title.eq(v))` | `Post::filter(Post::title.eq(v))` or `Post::query().filter(..)` |
+| `.filter(posts::Column::Title.eq(v))` | `Post::filter(Post::title.eq(v))`, the short form of `Post::query().filter(..)` |
 | `.one(db)`, `.all(db)` | `.first()` (returns `Option`), `.all()` |
 | `Entity::find().filter(c).one(db)` | `Post::find_by(c)` |
 | `Entity::find_by_id(id).one(db)` | `Post::find_by(Post::id.eq(id))`; `Post::find(id)` is `orm::Error::NotFound` when missing |

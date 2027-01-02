@@ -14,7 +14,7 @@ to the exact `loco-rs` version in `Cargo.toml`:
 | `.claude/skills/loco/SKILL.md` | start here — the router, `AppContext`, project layout, CLI |
 | `.claude/skills/loco/doctrine.md` | what good Loco code looks like; read before writing any |
 | `.claude/skills/loco/api-index.md` | every public `loco_rs` symbol, generated from rustdoc — **check here before guessing an API name** |
-| `.claude/skills/loco/recipes/` | how to add a model, endpoint, worker, task, mailer, middleware, auth, tests |
+| `.claude/skills/loco/recipes/` | how to add a model, endpoint, job, task, mailer, middleware, auth, tests |
 
 The same skill is also copied to **`.agents/skills/loco/`**, where Zed, Cursor and
 other Agent Skills clients look for it; the two copies are identical.

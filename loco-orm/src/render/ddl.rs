@@ -74,13 +74,13 @@ impl crate::ast::ddl::CreateDatabase {
 pub fn split_table_name(name: &str) -> (Option<String>, String) {
     // A `"` only quotes a part at its start or after a `.`; a lone one inside a name (`we"ird`)
     // is a character of the name, and `quote` doubles it.
-    if !(name.starts_with('"') || name.contains(".\"")) {
+    let quoted = name.starts_with('"') || name.contains(".\"");
+    let Some(mut parts) = quoted.then(|| split_quoted_parts(name)).flatten() else {
         return match name.split_once('.') {
             Some((schema, table)) => (Some(schema.to_owned()), table.to_owned()),
             None => (None, name.to_owned()),
         };
-    }
-    let mut parts = split_quoted_parts(name);
+    };
     if parts.len() == 1 {
         return (None, parts.remove(0));
     }
@@ -88,8 +88,9 @@ pub fn split_table_name(name: &str) -> (Option<String>, String) {
     (Some(schema), parts.join("."))
 }
 
-/// The `.`-separated parts of a name that has quoted parts, with the quotes removed.
-fn split_quoted_parts(name: &str) -> Vec<String> {
+/// The `.`-separated parts of a name that has quoted parts, with the quotes removed; `None`
+/// when a quote is never closed, so that it is a character of the name.
+fn split_quoted_parts(name: &str) -> Option<Vec<String>> {
     let mut parts: Vec<String> = vec![String::new()];
     let mut quoted = false;
     let mut chars = name.chars().peekable();
@@ -116,7 +117,7 @@ fn split_quoted_parts(name: &str) -> Vec<String> {
             }
         }
     }
-    parts
+    (!quoted).then_some(parts)
 }
 
 /// PostgreSQL's text form of an array: `{1,2}`, `{"a","b \"quoted\""}`.
@@ -843,6 +844,9 @@ fn create_index_with_comment(
 /// One column of an index: quoted, with its operator class and order.
 fn index_column_text(index: &IndexDef, c: &String, dialect: Dialect) -> String {
     let mut text = quote(c);
+    if let Some((_, collation)) = index.collate.iter().find(|(col, _)| col == c) {
+        text = format!("{text} COLLATE {}", quote(collation));
+    }
     if let Some((_, class)) = index
         .opclass
         .iter()
@@ -1853,6 +1857,13 @@ mod tests {
         assert_eq!(super::quote_table(r#""table.name""#), r#""table.name""#);
         assert_eq!(super::quote_table(r#"s."Things""#), r#""s"."Things""#);
         assert_eq!(super::split_table_name("t"), (None, "t".to_owned()));
+        for (name, wanted) in [
+            (r#"""#, r#""""""#),
+            (r#""odd"#, r#""""odd""#),
+            (r#"s."odd"#, r#""s"."""odd""#),
+        ] {
+            assert_eq!(super::quote_table(name), wanted);
+        }
     }
 
     /// PostgreSQL cuts the longer of the two names until `table_column_check` has 63 bytes.

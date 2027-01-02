@@ -2392,6 +2392,31 @@ impl<'a> Migrator<'a> {
         Ok(())
     }
 
+    /// SQLite reads a quoted name that is no column as a text, and indexes that text: a unique
+    /// index then lets one row in. Rails allows a plain word, and reads anything else, such as
+    /// `email COLLATE NOCASE`, as an expression; here `.expression(..)` says so.
+    async fn refuse_expressions_as_columns(s: &Session, index: &IndexDef) -> Result<()> {
+        let plain = |name: &str| name.chars().all(|c| c.is_alphanumeric() || c == '_');
+        if index.expression.is_some() || index.columns.iter().all(|name| plain(name)) {
+            return Ok(());
+        }
+        let held = super::reflect::SchemaReader::internal(Erased::new(&s.conn))
+            .columns(&index.table)
+            .await?;
+        let unknown = index
+            .columns
+            .iter()
+            .find(|name| !plain(name) && !held.iter().any(|c| c.name.eq_ignore_ascii_case(name)));
+        match unknown {
+            // A table that is not there is the database's error to give.
+            Some(name) if !held.is_empty() => Err(Error::Configuration(format!(
+                "index `{}`: table `{}` has no column `{name}`; an expression is given with `.expression(..)`",
+                index.name, index.table
+            ))),
+            _ => Ok(()),
+        }
+    }
+
     /// `sql`, with each foreign key it drops or validates and each index it drops under the name
     /// it has in this database (Rails reads it too): the migrations cannot know it when the
     /// key came from a loaded schema or was renamed by hand. `None` when `if_exists` finds none.
@@ -2539,6 +2564,9 @@ impl<'a> Migrator<'a> {
                     for sql in dependents.drops() {
                         s.execute(sql).await?;
                     }
+                }
+                for (_, index) in op.made_indexes.iter().filter(|(i, _)| *i == at) {
+                    Self::refuse_expressions_as_columns(s, index).await?;
                 }
                 if let Some(sql) = Self::with_live_names(s, op, at, sql).await? {
                     s.execute(sql.as_ref()).await?;

@@ -140,7 +140,7 @@ auth:
     expiration: 604800 # required, seconds (7 days)
 ```
 
-Production does not start with a secret that is shorter than 32 characters, a common placeholder such as `changeme`, or the one in `development.yaml` or `test.yaml`. It needs [`auth.session.secret`](/docs/reference/configuration#authsession-and-authoauth) as well.
+Production does not start with a secret that is shorter than 32 characters, a common placeholder such as `changeme` (also in base64), or the one in `development.yaml` or `test.yaml`. It needs [`auth.session.secret`](/docs/reference/configuration#authsession-and-authoauth) as well.
 
 Two facts that will save you a confusing error message:
 

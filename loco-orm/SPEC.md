@@ -3670,8 +3670,6 @@ What this document says is built and tested, except:
    (`tests/suite_f/grp_d1838_dy/d643_json_path.rs`), the plans they get are not.
 3. **A server that is starting up** (`57P03`, §8): `ConnectReason::NotReady` is mapped by reading the
    PostgreSQL documentation, and no test raises it.
-4. **Corpus expressibility** (`docs/corpus-expressibility.md`): classified by
-   reading each step's text against this document.
 
 A transaction block's future is `Send` for a concrete `Db`, `Transaction` or `Savepoint`. Through a generic
 `E: Transact` it is not known to be `Send`; generic code that must be `Send` takes

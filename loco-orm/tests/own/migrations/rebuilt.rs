@@ -445,6 +445,136 @@ async fn a_table_read_from_the_database_keeps_its_words() {
     assert_eq!(text(&db, made).await, second);
 }
 
+/// A table with what `made` says: a statement of its own, or a constraint of the table.
+struct People {
+    /// `create_table` makes it, not `execute`.
+    known: bool,
+    made: &'static str,
+}
+
+impl Change for People {
+    fn change(&self, s: &mut Schema) {
+        let constraint = self.made.starts_with("UNIQUE");
+        if self.known {
+            s.create_table("people", |t| {
+                t.integer("team");
+                t.string("email");
+                t.string("nick").null();
+            });
+        } else {
+            let more = if constraint {
+                self.made
+            } else {
+                "CHECK (team > 0)"
+            };
+            s.execute(&format!(
+                "CREATE TABLE people (team integer NOT NULL, email varchar NOT NULL, \
+                 nick varchar, {more})"
+            ));
+        }
+        if !constraint {
+            s.execute(self.made);
+        }
+    }
+}
+
+/// What `execute` wrote of a unique index or constraint compares as before after a rebuild, on the
+/// way back too.
+#[tokio::test]
+async fn a_unique_index_keeps_its_collation() {
+    for made in [
+        "CREATE UNIQUE INDEX i ON people (email COLLATE NOCASE)",
+        "CREATE UNIQUE INDEX i ON people (team, email COLLATE NOCASE DESC)",
+        "CREATE UNIQUE INDEX i ON people (email COLLATE NOCASE) WHERE team = 1",
+        "CREATE UNIQUE INDEX i ON people (lower(email) COLLATE NOCASE, team)",
+        "UNIQUE (email COLLATE NOCASE)",
+        "UNIQUE (team, email COLLATE NOCASE)",
+    ] {
+        for known in [true, false] {
+            let constraint = made.starts_with("UNIQUE");
+            if known && constraint {
+                continue;
+            }
+            let db = sqlite().await;
+            let all = || {
+                Migrations::new()
+                    .add(1, "people", People { known, made })
+                    .add(
+                        2,
+                        "nick",
+                        F(|s| _ = s.change_column_null("people", "nick", false)),
+                    )
+                    .add(3, "mail", F(|s| s.rename_column("people", "email", "mail")))
+                    .add(
+                        4,
+                        "free",
+                        F(|s| _ = s.change_column_null("people", "nick", true)),
+                    )
+            };
+            let refused = async |step: &str| {
+                let insert = |mail| {
+                    raw::execute(&format!("INSERT INTO people VALUES (1, '{mail}', 'n')"))
+                        .run()
+                        .on(&db)
+                };
+                insert("ana@x").await.unwrap();
+                let again = insert("ANA@X").await;
+                assert!(
+                    matches!(again, Err(Error::UniqueViolation(_))),
+                    "{made}, known {known}, {step}: {again:?}"
+                );
+                run(&db, "DELETE FROM people").await;
+            };
+            let migrator = Migrator::new(&db, all());
+            for version in 1..=4 {
+                migrator.up_to(version).await.unwrap();
+                refused(&format!("up {version}")).await;
+            }
+            for left in (1..4).rev() {
+                migrator.down(1).await.unwrap();
+                refused(&format!("down to {left}")).await;
+            }
+        }
+    }
+}
+
+/// What a rebuild cannot write again stops it, and the table stays as it is.
+#[tokio::test]
+async fn a_table_a_rebuild_would_weaken_is_left_alone() {
+    for columns in [
+        "id integer PRIMARY KEY, email varchar UNIQUE ON CONFLICT REPLACE, nick varchar",
+        "id integer PRIMARY KEY, email varchar, nick varchar, UNIQUE (email)ON\nCONFLICT IGNORE",
+        "id integer PRIMARY KEY DESC, nick varchar",
+        "email varchar, nick varchar, PRIMARY KEY (email COLLATE NOCASE)",
+    ] {
+        let db = sqlite().await;
+        let table = "SELECT sql FROM sqlite_master WHERE name = 'people'";
+        run(&db, &format!("CREATE TABLE people ({columns})")).await;
+        let before = text(&db, table).await;
+        let changed = up(&db, 1, |s| {
+            s.change_column_null("people", "nick", false);
+        })
+        .await;
+        assert!(
+            matches!(changed, Err(Error::Unsupported { .. })),
+            "{columns}: {changed:?}"
+        );
+        assert_eq!(text(&db, table).await, before);
+    }
+    // The words in a default or a comment are no clause.
+    let db = sqlite().await;
+    run(
+        &db,
+        "CREATE TABLE people (nick varchar DEFAULT 'on conflict' /* ON CONFLICT FAIL */)",
+    )
+    .await;
+    up(&db, 1, |s| {
+        s.change_column_null("people", "nick", false);
+    })
+    .await
+    .unwrap();
+}
+
 /// `change_column` leaves a unique constraint and a check in place, in both databases.
 #[tokio::test]
 async fn a_changed_column_stays_unique_and_checked() {

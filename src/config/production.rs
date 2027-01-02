@@ -8,6 +8,9 @@
 
 use std::{collections::BTreeSet, fs, path::Path};
 
+#[cfg(feature = "auth")]
+use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine as _};
+
 use super::{template, AuthStrategy, Config};
 use crate::{controller::middleware::host_authorization, environment::Environment, Error, Result};
 
@@ -20,7 +23,7 @@ const MIN_VARIETY: usize = 8;
 
 /// Words of a secret that somebody wrote, without case and punctuation.
 /// Random text does not contain them.
-const PLACEHOLDERS: [&str; 25] = [
+const PLACEHOLDERS: [&str; 26] = [
     "changeme",
     "changethis",
     "placeholder",
@@ -36,6 +39,7 @@ const PLACEHOLDERS: [&str; 25] = [
     "secretkey",
     "sessionsecret",
     "jwtsecret",
+    "bitsecret",
     "thisisa",
     "replace",
     "generate",
@@ -261,36 +265,83 @@ fn secret_problem(
 /// Why `secret` is none, or `None` when it looks random.
 fn weakness(secret: &str, development: &DevelopmentSecrets) -> Option<String> {
     let secret = secret.trim();
+    if secret.is_empty() {
+        return Some("is not set".to_string());
+    }
+    if let Some(problem) = written_by_hand(secret, development) {
+        return Some(problem.to_string());
+    }
+    if secret.chars().count() < MIN_SECRET {
+        return Some(format!("is shorter than {MIN_SECRET} characters"));
+    }
+    if let Some(problem) = easy_to_guess(secret) {
+        return Some(problem.to_string());
+    }
+    let text = text_in_base64(secret)?;
+    let text = text.trim();
+    written_by_hand(text, development)
+        .or_else(|| easy_to_guess(text))
+        .map(|problem| format!("{problem}, once decoded from base64"))
+}
+
+/// Why `secret` is a text that somebody wrote or published.
+fn written_by_hand(secret: &str, development: &DevelopmentSecrets) -> Option<&'static str> {
     let words: String = secret
         .chars()
         .filter(char::is_ascii_alphanumeric)
         .map(|c| c.to_ascii_lowercase())
         .collect();
-    let variety = secret.chars().collect::<BTreeSet<_>>().len();
-
-    let problem = if secret.is_empty() {
-        "is not set".to_string()
-    } else if secret == super::DEV_SESSION_SECRET {
-        "is not set to a secret of the app: it is the one Loco uses in development, which is \
-         public"
-            .to_string()
+    if secret == super::DEV_SESSION_SECRET {
+        Some(
+            "is not set to a secret of the app: it is the one Loco uses in development, which is \
+             public",
+        )
     } else if development.0.contains(secret) {
-        "is the secret of the development or test config, which is not secret".to_string()
+        Some("is the secret of the development or test config, which is not secret")
     } else if left_unfilled(secret) {
-        "is text that a shell or a template should have filled in".to_string()
+        Some("is text that a shell or a template should have filled in")
     } else if PLACEHOLDERS.iter().any(|word| words.contains(word)) || says_todo(secret) {
-        "is a placeholder or a development secret, not a random one".to_string()
-    } else if secret.chars().count() < MIN_SECRET {
-        format!("is shorter than {MIN_SECRET} characters")
-    } else if variety < MIN_VARIETY || repeats(secret) {
-        "repeats a few characters, so it is easy to guess".to_string()
-    } else if counts_up(secret) {
-        "is mostly characters in order, such as `abcdef` or `123456`, so it is easy to guess"
-            .to_string()
+        Some("is a placeholder or a development secret, not a random one")
     } else {
-        return None;
-    };
-    Some(problem)
+        None
+    }
+}
+
+/// Why `secret` is long enough and still no random text.
+fn easy_to_guess(secret: &str) -> Option<&'static str> {
+    let variety = secret.chars().collect::<BTreeSet<_>>().len();
+    if variety < MIN_VARIETY || repeats(secret) {
+        Some("repeats a few characters, so it is easy to guess")
+    } else if counts_up(secret) {
+        Some("is mostly characters in order, such as `abcdef` or `123456`, so it is easy to guess")
+    } else {
+        None
+    }
+}
+
+/// The text that `secret` is the base64 of. Random bytes are no text, so the
+/// base64 of a random key has none.
+#[cfg(feature = "auth")]
+fn text_in_base64(secret: &str) -> Option<String> {
+    let standard: String = secret
+        .trim_end_matches('=')
+        .chars()
+        .map(|c| match c {
+            '-' => '+',
+            '_' => '/',
+            other => other,
+        })
+        .collect();
+    let bytes = STANDARD_NO_PAD.decode(standard).ok()?;
+    String::from_utf8(bytes)
+        .ok()
+        .filter(|text| text.chars().all(|c| !c.is_control() || c.is_whitespace()))
+}
+
+/// Without the `auth` feature no secret is read as base64.
+#[cfg(not(feature = "auth"))]
+const fn text_in_base64(_secret: &str) -> Option<String> {
+    None
 }
 
 /// Whether `secret` is a command or a variable that nothing filled in, such as
@@ -469,6 +520,38 @@ mod tests {
             assert!(refuse_unsafe(&config, &Environment::Development).is_ok());
             assert!(refuse_unsafe(&config, &Environment::Test).is_ok());
         }
+    }
+
+    /// JWT secrets are base64, so a sample secret is often encoded as it is.
+    #[cfg(feature = "auth")]
+    #[rstest]
+    #[case::sentence("replace-with-a-long-random-secret-please")]
+    #[case::with_line_break("replace-with-a-long-random-secret-please\n")]
+    #[case::changeme("changemechangemechangemechangeme")]
+    #[case::development("development-jwt-secret-do-not-use-in-production")]
+    #[case::sample("your-256-bit-secret-your-256-bit-secret")]
+    #[case::ours(crate::config::DEV_SESSION_SECRET)]
+    #[case::repeated("correcthorsebattery1correcthorsebattery1")]
+    #[case::in_order("abcdefghijklmnopqrstuvwxyz0123456789")]
+    fn a_sample_secret_in_base64_is_refused(#[case] text: &str) {
+        for secret in [
+            base64::engine::general_purpose::STANDARD.encode(text),
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(text),
+        ] {
+            let problem = weakness(&secret, &DevelopmentSecrets::default());
+            assert!(
+                problem.is_some_and(|problem| problem.contains("decoded from base64")),
+                "{secret}"
+            );
+            assert!(weakness(text, &DevelopmentSecrets::default()).is_some());
+        }
+    }
+
+    #[cfg(feature = "auth")]
+    #[test]
+    fn a_random_secret_encoded_twice_is_accepted() {
+        let secret = base64::engine::general_purpose::STANDARD.encode(RANDOM);
+        assert_eq!(weakness(&secret, &DevelopmentSecrets::default()), None);
     }
 
     /// What `openssl rand -hex`, `-base64` and a password manager make.

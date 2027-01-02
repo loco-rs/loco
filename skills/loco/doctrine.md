@@ -181,12 +181,14 @@ possible and Loco took another one.
 | `public/` | `assets/static/` | Choice: all assets are in one folder |
 | `app/views/posts/show.html.erb` | `assets/views/posts/show.html` (Tera); `src/views/` holds the response structs | Choice |
 | `app/views/layouts/application.html.erb` around every page | none: each page that `generate scaffold` or `generate controller` writes is a whole HTML document. Mails do have a layout, `assets/views/layouts/mailer.html.tera` | Choice: Tera has `{% extends %}`, so you can add a layout of your own |
+| `/rails/mailers` finds the previews by itself | `/_loco/mailers`; each preview is registered in `src/app.rs` | Rust: no autoloading |
 | `g controller Posts index` draws `get "posts/index"`; a JSON app has no `/api` | `index`, `show`, `create`, .. have the path of a resource, `GET /posts`; JSON is under `/api` and the plural | Choice: the routes are those a scaffold draws |
 | `lib/tasks/posts.rake`, `rails posts:publish` | `src/tasks/`, `cargo loco task posts:publish` | Choice |
 | `test/controllers`, `test/models` | `tests/requests`, `tests/models` | Choice: `tests/` is where Cargo looks by default; a `path` in `Cargo.toml` could say `test/`. `requests` is RSpec's name |
 | `test/fixtures/posts.yml` | `tests/fixtures/posts.yml` | Choice: the fixtures lie beside the tests that use them; Cargo asks nothing of them |
 | `db/seeds.rb` | `Hooks::seed`, which loads `db/seeds/*.yaml` | Choice |
 | `config/environments/*.rb` and initializers in Ruby | one typed `config/<env>.yaml`; code in `src/initializers/` | Rust has no script to evaluate at boot; YAML is a choice |
+| `config/database.yml` | the `database:` block of `config/<env>.yaml` | Choice: one file per environment |
 | `RAILS_MASTER_KEY`, `config/credentials.yml.enc` | `LOCO_MASTER_KEY`, a credentials file per environment | Choice |
 | **Wiring** | | |
 | Zeitwerk loads a file by its name | a `mod` line, and jobs and tasks listed in `src/app.rs`; the generators write both | Rust |
@@ -201,6 +203,7 @@ possible and Loco took another one.
 | `first` / `first!` | `first()` / `first_or_fail()` | Rust: the same |
 | `where(age: 18..)`, `in: [..]` | `User::filter(User::age.ge(18))`, `.in_list(..)`; in a rule, `in_range` and `when` for `in:` and `if:` | `where` is a Rust keyword. `in_range` and `when` are a choice: `in` and `if` are keywords too, but our macro could have read them |
 | `validates :password, confirmation: true` | `#[validate(confirmation)]` on the field and a `#[transient]` field `<name>_confirmation` | The same |
+| `uniqueness: { case_sensitive: false }` | `#[validate(uniqueness(case_insensitive))]` | Choice of name |
 | `after_create_commit` | `after_commit_on` | Choice |
 | `eager_load(:items).order("items.id").many?` looks at the first two joined rows, and may say `false` when `count` is 4 | `many` and `exactly_one` always agree with `count` | Choice |
 | `transaction { }` inside a transaction joins it; `requires_new: true` | the same for `transaction(..)`; the savepoint is `tx.transaction(..)` | The nesting is Rails'; the spelling is a choice |

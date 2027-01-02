@@ -2052,10 +2052,11 @@ mod tests {
                 let mut message = std::mem::take(&mut kind);
                 message.extend(len.to_be_bytes());
                 message.extend(body);
-                to.write_all(&message).await?;
+                // Counted first: the answer can be back before this task runs again.
                 if sync {
                     self.round_trips.fetch_add(1, SeqCst);
                 }
+                to.write_all(&message).await?;
                 if lose {
                     // The database has done what it was sent; nobody hears of it.
                     tokio::time::sleep(Duration::from_millis(300)).await;

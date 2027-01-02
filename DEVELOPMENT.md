@@ -41,7 +41,7 @@ outside the process say so with an environment variable, and skip themselves wit
 | Variable | What it turns on |
 |---|---|
 | `ORM_PG_URL=postgres://orm:orm@localhost:5432/orm_test` | the PostgreSQL half of the loco-orm, seam and docs tests |
-| `ORM_PG18_URL=...` | the tests of what PostgreSQL 18 added; the server also needs `pg_hint_plan` |
+| `ORM_PG18_URL=...` | the tests of what PostgreSQL 18 added; the server also needs `pg_hint_plan` and `uuid-ossp` |
 | `LOCO_TEST_POSTGRES_URL=postgres://orm:orm@localhost:5432` | the PostgreSQL queue tests on your own server; without it they start a container |
 | `LOCO_TEST_REDIS_SERVER=1` | the Redis tests on a `redis-server` they start themselves; without it they start a container |
 | `LOCO_UI_TESTS=1` | the compiler messages of `loco-rs`, with `--all-features`; with a toolchain other than 1.100 the message tests of every crate then fail instead of being skipped. The `rust-src` component must not be installed: with it the compiler quotes the standard library |

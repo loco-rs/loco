@@ -1765,6 +1765,7 @@ impl Catalog {
                     || (!live.index_names.contains(&i.name)
                         && same(&i.columns, &index.columns)
                         && i.unique == index.unique
+                        && i.collate == index.collate
                         && i.expression.is_none()
                         && index.expression.is_none()
                         && i.where_.as_deref().map(bare) == index.where_.as_deref().map(bare))
@@ -1879,6 +1880,7 @@ impl Catalog {
             }
             index.include.retain(|c| c != removed);
             index.desc.retain(|c| c != removed);
+            index.collate.retain(|(c, _)| c != removed);
             index.opclass.retain(|(c, _)| c != removed);
             index.lengths.retain(|(c, _)| c != removed);
             t.indexes.push(index);
@@ -2112,7 +2114,8 @@ fn rename_column_in_index(index: &mut IndexDef, from: &str, to: &str) {
         index.name = derived_name(index);
     }
     rename_in(&mut index.desc, from, to);
-    for (column, _) in &mut index.lengths {
+    let lengths = index.lengths.iter_mut().map(|(c, _)| c);
+    for column in lengths.chain(index.collate.iter_mut().map(|(c, _)| c)) {
         if column == from {
             to.clone_into(column);
         }

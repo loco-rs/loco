@@ -167,7 +167,14 @@ async fn adapter__test_reset_table_with_non_integer_pk() {
 #[tokio::test]
 async fn adapter__test_disable_referential_integrity() {
     let _g = LOCK.lock().await;
-    for db in dbs().await {
+    // A database of its own: the switch goes over every table, also one another test drops.
+    let mut all = vec![Db::connect("sqlite::memory:").await.unwrap()];
+    all.extend(
+        crate::common::pg_database("truncate")
+            .await
+            .map(|(db, _)| db),
+    );
+    for db in all {
         setup(&db).await;
         raw::execute("DROP TABLE IF EXISTS tr_kids")
             .run()

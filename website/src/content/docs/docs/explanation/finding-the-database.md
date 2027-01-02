@@ -173,6 +173,7 @@ no database in scope: run this inside db.scope(..) or name the database with .on
 In a request that becomes a `500`. The usual causes:
 
 - a `tokio::spawn`ed task: use `loco_rs::spawn` ([§4](#4-tasks-you-spawn-yourself));
+- a closure given to `tokio::task::spawn_blocking`, or a thread of your own: name the database with `.on(&db)` there;
 - a test body that calls model code after `boot_test()`: wrap it in `app.scope(async { .. })`;
 - a standalone binary or example that connects with `Db::connect`: run its work inside `db.scope(..)`, or name the database with `.on(&db)`;
 - a library function that runs before the app has booted: take a `&Db` and use `.on(db)`.

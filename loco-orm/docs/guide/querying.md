@@ -3545,10 +3545,10 @@ nullable columns.
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Product>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<StockLevel>(&db).await?; run(&db).await }
 # use loco_orm::sql::{min, sum};
-# #[model(table_name = "kpi_products")]
+# #[model(table_name = "products")]
 # #[has_many(stock_levels: StockLevel)]
 # pub struct Product { pub id: Id<Product>, pub unit_cost: Decimal, pub reorder_point: i32 }
-# #[model(table_name = "kpi_stock_levels")]
+# #[model(table_name = "stock_levels")]
 # #[belongs_to(product: Product)]
 # pub struct StockLevel { pub id: Id<StockLevel>, pub product_id: Id<Product>, pub on_hand: i32 }
 # async fn run(db: &Db) -> Result<()> {

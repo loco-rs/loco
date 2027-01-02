@@ -1150,6 +1150,8 @@ fn sqlite_default(raw: &str, ty: &DumpType) -> DumpDefault {
     let quoted = text
         .strip_prefix('\'')
         .and_then(|t| t.strip_suffix('\''))
+        // `'a' || 'b'` only starts and ends as one text.
+        .filter(|b| !b.replace("''", "").contains('\''))
         .map(|b| b.replace("''", "'"));
     literal(text, quoted, ty)
 }
@@ -1793,27 +1795,32 @@ fn sqlite_only(sql: &str) -> bool {
     {
         return true;
     }
+    if has_conflict_clause(sql) {
+        return true;
+    }
     let words: Vec<&str> = bare.split_whitespace().collect();
     // `CONSTRAINT <name> PRIMARY KEY` and `UNIQUE`: the DSL gives neither a name. A quoted name is
     // no more in `bare`.
-    let named = words.iter().enumerate().any(|(i, w)| {
+    words.iter().enumerate().any(|(i, w)| {
         w.trim_start_matches(['(', ','])
             .eq_ignore_ascii_case("constraint")
             && words[i + 1..].iter().take(2).any(|w| {
                 let w = w.split('(').next().unwrap_or_default();
                 w.eq_ignore_ascii_case("primary") || w.eq_ignore_ascii_case("unique")
             })
-    });
-    if named {
-        return true;
-    }
-    words.windows(2).any(|w| {
-        w[0].eq_ignore_ascii_case("on")
-            && w[1].len() >= 8
-            && w[1]
-                .get(..8)
-                .is_some_and(|c| c.eq_ignore_ascii_case("conflict"))
     })
+}
+
+/// Whether a constraint of a SQLite `CREATE TABLE` (without comments) has an `ON CONFLICT` clause.
+pub(super) fn has_conflict_clause(sql: &str) -> bool {
+    let bare = bare(sql);
+    let words: Vec<&str> = bare
+        .split(|c: char| !c.is_alphanumeric() && c != '_')
+        .filter(|w| !w.is_empty())
+        .collect();
+    words
+        .windows(2)
+        .any(|w| w[0].eq_ignore_ascii_case("on") && w[1].eq_ignore_ascii_case("conflict"))
 }
 
 /// What of a table or a domain can be written after it, by a statement of its own.

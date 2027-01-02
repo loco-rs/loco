@@ -7,6 +7,8 @@ authors:
   - limpidcrypto
 ---
 
+> This post was written for an early version of Loco, and some of its steps differ on 2.0.
+
 ## Overview
 
 1. Create new SaaS project

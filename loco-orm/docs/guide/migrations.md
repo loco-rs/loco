@@ -264,7 +264,8 @@ an `IndexBuilder`: `.unique()`, `.name(..)`, `.where_("deleted_at IS NULL")` for
 partial index, `.expression("lower(email)")`, `.nulls_not_distinct()`, `.using("gin")`
 and `.concurrently()` ([section 6.3](#63-concurrent-indexes)). `.using` takes a method name; the condition and the expression
 are raw SQL, the index name is quoted. `columns` is anything that implements `Columns`: one
-name, an array, a slice or a vector of names.
+name, an array, a slice or a vector of names. Rails reads `"lower(email)"` there as an
+expression; Loco takes it as a name and refuses it unless there is such a column.
 
 `.desc(column)` sorts that column descending (Rails `order: { column: :desc }`), on
 both databases; the other columns stay ascending. `.length(column, n)` is Rails'
@@ -1205,6 +1206,11 @@ column, index, foreign key or check made by hand) is kept, with its data. Revert
 it rebuilds is described by the earlier migrations and the inverse of each `down`
 operation, so `up` is never called on the way down unless a hand-written `down`
 contains an operation with no inverse.
+
+SQL can say two things of a SQLite table that a rebuild cannot write again: an `ON CONFLICT`
+clause of a constraint, and a primary key with `INTEGER .. DESC` or a `COLLATE` of its own. The
+rebuild of such a table is `Error::Unsupported` and changes nothing; make the new table with
+`execute()`.
 
 SQLite has no unique constraint to add to an existing table: `add_unique_constraint` is
 `Error::Unsupported` there. Use a unique index, `add_index(..).unique()`, on both databases.
