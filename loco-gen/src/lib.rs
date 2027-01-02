@@ -159,7 +159,8 @@ pub enum Component {
     Deployment {
         kind: DeploymentKind,
     },
-    /// OAuth sign-in for one provider (`github`, `google`, or a generic one).
+    /// OAuth sign-in for one provider (`github`, `google`, `anyoauth`, or a
+    /// generic one).
     OAuth {
         /// The provider's name; also its key under `auth.oauth.providers`.
         provider: String,

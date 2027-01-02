@@ -128,17 +128,18 @@ impl Provider {
     /// # Errors
     ///
     /// When the strategy cannot be inferred from `name`, or a generic provider
-    /// lacks an endpoint.
+    /// lacks an endpoint. The `anyoauth` name infers [`OAuthStrategy::AnyOAuth`].
     pub fn resolve(name: &str, config: &OAuthProviderConfig) -> Result<Self, String> {
         let strategy = match config.strategy {
             Some(s) => s,
             None => match name {
                 "github" => OAuthStrategy::Github,
                 "google" => OAuthStrategy::Google,
+                "anyoauth" => OAuthStrategy::AnyOAuth,
                 _ => {
                     return Err(format!(
-                        "auth.oauth.providers.{name}: set `strategy` (github, google or \
-                         generic)"
+                        "auth.oauth.providers.{name}: set `strategy` (github, google, anyoauth \
+                         or generic)"
                     ))
                 }
             },
@@ -189,6 +190,22 @@ impl Provider {
                 pick(
                     &config.userinfo_url,
                     "https://openidconnect.googleapis.com/v1/userinfo".to_string(),
+                ),
+                None,
+            ),
+            OAuthStrategy::AnyOAuth => (
+                vec!["profile".to_string()],
+                pick(
+                    &config.authorize_url,
+                    "https://api.anyoauth.com/authorize".to_string(),
+                ),
+                pick(
+                    &config.token_url,
+                    "https://api.anyoauth.com/v1/token".to_string(),
+                ),
+                pick(
+                    &config.userinfo_url,
+                    "https://api.anyoauth.com/v1/profile".to_string(),
                 ),
                 None,
             ),
@@ -457,6 +474,14 @@ pub fn normalize(
             flag(&profile, "email_verified"),
             text(&profile, &["picture"]),
         ),
+        OAuthStrategy::AnyOAuth => (
+            text(&profile, &["subject"]),
+            text(&profile, &["username"]),
+            text(&profile, &["name"]),
+            text(&profile, &["email"]),
+            flag(&profile, "emailVerified"),
+            text(&profile, &["avatarUrl"]),
+        ),
         OAuthStrategy::Generic => (
             text(&profile, &["sub", "id", "user_id"]),
             text(
@@ -534,6 +559,37 @@ mod tests {
     fn presets_resolve() {
         assert_debug_snapshot!(Provider::resolve("github", &config(None)).unwrap());
         assert_debug_snapshot!(Provider::resolve("google", &config(None)).unwrap());
+        assert_debug_snapshot!(Provider::resolve("anyoauth", &config(None)).unwrap());
+    }
+
+    #[test]
+    fn anyoauth_preset_endpoints_and_optional_provider_param() {
+        let mut c = config(None);
+        c.authorize_params
+            .insert("provider".to_string(), "github".to_string());
+        let p = Provider::resolve("anyoauth", &c).unwrap();
+        assert_eq!(p.strategy, OAuthStrategy::AnyOAuth);
+        assert_eq!(p.scopes, vec!["profile"]);
+        assert_eq!(p.authorize_url, "https://api.anyoauth.com/authorize");
+        assert_eq!(p.token_url, "https://api.anyoauth.com/v1/token");
+        assert_eq!(p.userinfo_url, "https://api.anyoauth.com/v1/profile");
+        assert_eq!(p.emails_url, None);
+        assert!(p.pkce);
+        assert_eq!(p.token_auth, OAuthTokenAuth::Post);
+        let url = p
+            .authorize_url(
+                "http://localhost:5150/auth/anyoauth/callback",
+                "st",
+                Some("ch"),
+            )
+            .unwrap();
+        assert!(url.starts_with("https://api.anyoauth.com/authorize?"));
+        assert!(url.contains("scope=profile"));
+        assert!(url.contains("code_challenge=ch&code_challenge_method=S256"));
+        assert!(url.contains("provider=github"));
+        // An explicit strategy works under any configured name.
+        let named = Provider::resolve("acme", &config(Some(OAuthStrategy::AnyOAuth))).unwrap();
+        assert_eq!(named.userinfo_url, "https://api.anyoauth.com/v1/profile");
     }
 
     #[test]
@@ -676,6 +732,30 @@ mod tests {
             "email_verified": true, "picture": "https://lh3.example/photo.jpg"
         });
         assert_debug_snapshot!(normalize(&p, profile, None, tokens(), now()).unwrap());
+    }
+
+    #[test]
+    fn normalizes_anyoauth() {
+        let p = Provider::resolve("anyoauth", &config(None)).unwrap();
+        let profile = json!({
+            "subject": "usr_123",
+            "provider": "github",
+            "providerSubject": "583231",
+            "name": "The Octocat",
+            "username": "octocat",
+            "email": "octocat@example.com",
+            "emailVerified": true,
+            "avatarUrl": "https://avatars.githubusercontent.com/u/583231"
+        });
+        assert_debug_snapshot!(normalize(&p, profile, None, tokens(), now()).unwrap());
+    }
+
+    #[test]
+    fn anyoauth_profile_without_subject_is_an_error() {
+        let p = Provider::resolve("anyoauth", &config(None)).unwrap();
+        let err = normalize(&p, json!({"username": "nobody"}), None, tokens(), now()).unwrap_err();
+        assert!(err.contains("anyoauth"), "{err}");
+        assert!(err.contains("account id"), "{err}");
     }
 
     #[test]

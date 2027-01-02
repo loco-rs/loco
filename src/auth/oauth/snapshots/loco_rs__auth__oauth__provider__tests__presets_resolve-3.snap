@@ -1,0 +1,21 @@
+---
+source: src/auth/oauth/provider.rs
+expression: "Provider::resolve(\"anyoauth\", &config(None)).unwrap()"
+---
+Provider {
+    name: "anyoauth",
+    strategy: AnyOAuth,
+    client_id: "cid",
+    client_secret: "[redacted]",
+    scopes: [
+        "profile",
+    ],
+    authorize_url: "https://api.anyoauth.com/authorize",
+    token_url: "https://api.anyoauth.com/v1/token",
+    userinfo_url: "https://api.anyoauth.com/v1/profile",
+    emails_url: None,
+    redirect_uri: None,
+    authorize_params: {},
+    pkce: true,
+    token_auth: Post,
+}

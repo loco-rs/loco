@@ -77,6 +77,11 @@ auth:
         client_secret: <%= get_env(name="GOOGLE_CLIENT_SECRET") %>
         authorize_params:
           prompt: select_account
+      anyoauth:
+        client_id: <%= get_env(name="ANYOAUTH_CLIENT_ID") %>
+        client_secret: <%= get_env(name="ANYOAUTH_CLIENT_SECRET") %>
+        authorize_params:
+          provider: github   # optional: let AnyOAuth pick the upstream provider
       okta:
         strategy: generic
         client_id: <%= get_env(name="OKTA_CLIENT_ID") %>
@@ -86,17 +91,17 @@ auth:
         userinfo_url: https://acme.okta.com/oauth2/v1/userinfo
 ```
 
-A provider named `github` or `google` uses that preset. Any other name needs `strategy: github | google | generic`. Every URL a preset fills in can be overridden:
+A provider named `github`, `google` or `anyoauth` uses that preset. Any other name needs `strategy: github | google | anyoauth | generic`. Every URL a preset fills in can be overridden:
 
 | Key | Default |
 |---|---|
-| `authorize_url` | GitHub `{base_url}/login/oauth/authorize`, Google `https://accounts.google.com/o/oauth2/v2/auth` |
-| `token_url` | GitHub `{base_url}/login/oauth/access_token`, Google `https://oauth2.googleapis.com/token` |
-| `userinfo_url` | GitHub `{api_url}/user`, Google `https://openidconnect.googleapis.com/v1/userinfo` |
+| `authorize_url` | GitHub `{base_url}/login/oauth/authorize`, Google `https://accounts.google.com/o/oauth2/v2/auth`, AnyOAuth `https://api.anyoauth.com/authorize` |
+| `token_url` | GitHub `{base_url}/login/oauth/access_token`, Google `https://oauth2.googleapis.com/token`, AnyOAuth `https://api.anyoauth.com/v1/token` |
+| `userinfo_url` | GitHub `{api_url}/user`, Google `https://openidconnect.googleapis.com/v1/userinfo`, AnyOAuth `https://api.anyoauth.com/v1/profile` |
 | `emails_url` | GitHub `{api_url}/user/emails` |
 | `base_url` / `api_url` | GitHub only: `https://github.com` / `https://api.github.com`. Set `base_url` alone for GitHub Enterprise; `api_url` then defaults to `{base_url}/api/v3`. |
 | `redirect_uri` | `{auth.oauth.base_url}{mount path}/{provider}/callback` |
-| `scopes` | GitHub `[read:user, user:email]`, others `[openid, email, profile]` |
+| `scopes` | GitHub `[read:user, user:email]`, AnyOAuth `[profile]`, others `[openid, email, profile]` |
 | `pkce` | `true` (S256). Providers without PKCE support ignore it. |
 | `token_auth` | `post` (credentials in the form); `basic` for HTTP Basic |
 
