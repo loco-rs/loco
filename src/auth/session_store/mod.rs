@@ -431,6 +431,20 @@ pub async fn of(ctx: &AppContext) -> Result<Arc<SessionStore>> {
     Ok(store)
 }
 
+/// Creates the tables of the `database` store when `ctx` is configured with it. `cargo loco db
+/// prepare` and `db migrate` call it, for an app whose database user may not create tables.
+///
+/// # Errors
+///
+/// When the tables cannot be created.
+#[cfg(loco_db)]
+pub(crate) async fn set_up(ctx: &AppContext) -> Result<()> {
+    if session_config(&ctx.config).is_some_and(|s| s.store == SessionStoreKind::Database) {
+        db::Database::init(ctx.db.clone()).await?;
+    }
+    Ok(())
+}
+
 /// Whether `ctx` is configured with a server-side session store.
 #[must_use]
 pub fn is_server_side(ctx: &AppContext) -> bool {
@@ -439,8 +453,7 @@ pub fn is_server_side(ctx: &AppContext) -> bool {
 
 /// Rejects configurations that cannot work.
 ///
-/// Checked at boot; the store itself is only built (and its tables created) on
-/// first use, so commands that never touch a session do not need the database
+/// Checked at boot; the store itself is only built on first use, so commands that never touch a session do not need the database
 /// or Redis for it.
 ///
 /// # Errors

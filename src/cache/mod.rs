@@ -161,7 +161,14 @@ pub(crate) async fn create_cache_provider_with_clock(
 #[doc(hidden)]
 pub async fn converge(ctx: &crate::app::AppContext) -> crate::Result<()> {
     if matches!(ctx.config.cache, config::CacheConfig::Database(_)) {
-        ctx.cache.ping().await?;
+        ctx.cache.ping().await.map_err(|err| {
+            crate::Error::coded(
+                "cache_table",
+                format!("the database cache cannot use its table `loco_cache`: {err}"),
+                "if the app's database user may not create tables, run `db prepare --write` first \
+                 as one that may",
+            )
+        })?;
     }
     Ok(())
 }

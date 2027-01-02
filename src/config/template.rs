@@ -203,7 +203,11 @@ fn values(content: &str) -> Vec<Range<usize>> {
         if open == "{#" || (open == OPEN && body.starts_with('#')) {
             found.extend(lines_of(content, start + usize::from(open == OPEN)..end));
         } else {
-            for string in strings(body).into_iter().chain(bare_arguments(body)) {
+            for string in strings(body)
+                .into_iter()
+                .chain(bare_arguments(body))
+                .chain(bare_secrets(body))
+            {
                 found.extend(lines_of(content, start + string.start..start + string.end));
             }
         }
@@ -298,6 +302,27 @@ fn bare_arguments(body: &str) -> Vec<Range<usize>> {
         if start < end && !body[end..].starts_with('(') {
             out.push(start..end);
         }
+    }
+    out
+}
+
+/// The long words with a digit in the `body` of a tag that are in no quotes: a secret that was pasted
+/// without them.
+fn bare_secrets(body: &str) -> Vec<Range<usize>> {
+    let in_word = |c: char| c.is_ascii_alphanumeric() || "_-+/".contains(c);
+    let mut out = Vec::new();
+    let mut at = 0;
+    while let Some(start) = body[at..].find(in_word) {
+        let start = at + start;
+        let end = body[start..]
+            .find(|c| !in_word(c))
+            .map_or(body.len(), |end| start + end);
+        let word = &body[start..end];
+        let quoted = body[..start].ends_with(['"', '\'', '`']);
+        if !quoted && word.len() >= 16 && word.contains(|c: char| c.is_ascii_digit()) {
+            out.push(start..end);
+        }
+        at = end;
     }
     out
 }
@@ -709,6 +734,9 @@ database:
             r#"secret: <%= get_env(name="LOCO_TPL_NOPE", default="Hidden-Value") | int %>"#,
             r#"secret: <%= getenv(name="SESSION_SECRET", default=HiddenValue) %>"#,
             r#"secret: <%= get_env(name="LOCO_TPL_NOPE", default=HiddenValue) %>"#,
+            "secret: <%= Hidden4f5e6d7c8b9a0f1e2d3c4b5a69788796a5b4c3d2e1f0 %>",
+            "secret: <%= 4f5e6d7c8b9a0f1e2d3c4b5aHidden69788796a5b4c3d2e1f0 %>",
+            "secret: <%= Hidden/4f5e6d7c8b9a+0f1e2d3c4b5a69788796a5b4c3d2== %>",
             r#"secret: <%= nofn() %> # was Hidden-Value"#,
             r#"secret: <%= nofn() %><%# was Hidden-Value %>"#,
             r#"secret: Hidden-Value<%= nofn() %>"#,

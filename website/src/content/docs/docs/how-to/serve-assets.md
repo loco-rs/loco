@@ -14,7 +14,7 @@ This assumes a working app. For the full knob table, see the `static` and `spa` 
 ```
 assets/
 ├── static/
-│   ├── image.png
+│   ├── logo.png
 │   └── 404.html
 └── views/
 ```
@@ -48,7 +48,7 @@ server:
 Reference the served files from HTML/templates as normal:
 
 ```html
-<img src="/static/image.png" />
+<img src="/static/logo.png" />
 ```
 
 ## 3. Disable the welcome-screen fallback if it's shadowing your assets
@@ -168,7 +168,7 @@ Without it the build looks in the directory that holds `target/`, so an older ap
 [loco-core x.y.z] Discovered directories for assets:
 [loco-core x.y.z]   - /path/to/app/assets/static
 [loco-core x.y.z]   - /path/to/app/assets/views
-[loco-core x.y.z] Found asset: /path/to/app/assets/static/image.png -> /static/image.png
+[loco-core x.y.z] Found asset: /path/to/app/assets/static/logo.png -> /static/logo.png
 [loco-core x.y.z] Found 13 asset files
 [loco-core x.y.z] Generated code for 6 static assets and 7 templates
 ```
@@ -178,7 +178,7 @@ Trade-offs: the binary grows by roughly the size of `assets/`, and any asset cha
 ## Verify
 
 ```sh
-curl -I localhost:5150/static/image.png    # 200, correct Content-Type
+curl -I localhost:5150/static/logo.png     # 200, correct Content-Type
 curl -I localhost:5150/static/does-not-exist.png   # 404, with the `fallback` page
 curl -I localhost:5150/app/posts/42        # spa: 200, text/html, Cache-Control: no-cache
 ```

@@ -78,6 +78,11 @@ async fn create_tables<E: Primary>(conn: &E) -> Result<()> {
             [],
         )
         .await?;
+        // A role that cannot create tables is refused `IF NOT EXISTS` too. All of them are made in
+        // one transaction, so the last one stands for the rest.
+        if own::pg_relation_exists(conn, "loco_remember_tokens_user_key_idx").await? {
+            return Ok(());
+        }
     }
     for ddl in [
         "CREATE TABLE IF NOT EXISTS loco_sessions (id_hash VARCHAR(64) PRIMARY KEY, user_key \

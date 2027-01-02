@@ -469,7 +469,7 @@ These work in 2.x and are removed in 3.0:
 - Routes: `path(..)` with a value of the wrong kind or count for its route, or a `Path<Struct>` with a field that is not a `{param}` of the route, is found when the link is built or the request arrives, not when the app starts.
 - Attachment URLs do not expire, as in Rails. No `Content-Security-Policy` is sent until you configure one, and HSTS is also sent over plain HTTP.
 - A page that spends its time in the database gains little over Rails: with many clients and the database on the same machine, an index of posts with their authors was only slightly faster than in Rails.
-- On PostgreSQL, with more tasks than connections in the pool (32 tasks on four cores), the slowest 1% of reads took longer than with plain `sqlx`: in the repository's own benchmark usually 1.4 to 1.9 times as long, to find one row or to list 100, and up to about 2.5 times in single runs.
+- On PostgreSQL, with more tasks than connections in the pool (32 tasks on four cores), the slowest 1% of reads took longer than with plain `sqlx`: in the repository's own benchmark about 1.8 times as long to find one row and about 1.4 times to list 100, as the median of 41 runs. Single runs vary a lot, and some were far above that.
 - Memory: an idle app uses a little more than on 1.4; built with the `deploy` profile it uses less. A burst of sign-ins takes more for some seconds, which is what hashing a password safely costs.
 - On SQLite a short read runs on the thread that asks for it, without giving way to other tasks. Tasks that do nothing but short reads in a loop, one on every worker thread, hold up timers and other tasks; call `tokio::task::yield_now().await` in such a loop.
 - `let _post = post.publish();`, where `publish` is your own `async fn` and `.await` is missing, does nothing and no tool reports it. The compiler, clippy or the log reports the other forms of this mistake.
@@ -711,9 +711,9 @@ subcommand.
   store keeps the data on the server and puts only a signed random id in the
   cookie, so `session.clear()` really ends a session and
   `auth::session_store::sign_out_everywhere` ends all of a user's. The
-  `database` store creates `loco_sessions` and `loco_remember_tokens` itself
-  on first use and stores only a SHA-256 of the id (`with-db`; Postgres and
-  SQLite); `redis` needs `cache_redis`. A server-side session lives
+  `database` store keeps them in `loco_sessions` and `loco_remember_tokens`,
+  which `db prepare` or the first use creates, and stores only a SHA-256 of
+  the id (`with-db`; Postgres and SQLite); `redis` needs `cache_redis`. A server-side session lives
   `auth.session.ttl` (default one day, sliding) and its cookie has no
   `Max-Age`; `max_age` applies to the cookie store only. Writes to an
   existing session never recreate it, so a request in flight cannot undo a

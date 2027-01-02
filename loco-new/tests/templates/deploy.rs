@@ -96,7 +96,7 @@ fn deploy_files(
             )
     );
     assert_eq!(
-        entrypoint.contains("if [ \"${DB_AUTO_MIGRATE:-true}\" != \"false\" ]; then\n"),
+        entrypoint.contains("  false|False|FALSE) ;;\n"),
         db != DBOption::None
     );
     assert!(read(&generator, ".dockerignore").contains("config/credentials/*.key"));

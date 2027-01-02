@@ -8,7 +8,7 @@ edition = "2024"
 # step with it by hand — the `msrv` CI job checks both against the root value.
 rust-version = "1.95"
 description = "Loco new app generator"
-license = "Apache-2.0"
+license = "Apache-2.0 AND MIT"
 homepage = "https://loco.rs/"
 documentation = "https://docs.rs/loco"
 # Without this, the crates.io page for the binary most users install has no

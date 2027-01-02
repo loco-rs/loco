@@ -47,7 +47,7 @@ cache:
 
 ### The database cache
 
-`kind: Database` is Loco's version of Rails' Solid Cache. It stores entries in the `loco_cache` table of `ctx.db`, so it works on Postgres and SQLite, is shared by every process that uses the database, and survives restarts. Loco creates the table with `CREATE TABLE IF NOT EXISTS` when the app boots, or on first use if it is missing then, so there is no migration to write.
+`kind: Database` is Loco's version of Rails' Solid Cache. It stores entries in the `loco_cache` table of `ctx.db`, so it works on Postgres and SQLite, is shared by every process that uses the database, and survives restarts. Loco creates the table if it is missing, in `cargo loco db prepare` and `db migrate`, when the app boots, and on first use, so there is no migration to write.
 
 - An entry past its TTL counts as missing as soon as it expires. Expired rows are physically deleted in batches: every `sweep_every` writes, up to `sweep_batch` rows go.
 - It is a database table, so a read costs a query. Use `InMem` for values you read on every request and `Database` for the shared, durable ones.

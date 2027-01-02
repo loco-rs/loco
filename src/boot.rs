@@ -649,15 +649,19 @@ async fn run_db_in(hooks: AnyApp, app_context: &AppContext, cmd: RunDbCommand) -
         .await
 }
 
-/// Creates the queue's tables, so that jobs can be enqueued before a worker has
-/// started.
+/// Creates the tables of the queue, the database cache and the database session store, when the app
+/// has them: jobs can then be enqueued before a worker has started, and the app can run as a
+/// database user who may not create tables.
 #[cfg(loco_db)]
-async fn set_up_queue(app_context: &AppContext) -> Result<()> {
+async fn set_up_tables(app_context: &AppContext) -> Result<()> {
     if let Some(queue) = &app_context.queue_provider {
         let set_up = queue.setup().await;
         set_up.map_err(|err| db::explain_queue_refusal(err, &app_context.config))?;
         db::mark_queue_database(&app_context.config, &app_context.environment).await;
     }
+    cache::converge(app_context).await?;
+    #[cfg(feature = "auth")]
+    crate::auth::session_store::set_up(app_context).await?;
     Ok(())
 }
 
@@ -672,7 +676,7 @@ async fn prepare_database(hooks: AnyApp, app_context: &AppContext) -> Result<()>
         say!("Loaded the schema from `Hooks::schema`");
     }
     // The seeds can enqueue jobs.
-    set_up_queue(app_context).await?;
+    set_up_tables(app_context).await?;
     if prepared.first {
         let seeds = Path::new(SEED_DIR);
         refuse_old_seeds(Path::new(""), seeds)?;
@@ -692,7 +696,7 @@ async fn after_migrating(
     migrator: &loco_orm::migrate::Migrator<'_>,
 ) -> Result<()> {
     db::say_unconverted_values(migrator).await?;
-    set_up_queue(app_context).await?;
+    set_up_tables(app_context).await?;
     crate::doctor::warn_of_schema(hooks, &app_context.db).await;
     Ok(())
 }
@@ -796,7 +800,7 @@ async fn run_seeds(
             db::check_environment(&app_context.db, &app_context.environment).await?;
             let runs = db::cli_runs(hooks, &app_context.db);
             runs.finish(runs.migrator.reset()).await?;
-            set_up_queue(app_context).await?;
+            set_up_tables(app_context).await?;
         }
         db::refuse_old(hooks, &app_context.db).await?;
         hooks.seed(app_context, from).await?;
@@ -854,7 +858,7 @@ async fn run_db_scoped(hooks: AnyApp, app_context: &AppContext, cmd: RunDbComman
             db::check_environment(&app_context.db, &app_context.environment).await?;
             let runs = db::cli_runs(hooks, &app_context.db);
             runs.finish(runs.migrator.reset()).await?;
-            set_up_queue(app_context).await?;
+            set_up_tables(app_context).await?;
         }
         RunDbCommand::Version => {
             let db = db::to_ask(app_context).await?;
@@ -932,7 +936,7 @@ async fn reset_and_seed(hooks: AnyApp, app_context: &AppContext) -> Result<()> {
     db::check_environment(&app_context.db, &app_context.environment).await?;
     let runs = db::cli_runs(hooks, &app_context.db);
     runs.finish(runs.migrator.reset()).await?;
-    set_up_queue(app_context).await?;
+    set_up_tables(app_context).await?;
     unless_no_seeds(hooks.seed(app_context, seeds).await, seeds)?;
     crate::attachments::finish_deletes().await;
     Ok(())
@@ -958,7 +962,7 @@ async fn load_schema(hooks: AnyApp, app_context: &AppContext) -> Result<()> {
     if let Some(message) = db::unapplied_migrations_of(hooks, &app_context.db).await? {
         say!("Warning: the schema is older than the code. {message}");
     }
-    set_up_queue(app_context).await
+    set_up_tables(app_context).await
 }
 
 /// Initializes the application context by loading configuration and

@@ -11,7 +11,7 @@ use std::{collections::BTreeSet, fs, path::Path};
 #[cfg(feature = "auth")]
 use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine as _};
 
-use super::{template, AuthStrategy, Config};
+use super::{template, AuthStrategy, CacheConfig, Config};
 use crate::{
     controller::middleware::{
         content_security_policy, host_authorization, limit_payload::DefaultBodyLimitKind,
@@ -238,6 +238,14 @@ pub fn warnings(config: &Config) -> Vec<String> {
         warnings.push(
             "a browser sends the session cookie over plain HTTP too, where others can read it: \
              `auth.session.secure` is `false`. Remove that line."
+                .to_string(),
+        );
+    }
+    if config.auth.is_some() && matches!(config.cache, CacheConfig::Null) {
+        warnings.push(
+            "a password can be guessed without a limit: rate limits count in the cache, and \
+             `cache` is missing or has `kind: Null`. Set `cache.kind` to one that every instance \
+             shares, such as `Database`."
                 .to_string(),
         );
     }
@@ -873,6 +881,17 @@ mod tests {
                 .iter()
                 .all(|text| text.contains("auth.session.secure")));
         }
+    }
+
+    #[test]
+    fn a_rate_limit_that_counts_nothing_is_a_warning() {
+        let mut config = config(Some(RANDOM), None);
+        config.cache = CacheConfig::Null;
+        let found = warnings(&config);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains("`cache` is missing"), "{found:?}");
+        config.auth = None;
+        assert_eq!(warnings(&config), [""; 0]);
     }
 
     #[rstest]

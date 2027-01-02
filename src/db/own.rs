@@ -15,7 +15,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use loco_orm::{raw, Current, Db, Executor, Role};
+use loco_orm::{raw, Current, Db, Executor, Primary, Role};
 
 /// Writes the async methods of an `#[async_trait]` trait that run a statement, each as a call of
 /// the function that has its body: `fn get['a](key: &'a str) -> T = get_boxed;`, with one lifetime
@@ -40,6 +40,17 @@ macro_rules! boxed_methods {
     )*};
 }
 pub(crate) use boxed_methods;
+
+/// Whether PostgreSQL has the table or index `name` on its search path.
+pub async fn pg_relation_exists<E: Primary>(conn: &E, name: &str) -> loco_orm::Result<bool> {
+    let (there,) = raw::query::<(bool,)>("SELECT to_regclass(?) IS NOT NULL")
+        .portable()
+        .bind(name)
+        .one()
+        .on(conn)
+        .await?;
+    Ok(there)
+}
 
 /// Whether the current task is inside a transaction block on `db`'s pool, so
 /// that `.on(&db)` joins it. A task in no scope at all is not.

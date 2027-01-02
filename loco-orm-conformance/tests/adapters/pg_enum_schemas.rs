@@ -55,12 +55,15 @@ async fn dump_on_path(db: &Db) -> String {
 
 /// `with_test_schema`: a pool whose connections search `xh_test_schema, public`.
 async fn test_schema_db() -> Db {
+    db_on_path(&["xh_test_schema", "public"]).await
+}
+
+/// A pool whose connections search `path`. The path that a migration sets ends with the migration.
+async fn db_on_path(path: &[&str]) -> Db {
     let url = std::env::var("ORM_PG_URL").unwrap_or_default();
-    Db::connect_with(
-        loco_orm::ConnectOptions::new(&url).schema_search_path(&["xh_test_schema", "public"]),
-    )
-    .await
-    .unwrap_or_else(|e| panic!("connect: {e}"))
+    Db::connect_with(loco_orm::ConnectOptions::new(&url).schema_search_path(path))
+        .await
+        .unwrap_or_else(|e| panic!("connect: {e}"))
 }
 
 fn scratch() -> String {
@@ -181,7 +184,7 @@ async fn adapters__postgresql__enum__test_schema_load() {
     check(
         "L172",
         &column_is(
-            m.db(),
+            &db_on_path(&[&scratch(), "public"]).await,
             "public.postgresql_enums",
             "best_color",
             "color",
@@ -217,7 +220,7 @@ async fn adapters__postgresql__enum__test_schema_load_scoped_to_schemas() {
     check(
         "L289",
         &column_is(
-            m.db(),
+            &db_on_path(&["xh_test_schema", &scratch()]).await,
             "postgresql_enums_in_test_schema",
             "current_mood",
             "mood_in_test_schema",

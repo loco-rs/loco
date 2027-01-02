@@ -186,7 +186,14 @@ impl Database {
         Ok(())
     }
 
+    /// PostgreSQL refuses `CREATE TABLE IF NOT EXISTS` to a role that cannot create tables, even
+    /// when the table is there, so it is asked first. The index is made last and stands for both.
     async fn create_table(&self) -> loco_orm::Result<()> {
+        if self.is_postgres()
+            && own::pg_relation_exists(&self.db, &format!("idx_{TABLE}_expires_at")).await?
+        {
+            return Ok(());
+        }
         let blob = if self.is_postgres() { "BYTEA" } else { "BLOB" };
         raw::execute(&format!(
             "CREATE TABLE IF NOT EXISTS {TABLE} (\"key\" TEXT PRIMARY KEY NOT NULL, \

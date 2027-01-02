@@ -567,7 +567,7 @@ schema.foreign_table_exists("foreign_professors").await?;   // true
 
 ## 219. PostgreSQL enum type DDL
 
-`create_enum`, `drop_enum` and `rename_enum_value` are reversible migration steps, and the type name may carry a schema. `drop_enum_if_exists` does nothing when the type is gone; plain `drop_enum` of a missing type is an error. An empty value list is allowed. On SQLite no enum type exists, so these steps send nothing.
+`create_enum`, `drop_enum` and `rename_enum_value` are reversible migration steps, and the type name may carry a schema. `drop_enum_if_exists` does nothing when the type is gone; plain `drop_enum` of a missing type is an error. An empty value list is allowed. On SQLite no enum type exists, so these steps send nothing. The one exception is `rename_enum_value` of a type that a column uses: it is an error there, because the column's rows and its check would keep the old value.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};

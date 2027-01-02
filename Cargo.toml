@@ -12,7 +12,7 @@ edition = "2024"
 # MSRV floor: rustc 1.95 (tokio 1.55 with `parking_lot`, rustyline 19).
 # Edition 2024 needs rustc >= 1.85, satisfied by the 1.95 floor above.
 rust-version = "1.95"
-license = "Apache-2.0"
+license = "Apache-2.0 AND MIT"
 
 [package]
 name = "loco-rs"

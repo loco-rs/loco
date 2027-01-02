@@ -13,9 +13,10 @@ fi
 # it is recorded in log/audit.jsonl. Mount a volume on log/ to keep that file.
 {%- if settings.db %}
 # With `DB_AUTO_MIGRATE=false` you migrate as a separate release step.
-if [ "${DB_AUTO_MIGRATE:-true}" != "false" ]; then
-  LOCO_ACTOR="${LOCO_ACTOR:-docker-entrypoint}" ./bin/{{settings.module_name}}-cli db prepare --write
-fi
+case "${DB_AUTO_MIGRATE:-true}" in
+  false|False|FALSE) ;;
+  *) LOCO_ACTOR="${LOCO_ACTOR:-docker-entrypoint}" ./bin/{{settings.module_name}}-cli db prepare --write ;;
+esac
 {%- else %}
 LOCO_ACTOR="${LOCO_ACTOR:-docker-entrypoint}" ./bin/{{settings.module_name}}-cli db prepare --write
 {%- endif %}

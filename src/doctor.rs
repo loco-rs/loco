@@ -1335,6 +1335,8 @@ database:
   auto_migrate: true
   dangerously_truncate: false
   dangerously_recreate: false
+cache:
+  kind: InMem
 auth:
   session:
     secret: a-long-random-production-secret-0123456789abcdef

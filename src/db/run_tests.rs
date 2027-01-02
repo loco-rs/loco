@@ -525,6 +525,64 @@ async fn a_user_who_may_not_migrate_is_told_what_to_grant() {
     .await;
 }
 
+/// PostgreSQL refuses `CREATE TABLE IF NOT EXISTS` to this user even for a table that is there.
+#[cfg(feature = "auth")]
+#[tokio::test]
+async fn the_tables_that_prepare_made_serve_a_user_who_may_create_none() {
+    use crate::{
+        auth::session_store,
+        boot::{run_db, RunDbCommand},
+        config::{Auth, CacheConfig, SessionConfig, SessionStoreKind},
+    };
+
+    async fn context(db: &Db) -> AppContext {
+        let mut ctx = get_app_context().await;
+        ctx.queue_provider = None;
+        ctx.db = db.clone();
+        ctx.config.cache = CacheConfig::Database(Default::default());
+        ctx.config.auth = Some(Auth {
+            session: Some(SessionConfig {
+                store: SessionStoreKind::Database,
+                secret: Some("a-fixed-test-secret-for-the-session-store".to_string()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+        ctx.cache = crate::cache::create_cache_provider_with_db(&ctx.config, &ctx.db)
+            .await
+            .unwrap();
+        ctx
+    }
+
+    as_a_user_without_rights("no_tables", async |db, admin, role, _| {
+        let refused = crate::cache::converge(&context(db).await).await;
+        let refused = refused.unwrap_err().to_string();
+        assert!(refused.contains("`loco_cache`"), "{refused}");
+        assert!(refused.contains("permission denied"), "{refused}");
+
+        let owner = context(admin).await;
+        run_db::<crate::tests_cfg::db::AppHook>(&owner, RunDbCommand::Migrate)
+            .await
+            .unwrap();
+        sql(
+            admin,
+            &format!(
+                "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {role}"
+            ),
+        )
+        .await;
+
+        let limited = context(db).await;
+        crate::cache::converge(&limited).await.unwrap();
+        limited.cache.insert("key", &"value").await.unwrap();
+        let kept: Option<String> = limited.cache.get("key").await.unwrap();
+        assert_eq!(kept.as_deref(), Some("value"));
+        let sessions = session_store::of(&limited).await.unwrap();
+        assert_eq!(sessions.revoke_user("nobody").await.unwrap(), 0);
+    })
+    .await;
+}
+
 #[test]
 fn a_refused_queue_database_is_named_with_its_user() {
     let mut config = test_config();
