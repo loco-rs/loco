@@ -178,7 +178,7 @@ With `--json`: `output` (array)
 
 ## `cargo loco db migrations repair`
 
-Clear a migration that stopped half way, dropping an invalid index it left. Without a flag, only when nothing it did is in the database
+Clear a migration that stopped half way, dropping an invalid index it left. Without a flag, only when nothing it did is in the database. When none stopped, `--applied` records the new name of a migration that was renamed after it ran
 
 - `--applied`: Record it as applied: you did the rest of it by hand
 - `--reverted`: Record it as not applied: you undid what it did

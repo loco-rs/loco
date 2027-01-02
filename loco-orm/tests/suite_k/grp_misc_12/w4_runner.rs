@@ -267,7 +267,7 @@ async fn up_only_and_up_down() {
 
         let migrations = Migrations::new().add(1, "authors", F(authors)).add(
             2,
-            "explicit",
+            "up_only",
             UpDown(
                 |s| s.execute("INSERT INTO authors (name) VALUES ('seed')"),
                 |s| s.execute("DELETE FROM authors WHERE name = 'seed'"),

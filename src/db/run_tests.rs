@@ -843,3 +843,71 @@ async fn a_database_of_another_environment_is_not_emptied() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn a_version_given_to_another_migration_is_refused_until_it_is_settled() {
+    on_both(async |db| {
+        up(db, two()).await.unwrap();
+        let swapped = || {
+            Migrations::new()
+                .add(1, "posts", Posts)
+                .add(2, "another", Broken)
+        };
+        let migrator = Migrator::new(db, swapped());
+        for refused in [
+            up(db, swapped()).await.unwrap_err().to_string(),
+            rollback(db, swapped(), Some(1))
+                .await
+                .unwrap_err()
+                .to_string(),
+            repair(db, swapped(), None).await.unwrap_err().to_string(),
+            migrator.check_pending().await.unwrap_err().to_string(),
+            migrator
+                .run(2, Direction::Up)
+                .await
+                .unwrap_err()
+                .to_string(),
+            unapplied_line(&migrator.status().await.unwrap()).unwrap(),
+        ] {
+            assert!(
+                refused.contains(
+                    "migration 2 was applied as `title_index`, and the code has `another`"
+                ),
+                "{refused}"
+            );
+        }
+        // The one below it is not concerned.
+        assert!(migrator.up_to(1).await.unwrap().is_empty());
+
+        let lines = repair(db, swapped(), Some(Mark::Applied)).await.unwrap();
+        assert_eq!(
+            lines,
+            ["Recorded migration 2 another as applied; it was recorded as title_index"]
+        );
+        up(db, swapped()).await.unwrap();
+        assert!(migrator
+            .status()
+            .await
+            .unwrap()
+            .iter()
+            .all(|s| s.reused.is_none()));
+        assert_eq!(
+            repair(db, swapped(), Some(Mark::Applied)).await.unwrap(),
+            ["Nothing to repair: no migration is recorded as stopped half way"]
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_recorded_name_that_differs_in_spelling_or_is_missing_is_the_same_migration() {
+    on_both(async |db| {
+        up(db, two()).await.unwrap();
+        for name in ["TitleIndex", ""] {
+            let set = format!("UPDATE schema_migrations SET name = '{name}' WHERE version = 2");
+            sql(db, &set).await;
+            up(db, two()).await.unwrap();
+        }
+    })
+    .await;
+}

@@ -1157,7 +1157,8 @@ fn sqlite_default(raw: &str, ty: &DumpType) -> DumpDefault {
 }
 
 /// A catalog column as the dump words it: the DSL's type names and defaults, the SQLite
-/// quirks (a primary key is never null; a generated column carries no default).
+/// quirks (only an `INTEGER PRIMARY KEY` is never null there unless it says so; a generated column
+/// carries no default).
 fn lower_column(c: &DbColumn, pg: bool, sole_key: bool, enums: &[String]) -> DumpColumn {
     let mut ty = if pg {
         pg_type(&c.sql_type, enums)
@@ -1192,9 +1193,10 @@ fn lower_column(c: &DbColumn, pg: bool, sole_key: bool, enums: &[String]) -> Dum
             }
         })
     };
+    let rowid = sole_key && c.sql_type.eq_ignore_ascii_case("integer");
     DumpColumn {
         name: c.name.clone(),
-        null: c.null && !c.primary_key,
+        null: c.null && !(c.primary_key && (pg || rowid)),
         primary_key: c.primary_key,
         identity: c.identity,
         serial: c.serial,
@@ -1405,7 +1407,8 @@ impl DumpColumn {
         // A key of several columns is the table's (`t.primary_key([..])`).
         if self.primary_key && sole_key {
             call.push_str(".primary_key()");
-        } else if self.null {
+        }
+        if self.null {
             call.push_str(".null()");
         }
         if unique {

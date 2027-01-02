@@ -84,7 +84,7 @@ async fn create_version(m: &Mig, version: i64) {
         .unwrap_or_else(|e| panic!("schema_migrations: {e}"));
     m.execute(&format!(
         "INSERT INTO schema_migrations (version, name, applied_at) \
-         VALUES ({version}, 'v{version}', CURRENT_TIMESTAMP)"
+         VALUES ({version}, '', CURRENT_TIMESTAMP)"
     ))
     .await
     .unwrap_or_else(|e| panic!("create_version: {e}"));

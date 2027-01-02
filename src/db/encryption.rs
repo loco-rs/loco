@@ -47,6 +47,12 @@ impl KeySource for Credentials {
                 "the credentials have an unknown key `{key}`: did you mean `{BLOCK}`?"
             )));
         }
+        if self.node(BLOCK).is_some_and(|block| !block.is_mapping()) {
+            return Err(Error::Message(format!(
+                "`{BLOCK}` in the credentials must hold the keys {}, not a single value or a list",
+                NAMES.join(", ")
+            )));
+        }
         if let Some(key) = self.unknown_key(BLOCK, &NAMES) {
             return Err(Error::Message(format!(
                 "the credentials have an unknown key `{BLOCK}.{key}`: valid keys are {}",
@@ -198,6 +204,12 @@ mod tests {
         let err = salt("active_record_encryption: {primary_key: hunter2}").unwrap_err();
         assert!(err.to_string().contains("deterministic_key"), "{err}");
         assert!(!err.to_string().contains("hunter2"), "{err}");
+        // Neither is a block of the wrong kind.
+        for wrong in ["5", "hunter2", "[hunter2]", ""] {
+            let err = salt(&format!("active_record_encryption: {wrong}")).unwrap_err();
+            assert!(err.to_string().contains("must hold the keys"), "{err}");
+            assert!(!err.to_string().contains("hunter2"), "{err}");
+        }
     }
 
     fn from_yaml(yaml: &str) -> Result<Encryptor> {

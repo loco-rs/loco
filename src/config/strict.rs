@@ -501,6 +501,10 @@ impl DecodeError {
     fn describe(&self, sources: &Sources) -> String {
         let path = self.path.clone().unwrap_or_default();
         let from_variable = sources.touches(&path);
+        // A secret under a key of another type: `max_age: sk_live_..`.
+        let masked = |got: &str| {
+            crate::credentials::mask_generated(&crate::credentials::mask_passwords(got))
+        };
         let hide = from_variable || path.iter().any(|key| crate::credentials::secret_key(key));
         // `integer `12`` without the value: `integer`.
         let shown = |got: &str| {
@@ -511,7 +515,7 @@ impl DecodeError {
                     .trim_end()
                     .to_string()
             } else {
-                got.to_string()
+                masked(got)
             }
         };
         let mut message = match &self.kind {
@@ -543,7 +547,10 @@ impl DecodeError {
                     let feature = feature_for(&path, got)
                         .map(|f| format!(" (`{got}` needs the `{f}` feature of `loco-rs`)"))
                         .unwrap_or_default();
-                    format!("unknown variant `{got}`, expected one of {valid}{feature}")
+                    format!(
+                        "unknown variant `{}`, expected one of {valid}{feature}",
+                        masked(got)
+                    )
                 }
             }
             Kind::UnknownField { field, .. } => format!("unknown key `{field}`"),
@@ -551,7 +558,7 @@ impl DecodeError {
             Kind::Empty => "a value is needed".to_string(),
             Kind::Custom(message) if from_variable => sources.redact(message),
             Kind::Custom(_) if hide => "invalid value".to_string(),
-            Kind::Custom(message) => message.clone(),
+            Kind::Custom(message) => masked(message),
         };
         if from_variable && !matches!(self.kind, Kind::Missing(_)) {
             let names = sources

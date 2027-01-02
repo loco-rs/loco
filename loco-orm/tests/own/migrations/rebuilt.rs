@@ -282,7 +282,7 @@ async fn a_renamed_column_is_followed_where_it_is_a_column() {
     for db in dbs("rebuilt_renamed").await {
         up(&db, 1, articles).await.unwrap();
         let all = Migrations::new()
-            .add(1, "articles", F(articles))
+            .add(1, "change", F(articles))
             .add(
                 2,
                 "rename",

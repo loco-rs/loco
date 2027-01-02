@@ -2,7 +2,8 @@
 //! one statement per (dialect, kind of object). Every whole-schema read takes an optional
 //! table filter as its first bind (`$1 IS NULL OR table = $1`), so the dump (`NULL`) and
 //! `db.schema().table(t)` (the name) send the same text. Each is ordered so the result is
-//! deterministic. The text is plain SQL; the rows are read by position in
+//! deterministic. On PostgreSQL the filter may name a schema, as `schema`, U+001F, `table`: a `.` can
+//! be part of either name. The text is plain SQL; the rows are read by position in
 //! `migrate::reflect`.
 
 use crate::error::Dialect;
@@ -103,10 +104,10 @@ macro_rules! pg_columns {
      JOIN pg_type ty ON ty.oid = a.atttypid \
      JOIN pg_namespace n ON n.oid = c.relnamespace \
      LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
-     WHERE n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
+     WHERE n.nspname = COALESCE(substring($1::text from '^([^\\u001f]+)\\u001f'), current_schema()) \
        AND c.relkind IN ('r', 'p', 'v', 'm', 'f') \
        AND a.attnum > 0 AND NOT a.attisdropped \
-       AND ($1::text IS NULL OR c.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text))"
+       AND ($1::text IS NULL OR c.relname = COALESCE(substring($1::text from '\\u001f(.*)$'), $1::text))"
     };
 }
 
@@ -161,9 +162,9 @@ const fn postgres_catalog(what: Reflect) -> Option<&'static str> {
                               FROM pg_inherits i JOIN pg_class p ON p.oid = i.inhparent WHERE i.inhrelid = c.oid) || ')' \
                     END, (n.nspname = current_schema())::int::int8 \
              FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
-             WHERE (CASE WHEN $1::text ~ '^[^.]*\\.' THEN n.nspname = substring($1::text from '^([^.]*)\\.') \
+             WHERE (CASE WHEN $1::text ~ '\\u001f' THEN n.nspname = substring($1::text from '^([^\\u001f]+)\\u001f') \
                   ELSE n.nspname = ANY (current_schemas(false)) END) AND c.relkind IN ('r', 'p') \
-               AND ($1::text IS NULL OR c.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
+               AND ($1::text IS NULL OR c.relname = COALESCE(substring($1::text from '\\u001f(.*)$'), $1::text)) \
              ORDER BY c.relname"
         }
         Reflect::Views => {
@@ -232,10 +233,10 @@ const fn postgres_constraints(what: Reflect) -> Option<&'static str> {
              JOIN pg_class t ON t.oid = ix.indrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
              JOIN pg_am am ON am.oid = i.relam \
-             WHERE (CASE WHEN $1::text ~ '^[^.]*\\.' THEN n.nspname = substring($1::text from '^([^.]*)\\.') \
+             WHERE (CASE WHEN $1::text ~ '\\u001f' THEN n.nspname = substring($1::text from '^([^\\u001f]+)\\u001f') \
                          WHEN $1::text IS NULL THEN n.nspname = current_schema() \
                          ELSE pg_table_is_visible(t.oid) END) AND NOT ix.indisprimary AND t.relkind IN ('r', 'p') \
-               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
+               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\u001f(.*)$'), $1::text)) \
                AND NOT EXISTS (SELECT 1 FROM pg_constraint con \
                                WHERE con.conindid = ix.indexrelid AND con.contype IN ('u', 'x')) \
              ORDER BY t.relname, i.relname"
@@ -258,8 +259,8 @@ const fn postgres_constraints(what: Reflect) -> Option<&'static str> {
              JOIN pg_class rt ON rt.oid = con.confrelid \
              JOIN pg_namespace rn ON rn.oid = rt.relnamespace \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
-             WHERE con.contype = 'f' AND n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
-               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
+             WHERE con.contype = 'f' AND n.nspname = COALESCE(substring($1::text from '^([^\\u001f]+)\\u001f'), current_schema()) \
+               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\u001f(.*)$'), $1::text)) \
              ORDER BY t.relname, con.conname"
         }
         Reflect::Checks => {
@@ -268,8 +269,8 @@ const fn postgres_constraints(what: Reflect) -> Option<&'static str> {
              FROM pg_constraint con \
              JOIN pg_class t ON t.oid = con.conrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
-             WHERE con.contype = 'c' AND n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
-               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
+             WHERE con.contype = 'c' AND n.nspname = COALESCE(substring($1::text from '^([^\\u001f]+)\\u001f'), current_schema()) \
+               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\u001f(.*)$'), $1::text)) \
              ORDER BY t.relname, con.conname"
         }
         Reflect::Uniques => {
@@ -282,8 +283,8 @@ const fn postgres_constraints(what: Reflect) -> Option<&'static str> {
              JOIN pg_class t ON t.oid = con.conrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
              JOIN pg_index ix ON ix.indexrelid = con.conindid \
-             WHERE con.contype = 'u' AND n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
-               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
+             WHERE con.contype = 'u' AND n.nspname = COALESCE(substring($1::text from '^([^\\u001f]+)\\u001f'), current_schema()) \
+               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\u001f(.*)$'), $1::text)) \
              ORDER BY t.relname, con.conname"
         }
         Reflect::Exclusions => {
@@ -292,8 +293,8 @@ const fn postgres_constraints(what: Reflect) -> Option<&'static str> {
              FROM pg_constraint con \
              JOIN pg_class t ON t.oid = con.conrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
-             WHERE con.contype = 'x' AND n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
-               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
+             WHERE con.contype = 'x' AND n.nspname = COALESCE(substring($1::text from '^([^\\u001f]+)\\u001f'), current_schema()) \
+               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\u001f(.*)$'), $1::text)) \
              ORDER BY t.relname, con.conname"
         }
         Reflect::PrimaryKeys => {
@@ -303,8 +304,8 @@ const fn postgres_constraints(what: Reflect) -> Option<&'static str> {
                           ORDER BY k.ord) \
              FROM pg_constraint con JOIN pg_class t ON t.oid = con.conrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
-             WHERE con.contype = 'p' AND n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
-               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)) \
+             WHERE con.contype = 'p' AND n.nspname = COALESCE(substring($1::text from '^([^\\u001f]+)\\u001f'), current_schema()) \
+               AND ($1::text IS NULL OR t.relname = COALESCE(substring($1::text from '\\u001f(.*)$'), $1::text)) \
              ORDER BY t.relname"
         }
         _ => return None,
@@ -315,9 +316,9 @@ const fn postgres_lookup(what: Reflect) -> Option<&'static str> {
     Some(match what {
         Reflect::HasTable => {
             "SELECT 1 FROM information_schema.tables \
-             WHERE table_schema = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
+             WHERE table_schema = COALESCE(substring($1::text from '^([^\\u001f]+)\\u001f'), current_schema()) \
              AND table_type = 'BASE TABLE' \
-             AND table_name = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)"
+             AND table_name = COALESCE(substring($1::text from '\\u001f(.*)$'), $1::text)"
         }
         Reflect::ForeignTables => {
             "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
@@ -329,8 +330,8 @@ const fn postgres_lookup(what: Reflect) -> Option<&'static str> {
         }
         Reflect::HasView => {
             "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
-             WHERE n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
-             AND c.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text) AND c.relkind IN ('v', 'm')"
+             WHERE n.nspname = COALESCE(substring($1::text from '^([^\\u001f]+)\\u001f'), current_schema()) \
+             AND c.relname = COALESCE(substring($1::text from '\\u001f(.*)$'), $1::text) AND c.relkind IN ('v', 'm')"
         }
         Reflect::HasTableIn => {
             "SELECT 1 FROM information_schema.tables WHERE table_schema = $1::text \
@@ -340,14 +341,14 @@ const fn postgres_lookup(what: Reflect) -> Option<&'static str> {
             "SELECT 1 FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid \
              JOIN pg_class t ON t.oid = ix.indrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
-             WHERE n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) AND t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text) \
+             WHERE n.nspname = COALESCE(substring($1::text from '^([^\\u001f]+)\\u001f'), current_schema()) AND t.relname = COALESCE(substring($1::text from '\\u001f(.*)$'), $1::text) \
              AND NOT ix.indisprimary AND i.relname = $2::text"
         }
         Reflect::HasIndexOn => {
             "SELECT 1 FROM pg_index ix \
              JOIN pg_class t ON t.oid = ix.indrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
-             WHERE n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) AND t.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text) \
+             WHERE n.nspname = COALESCE(substring($1::text from '^([^\\u001f]+)\\u001f'), current_schema()) AND t.relname = COALESCE(substring($1::text from '\\u001f(.*)$'), $1::text) \
              AND NOT ix.indisprimary AND ix.indnkeyatts > 0 \
              AND (SELECT string_agg(replace(pg_get_indexdef(ix.indexrelid, k.n::int, true), '\"', ''), ',' \
                          ORDER BY k.n) FROM generate_series(1, ix.indnkeyatts::int) AS k(n)) = $2::text \

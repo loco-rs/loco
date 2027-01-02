@@ -580,9 +580,10 @@ cannot write (a base type, an aggregate, an object in another PostgreSQL schema,
 inherited column that differs from its parent's) is in `SchemaDump::not_dumped`, and `cargo loco db schema` prints each by name.
 
 A SQLite table made by raw SQL is written in the DSL where the DSL can say it, so a database loaded
-from the dump spells three things its own way, with the same effect: type names are in lower case, an
-`INTEGER PRIMARY KEY` says `NOT NULL` (SQLite still fills it when it is left out), and a foreign key
-without a name gets one. A table the DSL cannot say (`STRICT`, a named key) keeps its own SQL.
+from the dump spells some things its own way, with the same effect: type names are in lower case, an
+`INTEGER PRIMARY KEY` says `NOT NULL` (SQLite still fills it when it is left out), a foreign key or a
+check without a name gets one, foreign keys may stand in another order, `DEFAULT 1.50` is `1.5`, a view
+with a column list names its columns in a `WITH`, and comments in the SQL are gone. A table the DSL cannot say (`STRICT`, a named key) keeps its own SQL.
 
 ### 3.11 Messages
 
@@ -827,8 +828,16 @@ but no longer in the code). `Status` prints as one `db:migrate:status` line and
 ```
 
 `println!("{}", migrator.status_table().await?)` is what `cargo loco db status` shows. A missing version does not block `up`; reverting one is
-`Error::Configuration`. A version merged late, lower than ones already applied, runs
+`Error::Configuration`. `down` with nothing applied, or with more steps than there are,
+reverts what there is and is no error, as in Rails; the command says so. A version merged late, lower than ones already applied, runs
 on the next `up`.
+
+When two branches pick the same version for different migrations, only one of them runs.
+The ledger has its name, so `up`, `down` and `check_pending` refuse a version that was
+applied under another name than the code gives it, and `Status::reused` tells of it.
+Give the one that has not run a version of its own. If it is the same migration under a
+new name, `cargo loco db migrations repair --applied` (`repair(version, Mark::Applied)`)
+records the new name. Rails does not notice this.
 
 `current_version()` is Rails' `current_version`: the highest version applied, or
 `None` before the first migration. A `Dirty` version ([section 6.2](#62-non-transactional-migrations)) does not count; a

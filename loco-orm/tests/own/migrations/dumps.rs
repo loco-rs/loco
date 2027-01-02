@@ -1,6 +1,6 @@
 //! What a dump writes for the parts of an index or a constraint the DSL has no word for.
 use loco_orm::migrate::{DumpOptions, DumpSchemas};
-use loco_orm::{Db, Reflect};
+use loco_orm::{raw, Db, Reflect};
 
 use super::common::{pg, pg_database, sqlite};
 use super::up;
@@ -382,5 +382,46 @@ async fn a_default_of_several_texts_is_dumped_as_sql() {
         r#"t.string("quote").default("'")"#,
     ] {
         assert!(text.contains(call), "no {call} in {text}");
+    }
+}
+
+/// SQLite takes NULL in a key that is not the rowid, unless the table says `NOT NULL`.
+#[tokio::test]
+async fn a_key_that_takes_null_is_dumped_as_one() {
+    let made = sqlite().await;
+    up(&made, 1, |s| {
+        s.execute("CREATE TABLE tags (code text primary key, label text)");
+        s.execute("CREATE TABLE pairs (a bigint, b varchar(10) not null, primary key (a, b))");
+        s.execute("CREATE TABLE rows (id integer primary key, n text)");
+        s.execute("CREATE TABLE named (key integer primary key, n text)");
+        s.execute("CREATE TABLE strict_key (code text not null primary key, label text)");
+        s.execute("CREATE TABLE flat (code text primary key, label text) WITHOUT ROWID");
+        s.create_table("loaded", |t| {
+            t.text("code").primary_key().null();
+            t.text("label").null();
+        });
+    })
+    .await
+    .unwrap();
+    let text = dump(&made).await;
+    assert!(text.contains("label text) WITHOUT ROWID"), "{text}");
+    for call in [
+        r#"t.text("code").primary_key().null();"#,
+        r#"t.bigint("a").null();"#,
+        r#"t.string("b").limit(10);"#,
+        r#"t.integer("key").primary_key();"#,
+        r#"t.text("code").primary_key();"#,
+    ] {
+        assert!(text.contains(call), "no {call} in {text}");
+    }
+    assert_eq!(
+        text.matches(r#"t.text("code").primary_key().null();"#)
+            .count(),
+        2
+    );
+    assert_eq!(text.matches(r#"t.text("code").primary_key();"#).count(), 1);
+    for table in ["tags", "loaded"] {
+        let insert = format!("INSERT INTO {table} (code) VALUES (NULL)");
+        raw::execute(&insert).run().on(&made).await.unwrap();
     }
 }

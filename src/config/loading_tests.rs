@@ -707,6 +707,19 @@ fn a_variable_in_a_command_and_a_generated_word_are_masked() {
     assert!(shown.contains("solarized-dark-2024-edition"), "{shown}");
 }
 
+/// The value of a wrong type may be a secret that was put under the wrong key.
+#[test]
+fn an_error_about_a_type_leaves_a_generated_word_out() {
+    let text = full_with_raw("server.port", "a1B2c3D4e5F6g7H8i9J0");
+    let err = load(&text).unwrap_err().to_string();
+    assert!(err.contains("server.port"), "{err}");
+    assert!(!err.contains("a1B2c3"), "{err}");
+    let err = load(&full_with_raw("server.port", "eighty"))
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("eighty"), "{err}");
+}
+
 /// Finding out what came from a variable renders and parses the file again for each one.
 #[test]
 fn a_file_is_read_once_until_somebody_asks_what_came_from_a_variable() {

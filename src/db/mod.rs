@@ -941,6 +941,9 @@ fn unapplied_line(status: &[Status]) -> Option<String> {
              migrations repair` clears it"
         ));
     }
+    if let Some(reused) = status.iter().find_map(|s| s.reused.as_ref()) {
+        return Some(reused.to_string());
+    }
     let pending = named(MigrationState::Pending);
     (!pending.is_empty()).then(|| {
         format!(

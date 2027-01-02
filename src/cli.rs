@@ -853,7 +853,8 @@ enum MigrationsCommands {
         dry_run: bool,
     },
     /// Clear a migration that stopped half way, dropping an invalid index it left. Without
-    /// a flag, only when nothing it did is in the database
+    /// a flag, only when nothing it did is in the database. When none stopped, `--applied`
+    /// records the new name of a migration that was renamed after it ran
     Repair {
         /// Record it as applied: you did the rest of it by hand
         #[arg(long, conflicts_with = "reverted")]

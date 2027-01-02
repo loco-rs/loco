@@ -1251,12 +1251,11 @@ async fn discover_key<E: Primary>(db: &E, sql: &str) -> Result<Option<String>> {
         .filter(|_| rest.to_ascii_lowercase().starts_with("into"))
         .unwrap_or(rest)
         .trim_start();
-    let table: String = rest
+    let named: String = rest
         .chars()
         .take_while(|c| !c.is_whitespace() && *c != '(')
-        .collect::<String>()
-        .trim_matches(|c| c == '"' || c == '`')
-        .to_owned();
+        .collect();
+    let table = named.trim_matches(|c| c == '"' || c == '`').to_owned();
     let schema = |sql: String| Statement {
         skip_cache: true,
         label: Some(crate::ast::Label::new(
@@ -1267,7 +1266,7 @@ async fn discover_key<E: Primary>(db: &E, sql: &str) -> Result<Option<String>> {
     };
     if db.dialect() == crate::error::Dialect::Postgres {
         let keys = crate::migrate::reflect::Reflect::schema(db)
-            .primary_key(&table)
+            .primary_key(&named)
             .await?;
         return Ok(keys.into_iter().next());
     }

@@ -453,6 +453,9 @@ pub async fn show_status(hooks: AnyApp, db: &Db) -> Result<()> {
     for line in missing_lines(&status) {
         say!("{line}");
     }
+    for reused in status.iter().filter_map(|s| s.reused.as_ref()) {
+        say!("warning: {reused}");
+    }
     super::say_unconverted_values(&migrator).await?;
     if status.iter().any(|s| s.state == MigrationState::Dirty) {
         super::refuse_dirty(hooks, db).await?;
@@ -493,8 +496,7 @@ pub(super) async fn repair_with(
     let last = Failure::last(runs.db).await?.filter(|f| f.stopped);
     let direction = last.as_ref().map_or(Direction::Up, |f| f.direction);
     let Some(stopped) = migrator.stopped(direction).await? else {
-        report("Nothing to repair: no migration is recorded as stopped half way");
-        return Ok(());
+        return settle_reused(&runs, mark, report).await;
     };
     let what = format!("migration {} {}", stopped.version, stopped.name);
     migrator.drop_invalid_indexes(&stopped).await?;
@@ -520,6 +522,28 @@ pub(super) async fn repair_with(
             format!("Recorded {what} as not applied: `cargo loco db migrate` runs it")
         }
     });
+    Ok(())
+}
+
+/// What `repair` does when no migration stopped half way: say which of two migrations with one
+/// version ran.
+async fn settle_reused(runs: &Runs<'_>, mark: Option<Mark>, report: impl Fn(&str)) -> Result<()> {
+    let status = runs.migrator.status().await?;
+    let reused: Vec<_> = status.into_iter().filter_map(|s| s.reused).collect();
+    let Some(first) = reused.first() else {
+        report("Nothing to repair: no migration is recorded as stopped half way");
+        return Ok(());
+    };
+    let Some(Mark::Applied) = mark else {
+        return Err(Error::Message(first.to_string()));
+    };
+    for found in &reused {
+        runs.migrator.repair(found.version, Mark::Applied).await?;
+        report(&format!(
+            "Recorded migration {} {} as applied; it was recorded as {}",
+            found.version, found.name, found.applied
+        ));
+    }
     Ok(())
 }
 

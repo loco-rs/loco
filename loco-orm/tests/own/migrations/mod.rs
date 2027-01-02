@@ -22,6 +22,7 @@ mod checked;
 mod compat;
 mod conditional;
 mod data;
+mod dotted;
 mod dumps;
 mod imported;
 mod keys;

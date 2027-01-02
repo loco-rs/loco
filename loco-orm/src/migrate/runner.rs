@@ -85,6 +85,8 @@ pub struct Status {
     pub state: MigrationState,
     /// When it was recorded as run; `None` for a migration that has not run.
     pub applied_at: Option<Timestamp>,
+    /// Set when it ran under another name, as when two branches pick the same version.
+    pub reused: Option<ReusedVersion>,
 }
 
 impl MigrationState {
@@ -769,6 +771,20 @@ impl Session {
         Ok(())
     }
 
+    async fn set_name(&self, version: i64, name: &str) -> Result<()> {
+        self.execute_with(
+            format!(
+                "UPDATE {} SET name = {} WHERE version = {}",
+                quote(&self.table),
+                self.ph(1),
+                self.ph(2)
+            ),
+            vec![Bind::Text(name.to_owned()), Bind::I64(version)],
+        )
+        .await?;
+        Ok(())
+    }
+
     async fn set_progress(&self, version: i64, done: u32, dirty: bool) -> Result<()> {
         let table = quote(&self.table);
         let dirty_sql = self.bool_sql(dirty);
@@ -956,6 +972,76 @@ fn dirty_error(rows: &BTreeMap<i64, Recorded>) -> Result<()> {
             version: *version,
             completed_operations: r.completed_operations,
         }),
+        None => Ok(()),
+    }
+}
+
+/// `text` as one SQL comment: a line break in a name would end it.
+fn comment(text: &str) -> String {
+    format!("-- {}", text.replace(['\n', '\r'], " "))
+}
+
+/// An applied version that the code gives to a migration of another name
+/// ([`Status::reused`]). `up`, `down` and `check_pending` refuse it; `repair` settles it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ReusedVersion {
+    /// The version both have.
+    pub version: i64,
+    /// The name of the migration that ran.
+    pub applied: String,
+    /// The name of the one in the code, which did not.
+    pub name: String,
+}
+
+impl std::fmt::Display for ReusedVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            version,
+            applied,
+            name,
+        } = self;
+        write!(
+            f,
+            "migration {version} was applied as `{applied}`, and the code has `{name}` under that \
+             version, which has not run. Give `{name}` a version of its own; or, when it is the \
+             same migration under a new name, record that with `cargo loco db migrations repair \
+             --applied` (`Migrator::repair` with `Mark::Applied`)"
+        )
+    }
+}
+
+/// Whether `row`, applied as `entry`, has the name of another migration. A row without a name
+/// (loaded from a schema, copied from another tool) says nothing, and `CreatePosts` is
+/// `create_posts`.
+fn reused_by(entry: &Entry, row: &Recorded) -> Option<ReusedVersion> {
+    let plain = |name: &str| {
+        name.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect::<String>()
+    };
+    let other =
+        entry.version != 0 && !row.name.is_empty() && plain(&row.name) != plain(&entry.name);
+    other.then(|| ReusedVersion {
+        version: entry.version,
+        applied: row.name.clone(),
+        name: entry.name.clone(),
+    })
+}
+
+/// Refuse the first [`ReusedVersion`] that `concerns` accepts.
+fn reused_error(
+    rows: &BTreeMap<i64, Recorded>,
+    entries: &[&Entry],
+    concerns: impl Fn(i64) -> bool,
+) -> Result<()> {
+    let found = entries
+        .iter()
+        .filter(|e| concerns(e.version))
+        .find_map(|e| reused_by(e, rows.get(&e.version)?));
+    match found {
+        Some(found) => Err(Error::Configuration(found.to_string())),
         None => Ok(()),
     }
 }
@@ -1485,6 +1571,7 @@ impl<'a> Migrator<'a> {
         self.with_session(async |s| {
             let rows = s.rows().await?;
             dirty_error(&rows)?;
+            reused_error(&rows, &entries, |v| v == version)?;
             if rows.contains_key(&version) == (direction == Direction::Up) {
                 return Ok(None);
             }
@@ -1522,6 +1609,7 @@ impl<'a> Migrator<'a> {
         let entries = self.entries()?;
         self.with_rows(|rows| {
             dirty_error(rows)?;
+            reused_error(rows, &entries, |_| true)?;
             Ok(entries
                 .iter()
                 .filter(|e| !rows.contains_key(&e.version))
@@ -1805,12 +1893,14 @@ impl<'a> Migrator<'a> {
                             MigrationState::Applied
                         },
                         applied_at: r.applied_at,
+                        reused: reused_by(e, r),
                     },
                     None => Status {
                         version: e.version,
                         name: e.name.clone(),
                         state: MigrationState::Pending,
                         applied_at: None,
+                        reused: None,
                     },
                 })
                 .collect();
@@ -1825,6 +1915,7 @@ impl<'a> Migrator<'a> {
                             MigrationState::Missing
                         },
                         applied_at: r.applied_at,
+                        reused: None,
                     });
                 }
             }
@@ -1850,9 +1941,11 @@ impl<'a> Migrator<'a> {
     }
 
     /// Clear a dirty row after fixing the database by hand: `Mark::Applied` keeps the
-    /// migration as applied, `Mark::Reverted` forgets it.
+    /// migration as applied, `Mark::Reverted` forgets it. `Mark::Applied` also records the name the
+    /// migration has in the code, for one that was renamed.
     #[boxed]
     pub async fn repair(&self, version: i64, mark: Mark) -> Result<()> {
+        let entries = self.entries()?;
         self.with_session(async |s| {
             let rows = s.rows().await?;
             let Some(row) = rows.get(&version) else {
@@ -1863,6 +1956,9 @@ impl<'a> Migrator<'a> {
             };
             match mark {
                 Mark::Applied => {
+                    if let Some(entry) = entries.iter().find(|e| e.version == version) {
+                        s.set_name(version, &entry.name).await?;
+                    }
                     s.set_progress(version, row.completed_operations, false)
                         .await
                 }
@@ -1901,7 +1997,7 @@ impl<'a> Migrator<'a> {
         catalog.offline();
         let mut out = Vec::new();
         for (entry, ops) in entries.into_iter().zip(recorded) {
-            let mut header = format!("-- {} {}", entry.version, entry.name);
+            let mut header = comment(&format!("{} {}", entry.version, entry.name));
             if !entry.transactional(&ops, dialect) {
                 header.push_str(" (outside a transaction)");
             }
@@ -1928,8 +2024,8 @@ impl<'a> Migrator<'a> {
                         .iter()
                         .filter(move |(i, _)| if last { *i >= at } else { *i == at })
                         .map(|(_, step)| match &step.work {
-                            Work::Run(_) => format!("-- run {}", step.label),
-                            _ => format!("-- say {}", step.label),
+                            Work::Run(_) => comment(&format!("run {}", step.label)),
+                            _ => comment(&format!("say {}", step.label)),
                         })
                         .collect::<Vec<_>>()
                 };
@@ -1937,9 +2033,11 @@ impl<'a> Migrator<'a> {
                     out.extend(steps(at, false));
                     for (_, object) in planned.unsure.iter().filter(|(i, _)| *i == at) {
                         if direction == Direction::Down {
-                            out.push(format!("-- {object}: only if this migration did it"));
+                            out.push(comment(&format!("{object}: only if this migration did it")));
                         } else if !guarded(sql) {
-                            out.push(format!("-- {object}: only if there is something to do"));
+                            out.push(comment(&format!(
+                                "{object}: only if there is something to do"
+                            )));
                         }
                     }
                     out.push(sql.clone());
@@ -1978,6 +2076,9 @@ impl<'a> Migrator<'a> {
             self.report_unknown(&rows);
         }
         dirty_error(&rows)?;
+        reused_error(&rows, &entries, |v| {
+            v <= target && only.is_none_or(|o| o.contains(&v))
+        })?;
         let mut out = Vec::new();
         for entry in entries {
             if entry.version > target
@@ -2016,6 +2117,7 @@ impl<'a> Migrator<'a> {
         if let Some(steps) = steps {
             versions.truncate(steps);
         }
+        reused_error(&rows, &entries, |v| versions.contains(&v))?;
         let mut out = Vec::new();
         for version in versions {
             let Some(entry) = entries.iter().find(|e| e.version == version) else {
@@ -2483,11 +2585,11 @@ impl<'a> Migrator<'a> {
             Work::Say {
                 message,
                 subitem: false,
-            } => format!("-- {message}"),
+            } => comment(message),
             Work::Say { message, .. } => format!("   -> {message}"),
             Work::Start(message) => {
                 clocks.push(Instant::now());
-                format!("-- {message}")
+                comment(message)
             }
             Work::Finish => {
                 let took = clocks.pop().map_or(Duration::ZERO, |c| c.elapsed());

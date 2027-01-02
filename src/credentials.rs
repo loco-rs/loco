@@ -350,7 +350,89 @@ fn looks_generated(s: &str) -> bool {
         .map(|pair| (class(pair[0]), class(pair[1])))
         .filter(|(a, b)| *a != 0 && *b != 0 && a != b)
         .count();
-    s.len() >= 16 && changes >= 5
+    // `RightmostXForwardedFor` is a name: a capital starts each of its words.
+    let capitals = s.chars().filter(char::is_ascii_uppercase).count();
+    let name = s.chars().all(|c| c.is_ascii_alphabetic()) && s.len() >= capitals * 4;
+    s.len() >= 16 && changes >= 5 && !name
+}
+
+/// Services whose webhook URLs are secrets from their path on.
+const WEBHOOK_HOSTS: [&str; 9] = [
+    "hooks.slack.com",
+    "hooks.slack-gov.com",
+    "discord.com/api/webhooks",
+    "discordapp.com/api/webhooks",
+    "webhook.office.com",
+    "logic.azure.com",
+    "api.powerplatform.com",
+    "api.telegram.org",
+    "hooks.zapier.com",
+];
+
+/// Masks the generated words ([`looks_generated`]) inside `s`: those of a sentence or a command,
+/// and the parts of a URL but for its host. Of the webhook URL of a well-known service, all after
+/// the host goes.
+pub(crate) fn mask_generated(s: &str) -> String {
+    static WORD: OnceLock<regex::Regex> = OnceLock::new();
+    WORD.get_or_init(|| {
+        regex::Regex::new(r#"([A-Za-z][A-Za-z0-9+.-]*://)?[^\s"'`<>]+"#).expect("a valid pattern")
+    })
+    .replace_all(s, |found: &regex::Captures<'_>| {
+        let Some(scheme) = found.get(1) else {
+            return mask_parts(
+                &found[0],
+                &[':', ',', ';', '=', '@', '?', '&', '#', '(', ')'],
+            );
+        };
+        let rest = &found[0][scheme.len()..];
+        // The path of a file is no secret.
+        if ["sqlite://", "sqlite3://", "file://"].contains(&scheme.as_str()) {
+            return found[0].to_string();
+        }
+        let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+        let (authority, path) = rest.split_at(end);
+        let (login, host) = authority
+            .rsplit_once('@')
+            .map_or((None, authority), |(login, host)| (Some(login), host));
+        let login = login.map_or_else(String::new, |login| mask_parts(login, &[':']) + "@");
+        let below = path.trim_start_matches('/').to_ascii_lowercase();
+        let webhook = WEBHOOK_HOSTS.iter().any(|known| {
+            let (known_host, prefix) = known.split_once('/').unwrap_or((known, ""));
+            let host = host
+                .split(':')
+                .next()
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            (host == known_host || host.ends_with(&format!(".{known_host}")))
+                && below.starts_with(prefix)
+        });
+        let path = if webhook && path.len() > 1 {
+            format!("/{MASKED}")
+        } else {
+            mask_parts(path, &['/', '?', '&', '=', '#', ':', ',', ';', '@', '|'])
+        };
+        format!("{}{login}{host}{path}", scheme.as_str())
+    })
+    .into_owned()
+}
+
+/// `s` with each part between `separators` masked that looks generated.
+fn mask_parts(s: &str, separators: &[char]) -> String {
+    static ESCAPE: OnceLock<regex::Regex> = OnceLock::new();
+    s.split_inclusive(separators)
+        .map(|part| {
+            let word = part.strip_suffix(separators).unwrap_or(part);
+            // `%2B` stands for one character of the word.
+            let plain = ESCAPE
+                .get_or_init(|| regex::Regex::new("%[0-9A-Fa-f]{2}").expect("a valid pattern"))
+                .replace_all(word, "-");
+            if looks_generated(&plain) {
+                format!("{MASKED}{}", &part[word.len()..])
+            } else {
+                part.to_string()
+            }
+        })
+        .collect()
 }
 
 /// `Debug` of a section of the configuration, with its secrets masked as [`mask`] does.
@@ -444,7 +526,10 @@ fn walk(value: &mut serde_json::Value, secret_parent: bool, key: Option<&str>, k
             if s.is_empty() {
                 return;
             }
-            if secret || known.contains(s) || looks_generated(s) {
+            // Whoever has a webhook's URL can post to it. `/hooks/shop` is a path of the app.
+            let webhook = s.contains("://")
+                && key.is_some_and(|k| k.to_ascii_lowercase().contains("webhook"));
+            if secret || webhook || known.contains(s) || looks_generated(s) {
                 *s = MASKED.to_string();
                 return;
             }
@@ -457,6 +542,7 @@ fn walk(value: &mut serde_json::Value, secret_parent: bool, key: Option<&str>, k
             } else {
                 mask_passwords(s)
             };
+            out = mask_generated(&out);
             for k in known.iter().filter(|k| k.len() >= SUBSTRING_MIN) {
                 out = out.replace(k.as_str(), MASKED);
             }
@@ -1022,6 +1108,85 @@ mod tests {
     use super::*;
 
     const KEY: [u8; 32] = [7; 32];
+
+    #[test]
+    fn a_generated_word_is_masked_wherever_it_stands() {
+        for (text, shown) in [
+            (
+                "https://hooks.slack.com/services/team/channel/not-a-real-key",
+                "https://hooks.slack.com/[secret]",
+            ),
+            (
+                "https://discord.com/api/webhooks/123456789012345678/short",
+                "https://discord.com/[secret]",
+            ),
+            (
+                "https://acme.webhook.office.com/webhookb2/abc/IncomingWebhook/def",
+                "https://acme.webhook.office.com/[secret]",
+            ),
+            (
+                "https://api.telegram.org/bot123456:not-a-real-token/sendMessage",
+                "https://api.telegram.org/[secret]",
+            ),
+            (
+                "https://ci.example.com/hook/a1B2c3D4e5F6g7H8i9J0?room=ops",
+                "https://ci.example.com/hook/[secret]?room=ops",
+            ),
+            (
+                "https://ci.example.com/hook/a1B2c3D4%2Be5F6g7H8i9J0",
+                "https://ci.example.com/hook/[secret]",
+            ),
+            (
+                "https://ci.example.com/?u=a1B2c3D4e5F6g7H8i9J0&room=ops#x",
+                "https://ci.example.com/?u=[secret]&room=ops#x",
+            ),
+            (
+                "https://a1B2c3D4e5F6g7H8i9J0@errors.example.com/42",
+                "https://[secret]@errors.example.com/42",
+            ),
+            (
+                "curl -H 'X-Shop: a1B2c3D4e5F6g7H8i9J0' https://example.com/ping",
+                "curl -H 'X-Shop: [secret]' https://example.com/ping",
+            ),
+            (
+                "curl -d x https://hooks.slack.com/services/T01/B01/abc",
+                "curl -d x https://hooks.slack.com/[secret]",
+            ),
+        ] {
+            assert_eq!(mask_generated(text), shown);
+        }
+        for plain in [
+            "https://discord.com/invite/loco",
+            "https://hooks.slack.com/",
+            "https://d1a2b3c4e5f6g7.cloudfront.net/assets/app-2024.js",
+            "https://example.com/docs/getting-started-2024-edition?page=2&sort=created_at",
+            "postgres://loco:[secret]@localhost:5432/shop_production?sslmode=require",
+            "sqlite:///tmp/a1B2c3D4e5F6g7H8i9J0/shop.sqlite?mode=rwc",
+            "/srv/a1B2c3D4e5F6g7H8i9J0/uploads",
+            "cargo run -- task send_weekly_report since:2024-01-01",
+            "RightmostXForwardedFor",
+            "0 */5 * * * *",
+        ] {
+            assert_eq!(mask_generated(plain), plain);
+        }
+    }
+
+    #[test]
+    fn a_webhook_url_is_masked_under_a_key_named_like_one() {
+        let credentials = Credentials::from_yaml("").unwrap();
+        let mut value = serde_json::json!({
+            "slack_webhook": "https://chat.internal/in/ops",
+            "webhooks": ["https://chat.internal/in/dev"],
+            "webhook_path": "/hooks/shop",
+        });
+        mask(&mut value, &credentials, &crate::config::Sources::default());
+        assert_eq!(
+            value,
+            serde_json::json!({
+                "slack_webhook": MASKED, "webhooks": [MASKED], "webhook_path": "/hooks/shop",
+            })
+        );
+    }
 
     /// Every failure to read or write names the file it is about.
     #[test]

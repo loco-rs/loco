@@ -325,6 +325,9 @@ const PG_FUNCTIONS: &str = "SELECT p.proname::pg_catalog.text, \
 /// A row without a text is a foreign table, or a table with one among its partitions or children:
 /// what reading it runs is on another server.
 ///
+/// Inside a view the policies of a table hold for the view's owner, whoever reads it, unless the view
+/// is a `security_invoker` one: those of a table it reads are looked up with the view.
+///
 /// Objects made by users have an oid of 16384 or more. PostgreSQL's own do not call theirs.
 const PG_DEFINITIONS: &str = "WITH tag AS (SELECT $1::pg_catalog.text[] AS s, \
     ARRAY(SELECT pg_catalog.substr(t.name, 3)::pg_catalog.name \
@@ -343,6 +346,19 @@ const PG_DEFINITIONS: &str = "WITH tag AS (SELECT $1::pg_catalog.text[] AS s, \
     FROM pg_catalog.pg_policy l JOIN pg_catalog.pg_class c ON c.oid = l.polrelid, tag \
     WHERE 'n:' || c.relname = ANY (tag.s) AND l.polqual IS NOT NULL \
     AND pg_catalog.row_security_active(c.oid) \
+    \
+    UNION ALL SELECT v.relname::pg_catalog.text, pg_catalog.pg_get_expr(l.polqual, l.polrelid) \
+    FROM pg_catalog.pg_class v JOIN pg_catalog.pg_rewrite w ON w.ev_class = v.oid \
+    JOIN pg_catalog.pg_depend d ON d.objid = w.oid \
+    AND d.classid = 'pg_catalog.pg_rewrite'::pg_catalog.regclass \
+    AND d.refclassid = 'pg_catalog.pg_class'::pg_catalog.regclass \
+    JOIN pg_catalog.pg_class c ON c.oid = d.refobjid AND c.relrowsecurity \
+    JOIN pg_catalog.pg_policy l ON l.polrelid = c.oid AND l.polqual IS NOT NULL \
+    JOIN pg_catalog.pg_roles o ON o.oid = v.relowner, tag \
+    WHERE v.relkind = 'v' AND 'n:' || v.relname = ANY (tag.s) \
+    AND (pg_catalog.array_to_string(v.reloptions, ',') LIKE '%security_invoker%' \
+    OR NOT (o.rolsuper OR o.rolbypassrls OR (NOT c.relforcerowsecurity \
+    AND pg_catalog.pg_has_role(v.relowner, c.relowner, 'USAGE')))) \
     \
     UNION ALL SELECT o.oprname::pg_catalog.text, f.text \
     FROM pg_catalog.pg_operator o JOIN called f ON f.oid = o.oprcode, tag \

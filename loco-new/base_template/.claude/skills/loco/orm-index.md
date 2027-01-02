@@ -3104,6 +3104,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `enum` **RecordedOp** — One recorded operation with its arguments
 - `struct` **ReferenceBuilder** — A reference column (`bigint`, NOT NULL) and its index; `foreign_key(true)` adds the foreign key to…
 - `struct` **ReferenceSpec**` { table: String, column: ColumnSpec, ref_table: String, index: Option<IndexSpec>, foreign_key: Option<ForeignKeySpec>, if_exists: bool }` — A reference: its column, index (unless `index(false)`) and foreign key (unless `foreign_key(false)`)
+- `struct` **ReusedVersion**` { version: i64, applied: String, name: String }` — An applied version that the code gives to a migration of another name ([`Status::reused`])
 - `struct` **Reversible** — The two blocks of `Schema::reversible`
 - `struct` **Schema** — What a migration's `change` / `up` / `down` writes into
 - `struct` **SchemaCache** — Rails `ConnectionAdapters::SchemaCache` with its `BoundSchemaReflection`: a standalone cache of…
@@ -3112,7 +3113,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `enum` **SchemaFormat** — What a schema file holds
 - `struct` **SchemaMigration** — Where the text versions live: `schema_migrations` unless `table` says otherwise
 - `trait` **SelectSource** — A query a table can be created from (`Schema::create_table_as_query`): a `Query` or a `Select`…
-- `struct` **Status**` { version: i64, name: String, state: MigrationState, applied_at: Option<Timestamp> }` — One line of `status`
+- `struct` **Status**` { version: i64, name: String, state: MigrationState, applied_at: Option<Timestamp>, reused: Option<ReusedVersion> }` — One line of `status`
 - `struct` **StoppedMigration**` { version: i64, name: String, completed: Vec<String>, remaining: Vec<String>, invalid_indexes: Vec<String>, nothing_ran: bool }` — A migration recorded as stopped half way ([`Migrator::stopped`])
 - `struct` **TableBuilder** — The block of `create_table`, `create_join_table`, `drop_table_with` and `change_table` (`t`)
 - `struct` **TableNames** — A prefix and a suffix for every table name

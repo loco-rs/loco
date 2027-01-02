@@ -749,11 +749,34 @@ impl<'e> SchemaReader<'e> {
 /// Rails' SQLite `data_source_sql` for base tables, optionally of the one named `table`.
 fn sqlite_table_list(table: Option<&str>) -> String {
     let name = table.map_or_else(String::new, |t| {
-        format!(" AND name = {}", crate::render::quote::text(t))
+        format!(
+            " AND name = {}",
+            crate::render::quote::text(&sqlite_name(t))
+        )
     });
     format!(
         "SELECT name FROM pragma_table_list WHERE schema <> 'temp' AND name NOT IN ('sqlite_sequence', 'sqlite_schema'){name} AND type IN ('table')"
     )
+}
+
+/// The table filter of a PostgreSQL catalog statement: `schema."t.u"` as the schema, U+001F and the
+/// table, and `"t.u"`, which names no schema, as `t.u`.
+fn catalog_name(name: &str) -> String {
+    match crate::render::ddl::split_table_name(name) {
+        (Some(schema), table) => format!("{schema}\u{1f}{table}"),
+        (None, table) => table,
+    }
+}
+
+/// The name SQLite's catalog has for a table: `"t.u"` without its quotes.
+fn sqlite_name(name: &str) -> String {
+    if !name.contains('"') {
+        return name.to_owned();
+    }
+    match crate::render::ddl::split_table_name(name) {
+        (Some(schema), table) => format!("{schema}.{table}"),
+        (None, table) => table,
+    }
 }
 
 fn text(s: &str) -> Bind {
@@ -1167,12 +1190,12 @@ impl SchemaReader<'_> {
                 dialect,
             });
         };
-        // A pre-quoted name (`schema."t.u"`) reaches the catalog as `schema.t.u`: the
-        // statements split on the first `.`.
-        let first = binds.first().copied().flatten().filter(|b| b.contains('"'));
-        let normalized = first.map(|b| match crate::render::ddl::split_table_name(b) {
-            (Some(schema), table) => format!("{schema}.{table}"),
-            (None, table) => table,
+        let first = binds.first().copied().flatten();
+        let normalized = first.and_then(|name| match read {
+            // These two take the name itself.
+            Read::HasTableIn | Read::HasForeignTable => None,
+            _ if dialect == Dialect::Postgres => Some(catalog_name(name)),
+            _ => Some(sqlite_name(name)),
         });
         self.exec
             .__fetch(Statement {
@@ -1961,7 +1984,7 @@ impl SchemaReader<'_> {
         let key = if self.postgres() {
             crate::render::ddl::split_table_name(table).1
         } else {
-            table.to_owned()
+            sqlite_name(table)
         };
         Ok(self
             .load_primary_keys(Some(table))
@@ -1997,7 +2020,7 @@ impl SchemaReader<'_> {
             let listed = self
                 .schema_text(format!(
                     "PRAGMA index_list({})",
-                    crate::render::quote::ident(table)
+                    crate::render::quote::ident(&sqlite_name(table))
                 ))
                 .await?;
             let mut any = false;

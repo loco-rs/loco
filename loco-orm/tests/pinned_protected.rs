@@ -715,6 +715,43 @@ async fn a_policy_that_calls_a_function_with_effects_is_refused() {
     run(&db, &format!("DROP ROLE {role}")).await.unwrap();
 }
 
+/// Behind a view the policy is that of the view's owner, also for a reader the policies of the
+/// table do not hold for.
+#[tokio::test]
+async fn a_policy_behind_a_view_of_another_role_is_refused() {
+    let Some(db) = self::postgres("view_policies").await else {
+        return;
+    };
+    seed(&db).await;
+    let owner = format!("guard_view_owner_{}", std::process::id());
+    for sql in [
+        "CREATE FUNCTION tell(int) RETURNS boolean LANGUAGE sql AS 'SELECT true'".to_owned(),
+        "CREATE POLICY told ON guarded USING (tell(id))".to_owned(),
+        "ALTER TABLE guarded ENABLE ROW LEVEL SECURITY".to_owned(),
+        "CREATE VIEW seen AS SELECT * FROM guarded".to_owned(),
+        "CREATE VIEW seen_twice AS SELECT * FROM seen".to_owned(),
+        format!("CREATE ROLE {owner}"),
+        format!("GRANT USAGE, CREATE ON SCHEMA guard_view_policies TO {owner}"),
+        format!("GRANT SELECT ON guarded TO {owner}"),
+        format!("ALTER VIEW seen OWNER TO {owner}"),
+    ] {
+        run(&db, &sql)
+            .await
+            .unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+    let pinned = db.pinned_protected(Protection::ReadOnly).await.unwrap();
+    for view in ["seen", "seen_twice"] {
+        let error = run(&pinned, &format!("SELECT count(*) FROM {view}"))
+            .await
+            .expect_err("the policy has an effect");
+        assert!(matches!(error, Error::Refused(_)), "{error:?}");
+    }
+    pinned.unpin().await.unwrap();
+    run(&db, "DROP VIEW seen_twice, seen").await.unwrap();
+    run(&db, &format!("DROP OWNED BY {owner}")).await.unwrap();
+    run(&db, &format!("DROP ROLE {owner}")).await.unwrap();
+}
+
 /// What the server tells about itself changes nothing, volatile or not.
 #[tokio::test]
 async fn functions_that_read_are_allowed() {

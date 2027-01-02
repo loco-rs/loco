@@ -97,7 +97,7 @@ async fn a_step_that_was_skipped_is_not_undone() {
         for (version, (name, call)) in (2..).zip(calls) {
             let both = || {
                 Migrations::new()
-                    .add(1, "library", F(library))
+                    .add(1, "change", F(library))
                     .add(version, "again", F(call))
             };
             let done = Migrator::new(&db, both()).up().await;
@@ -136,7 +136,7 @@ async fn a_step_that_was_not_skipped_is_undone() {
         let before = books(&db).await;
         let both = || {
             Migrations::new()
-                .add(1, "bare", F(bare))
+                .add(1, "change", F(bare))
                 .add(2, "more", F(more))
         };
         Migrator::new(&db, both()).up().await.unwrap();
