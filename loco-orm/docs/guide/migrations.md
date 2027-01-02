@@ -804,7 +804,7 @@ Every method returns the `Applied` migrations in the order they ran.
 | `db:forward STEP=n` | `forward(n)`: the next `n` after the latest applied |
 | `db:rollback STEP=n` | `down(n)` |
 | `db:migrate:redo STEP=n` | `redo(n)` |
-| `db:migrate:reset` | `reset()`: drop everything migrations can create (PostgreSQL: in the current schema, except what an extension owns), then `up()` |
+| `db:migrate:reset` | `reset()`: drop everything migrations can create (PostgreSQL: in the current schema, except what an extension owns, and the schemas an applied migration made with `create_schema`), then `up()`. A schema made with `execute()` stays |
 | `db:migrate:status` | `status()` |
 
 In a Loco app: `cargo loco db migrate`, `cargo loco db rollback`,

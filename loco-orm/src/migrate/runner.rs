@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use loco_orm_macros::boxed;
 
-use super::catalog::Catalog;
+use super::catalog::{parsed, Catalog};
 use super::data::{DataStep, Work};
 use super::live::Dependents;
 use super::probe::Probe;
@@ -1673,11 +1673,13 @@ impl<'a> Migrator<'a> {
     }
 
     /// Drop everything migrations can create in the database (PostgreSQL: in the current
-    /// schema, except what an extension owns), then apply every migration.
+    /// schema, except what an extension owns, and the schemas that `create_schema` of an applied
+    /// migration made, with all they hold), then apply every migration.
     #[boxed]
     pub async fn reset(&self) -> Result<Vec<Applied>> {
         self.with_session(async |s| {
-            self.drop_everything(s).await?;
+            let schemas = self.created_schemas(s).await?;
+            self.drop_everything(s, schemas).await?;
             self.up_in(s, i64::MAX, None).await
         })
         .await
@@ -1702,7 +1704,7 @@ impl<'a> Migrator<'a> {
                 }
             }
             let load = async || {
-                self.drop_everything(s).await?;
+                self.drop_everything(s, Vec::new()).await?;
                 loader.up_in(s, i64::MAX, None).await
             };
             if !whole {
@@ -2897,13 +2899,70 @@ impl<'a> Migrator<'a> {
         Ok(Ran::Done)
     }
 
-    async fn drop_everything(&self, s: &Session) -> Result<()> {
+    /// The PostgreSQL schemas that the migrations applied here made and did not drop since. One
+    /// that was there before (`create_schema_if_not_exists`) is not among them.
+    async fn created_schemas(&self, s: &Session) -> Result<Vec<String>> {
+        if s.dialect != Dialect::Postgres {
+            return Ok(Vec::new());
+        }
+        // A reset also has to work on a ledger that can't be read.
+        let rows = s.rows_if_any().await.unwrap_or_default();
+        let entries = self.entries()?;
+        let mut applied: Vec<_> = rows.iter().collect();
+        applied.sort_by_key(|(version, row)| (row.applied_at, **version));
+        let mut schemas = Vec::new();
+        for (version, row) in applied {
+            let Some(entry) = entries.iter().find(|e| e.version == *version) else {
+                continue;
+            };
+            let record = row.conditional.as_deref();
+            let mut outcomes = parsed(record.unwrap_or_default());
+            // The body is told what it was told when it ran. One that can't be read fails in `up`.
+            let probe = Probe::discovering(&entry.names).with_record(record, true);
+            let ops = entry.record_with(Direction::Up, probe).unwrap_or_default();
+            let here = ops
+                .into_iter()
+                .filter(|op| op.only.is_none() || op.only == Some(s.dialect));
+            for step in here.flat_map(|op| op.steps) {
+                match step {
+                    DdlOp::CreateSchema {
+                        name,
+                        if_not_exists,
+                        ..
+                    } => {
+                        let made = !if_not_exists
+                            || outcomes
+                                .get_mut(&format!("schema {name}"))
+                                .and_then(std::collections::VecDeque::pop_front)
+                                .unwrap_or(false);
+                        if made && !schemas.contains(&name) {
+                            schemas.push(name);
+                        }
+                    }
+                    DdlOp::DropSchema { name, .. } => schemas.retain(|s| *s != name),
+                    DdlOp::RenameSchema { from, to } => {
+                        for name in schemas.iter_mut().filter(|s| **s == from) {
+                            name.clone_from(&to);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Ok(schemas)
+    }
+
+    /// Drop what the current schema holds, and `schemas` with all they hold.
+    async fn drop_everything(&self, s: &Session, schemas: Vec<String>) -> Result<()> {
         let sqlite = s.dialect == Dialect::Sqlite;
-        let statements = if sqlite {
+        let mut statements = if sqlite {
             Self::drops(s, SQLITE_DROPS, "").await?
         } else {
             Self::drops(s, POSTGRES_DROPS, " CASCADE").await?
         };
+        for name in schemas {
+            statements.push(format!("DROP SCHEMA IF EXISTS {} CASCADE", quote(&name)));
+        }
         if sqlite {
             s.foreign_keys_off().await?;
         }

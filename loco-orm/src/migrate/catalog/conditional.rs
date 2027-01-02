@@ -137,7 +137,7 @@ pub(in crate::migrate) fn told(lines: &str) -> Recorded {
 }
 
 /// [`lines`], read back. A line of another form is left out.
-pub(super) fn parsed(lines: &str) -> Recorded {
+pub(in crate::migrate) fn parsed(lines: &str) -> Recorded {
     let mut out = Recorded::new();
     for line in lines.lines() {
         let (ran, object) = match line.split_once(' ') {

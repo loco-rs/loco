@@ -11,7 +11,9 @@ use crate::ast::ddl::{
 use crate::error::{DatabaseError, Dialect, Error, Result};
 
 mod conditional;
-pub(super) use conditional::{acts_on, asked, is_asked, lines, told, undoes, Decided, QUESTION};
+pub(super) use conditional::{
+    acts_on, asked, is_asked, lines, parsed, told, undoes, Decided, QUESTION,
+};
 use conditional::{Outcome, Recorded};
 
 /// The longest identifier a dialect takes, in bytes (Rails `max_identifier_length`:

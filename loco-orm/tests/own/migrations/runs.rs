@@ -416,6 +416,58 @@ async fn a_reset_drops_a_partitioned_table() {
     assert_eq!(number(&db, "SELECT count(*) FROM events").await, 0);
 }
 
+/// The schemas the migrations made go with a reset; one that was there before stays.
+#[tokio::test]
+async fn a_reset_drops_the_schemas_the_migrations_made() {
+    let Some((db, _)) = super::common::pg_database("own_mg_reset_schemas").await else {
+        return;
+    };
+    run(&db, "CREATE SCHEMA shared").await;
+    run(&db, "CREATE TABLE shared.kept (id bigint)").await;
+    let migrator = Migrator::new(
+        &db,
+        Migrations::new()
+            .add(
+                1,
+                "schemas",
+                F(|s| {
+                    s.create_schema("billing");
+                    s.create_table("billing.invoices", |t| {
+                        t.id();
+                    });
+                    s.create_schema_if_not_exists("made");
+                    s.create_table("made.things", |t| {
+                        t.id();
+                    });
+                    s.create_schema_if_not_exists("shared");
+                }),
+            )
+            .add(2, "rename", F(|s| s.rename_schema("billing", "accounts")))
+            .add(
+                3,
+                "asks",
+                F(|s| {
+                    if s.column_exists("accounts.invoices", "id") {
+                        s.create_schema("asked");
+                    }
+                    s.on(Dialect::Sqlite, |s| s.create_schema("elsewhere"));
+                }),
+            ),
+    );
+    migrator.up().await.unwrap();
+    run(&db, "INSERT INTO accounts.invoices (id) VALUES (1)").await;
+    run(&db, "INSERT INTO shared.kept VALUES (1)").await;
+    run(&db, "CREATE SCHEMA elsewhere").await;
+    for _ in 0..2 {
+        assert_eq!(migrator.reset().await.unwrap().len(), 3);
+    }
+    let rows = "SELECT count(*) FROM accounts.invoices";
+    assert_eq!(number(&db, rows).await, 0);
+    assert_eq!(number(&db, "SELECT count(*) FROM shared.kept").await, 1);
+    let others = "SELECT count(*) FROM pg_namespace WHERE nspname IN ('asked', 'elsewhere')";
+    assert_eq!(number(&db, others).await, 2);
+}
+
 /// An imported migration that got another name since is still known by its version.
 #[tokio::test]
 async fn an_imported_migration_may_be_renamed() {
