@@ -116,7 +116,7 @@ macro_rules! sqlite_columns {
         "SELECT m.name, p.name, p.type, p.\"notnull\", p.dflt_value, p.pk, p.hidden, \
             (SELECT count(*) FROM pragma_table_info(m.name) WHERE pk > 0), m.sql \
      FROM (SELECT type, name, sql FROM sqlite_master UNION ALL SELECT type, name, sql FROM sqlite_temp_master WHERE ?1 IS NOT NULL) m, pragma_table_xinfo(m.name) p \
-     WHERE m.type IN ('table', 'view') AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' \
+     WHERE m.type IN ('table', CASE WHEN ?1 IS NOT NULL THEN 'view' END) AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' \
        AND (?1 IS NULL OR m.name = ?1)"
     };
 }

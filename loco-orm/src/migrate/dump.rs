@@ -689,6 +689,7 @@ const PG_VALUE_TYPES: &[(&str, &str)] = &[
 /// a `varchar` column. A number is the same either way, and so is a bit string (`B'101'` on a
 /// `varbit` column), which Rails writes plain.
 fn cast_to_another(default: &str, c: &DbColumn) -> bool {
+    let declared = c.domain_base.as_deref().unwrap_or(&c.sql_type);
     let bare = |ty: &str| {
         let ty = ty.replace('"', "");
         let ty = match (ty.find('('), ty.find(')')) {
@@ -697,18 +698,26 @@ fn cast_to_another(default: &str, c: &DbColumn) -> bool {
         };
         ty.replace("bpchar", "character")
     };
+    // `(2.7)::integer` is 3.
+    if super::reflect::is_rounded(default) {
+        return true;
+    }
     let Some((literal, cast)) = default
         .strip_prefix('\'')
         .and_then(|literal| literal.rsplit_once("'::"))
     else {
         return false;
     };
+    // `'abcdef'::character varying(3)` is `abc`, also in a wider column.
+    if cast.contains('(') && cast.replace('"', "") != declared.replace('"', "") {
+        return true;
+    }
     let cast = bare(cast);
     let number = matches!(
         cast.as_str(),
         "smallint" | "integer" | "bigint" | "numeric" | "real" | "double precision"
     );
-    let own = bare(c.domain_base.as_deref().unwrap_or(&c.sql_type));
+    let own = bare(declared);
     // `1e10` is a numeric, `10000000000` a bigint.
     let whole = cast == "numeric" && !literal.contains('.');
     let bits = cast == "bit" && own == "bit varying";

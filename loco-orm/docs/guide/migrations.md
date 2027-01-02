@@ -584,7 +584,8 @@ What such a statement creates is in the schema dump too: for sequences, function
 composite types, domains and range types the dump writes the
 database's own SQL as `s.execute(..)`. So it does for what the DSL has no word for on a table: a
 deferrable primary key, the settings of a column, rules, statistics and comments on them. What it
-cannot write (a base type, an operator, a publication, a text search configuration, an object in another PostgreSQL schema, privileges, an
+cannot write (a base type, an operator, a publication, a text search configuration, a cast, an event trigger,
+a foreign table or its server, an object in another PostgreSQL schema, privileges and default privileges, an
 inherited column that differs from its parent's) is in `SchemaDump::not_dumped`, and `cargo loco db schema` prints each by name.
 
 A SQLite table made by raw SQL is written in the DSL where the DSL can say it, so a database loaded

@@ -506,7 +506,7 @@ impl Scope<'_> {
                     CASE WHEN q.seqincrement <> 1 THEN ' INCREMENT BY ' || q.seqincrement ELSE '' END || \
                     CASE WHEN q.seqincrement < 0 OR q.seqmin <> 1 THEN ' MINVALUE ' || q.seqmin ELSE '' END || \
                     CASE WHEN q.seqincrement < 0 OR q.seqmax <> {top} THEN ' MAXVALUE ' || q.seqmax ELSE '' END || \
-                    CASE WHEN q.seqincrement < 0 OR q.seqstart <> q.seqmin THEN ' START WITH ' || q.seqstart ELSE '' END || \
+                    CASE WHEN q.seqincrement < 0 OR q.seqstart <> 1 OR q.seqmin <> 1 THEN ' START WITH ' || q.seqstart ELSE '' END || \
                     CASE WHEN q.seqcache <> 1 THEN ' CACHE ' || q.seqcache ELSE '' END || \
                     CASE WHEN q.seqcycle THEN ' CYCLE' ELSE '' END, \
                     oc.relname::text, a.attname::text, d.deptype::text, \
@@ -843,6 +843,20 @@ impl Scope<'_> {
                  WHEN 'R' THEN ' ENABLE REPLICA TRIGGER ' ELSE ' ENABLE ALWAYS TRIGGER ' END || quote_ident(t.tgname) \
                  {from} JOIN pg_trigger t ON t.tgrelid = c.oid AND NOT t.tgisinternal AND t.tgenabled <> 'O' \
                  AND COALESCE(to_jsonb(t) ->> 'tgparentid', '0') = '0' WHERE c.relkind IN ('r', 'p')"
+            ),
+            // The statement before this one sets the trigger on every partition too.
+            format!(
+                "'trigger', t.tgname::text, 'ALTER TABLE ONLY ' || {table} || CASE t.tgenabled WHEN 'D' THEN ' DISABLE TRIGGER ' \
+                 WHEN 'R' THEN ' ENABLE REPLICA TRIGGER ' WHEN 'A' THEN ' ENABLE ALWAYS TRIGGER ' ELSE ' ENABLE TRIGGER ' END || \
+                 quote_ident(t.tgname) \
+                 {from} JOIN pg_trigger t ON t.tgrelid = c.oid AND NOT t.tgisinternal \
+                 AND COALESCE(to_jsonb(t) ->> 'tgparentid', '0') <> '0' \
+                 WHERE c.relkind IN ('r', 'p') AND t.tgenabled <> ( \
+                     WITH RECURSIVE above(parent, enabled) AS ( \
+                         SELECT to_jsonb(t) ->> 'tgparentid', t.tgenabled \
+                         UNION ALL SELECT to_jsonb(p) ->> 'tgparentid', p.tgenabled \
+                         FROM above JOIN pg_trigger p ON p.oid = above.parent::oid) \
+                     SELECT enabled FROM above WHERE parent = '0')"
             ),
             format!("'row level security', c.relname::text, 'ALTER TABLE ' || {table} || ' ENABLE ROW LEVEL SECURITY' {from} WHERE c.relrowsecurity"),
             format!("'row level security', c.relname::text, 'ALTER TABLE ' || {table} || ' FORCE ROW LEVEL SECURITY' {from} WHERE c.relforcerowsecurity"),

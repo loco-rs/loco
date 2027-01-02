@@ -186,8 +186,10 @@ impl Target {
 
     /// Allocations for each row more, in hundredths.
     fn per_row<T, F: Future<Output = Result<T>>>(&self, call: impl Fn(Db, i64) -> F) -> u64 {
-        let few = self.count(|db| call(db, 100));
-        self.count(|db| call(db, 300)).saturating_sub(few) / 2
+        let few = self.count_without_waits(|db| call(db, 100));
+        self.count_without_waits(|db| call(db, 300))
+            .saturating_sub(few)
+            / 2
     }
 
     fn at_most(&self, what: &str, count: u64, sqlite: u64, postgres: u64) {

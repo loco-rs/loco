@@ -3047,7 +3047,19 @@ fn hex_text(h: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-/// A default's text with PostgreSQL's wrapping parentheses and casts peeled off.
+/// Whether a default is a number with a fraction that a cast rounds: `(2.7)::integer`.
+pub(super) fn is_rounded(default: &str) -> bool {
+    let Some((number, cast)) = default.trim().rsplit_once("::") else {
+        return false;
+    };
+    let number = number.trim_matches(|c| matches!(c, '(' | ')' | '\''));
+    matches!(cast, "smallint" | "integer" | "bigint")
+        && number.parse::<i64>().is_err()
+        && number.parse::<f64>().is_ok()
+}
+
+/// A default's text with PostgreSQL's wrapping parentheses and casts peeled off. A cast that changes the
+/// value (`'abcdef'::character varying(3)`) stays.
 fn peel_casts(mut s: &str) -> &str {
     // PostgreSQL wraps a literal in parentheses and casts (`('some text'::pg_catalog.text)::text`): peel both until
     // neither is left.
@@ -3061,7 +3073,7 @@ fn peel_casts(mut s: &str) -> &str {
         let Some(at) = s.rfind("::") else { break };
         let head = s[..at].trim();
         let wrapped = head.starts_with('\'') || (head.starts_with('(') && head.ends_with(')'));
-        if s[at..].contains('\'') || !wrapped && s.contains('(') {
+        if s[at..].contains(['\'', '(']) || is_rounded(s) || !wrapped && s.contains('(') {
             break;
         }
         s = head;
