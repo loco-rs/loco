@@ -404,11 +404,13 @@ impl Synchronous {
     }
 }
 
-/// Refuse a PostgreSQL URL with an `@` after the place of its user and password.
+/// Refuse a PostgreSQL URL with an `@` after the place of its user and password, or with a parameter
+/// that asks for TLS in a way the driver would pass over.
 ///
 /// # Errors
 /// `Error::Configuration`, which does not repeat the URL.
-pub fn refuse_misplaced_login(url: &str) -> Result<()> {
+pub fn refuse_wrong_url(url: &str) -> Result<()> {
+    refuse_unknown_tls(url)?;
     let after_scheme = url.split_once(':').map_or(url, |(_, rest)| rest);
     let address = after_scheme.split('?').next().unwrap_or_default();
     let wrong = match address.strip_prefix("//") {
@@ -428,6 +430,49 @@ pub fn refuse_misplaced_login(url: &str) -> Result<()> {
     )))
 }
 
+/// The driver leaves out a parameter it does not know, and connects without TLS for `sslmod=require`
+/// or `ssl=true`.
+fn refuse_unknown_tls(url: &str) -> Result<()> {
+    const KNOWN: [&str; 9] = [
+        "sslmode",
+        "ssl-mode",
+        "sslrootcert",
+        "ssl-root-cert",
+        "ssl-ca",
+        "sslcert",
+        "ssl-cert",
+        "sslkey",
+        "ssl-key",
+    ];
+    // Of libpq, and no weaker when left out.
+    const HARMLESS: [&str; 6] = [
+        "sslpassword",
+        "sslsni",
+        "sslcompression",
+        "sslnegotiation",
+        "sslcertmode",
+        "gssencmode",
+    ];
+    let query = url.split_once('?').map_or("", |(_, query)| query);
+    let query = query.split('#').next().unwrap_or_default();
+    for name in query.split('&').filter_map(|pair| pair.split('=').next()) {
+        let lower = name.to_ascii_lowercase();
+        let about_tls = lower.contains("ssl") || lower.contains("tls") || lower.ends_with("mode");
+        if about_tls
+            && !name.starts_with("options")
+            && !KNOWN.contains(&name)
+            && !HARMLESS.contains(&name)
+        {
+            return Err(Error::Configuration(format!(
+                "the database URL has an unknown parameter `{name}`, and the connection would not \
+                 be encrypted as it asks. Write `sslmode=require` (or `verify-full`), with \
+                 `sslrootcert`, `sslcert` and `sslkey` for certificates"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// The dialect a URL names.
 ///
 /// A PostgreSQL URL whose user and password are not where they belong is refused: the driver would
@@ -436,7 +481,7 @@ pub fn dialect_of(url: &str) -> Result<Dialect> {
     if url.starts_with("sqlite:") {
         Ok(Dialect::Sqlite)
     } else if url.starts_with("postgres:") || url.starts_with("postgresql:") {
-        refuse_misplaced_login(url)?;
+        refuse_wrong_url(url)?;
         Ok(Dialect::Postgres)
     } else if let Some((scheme, _)) = url.split_once("://")
         && scheme != "sqlite3"
@@ -2439,6 +2484,26 @@ mod url_tests {
             "postgres://localhost",
         ] {
             assert_eq!(dialect_of(url).unwrap(), Dialect::Postgres, "{url}");
+        }
+        for name in [
+            "sslmod", "sslMode", "SSLMODE", "ssl", "tls", "ssl_mode", "slmode",
+        ] {
+            let error = dialect_of(&format!("postgres://a:s3cret@db/app?user=a&{name}=require"))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains(&format!("unknown parameter `{name}`")),
+                "{error}"
+            );
+            assert!(!error.contains("s3cret"), "{error}");
+        }
+        for query in [
+            "sslmode=require&sslrootcert=a&sslcert=b&sslkey=c",
+            "ssl-mode=require&sslnegotiation=postgres&channel_binding=require",
+            "application_name=tls&options[ssl_x]=1&password=ssl",
+        ] {
+            let url = format!("postgres://a@db/app?{query}");
+            assert_eq!(dialect_of(&url).unwrap(), Dialect::Postgres, "{url}");
         }
         assert_eq!(dialect_of("sqlite:a@b.db").unwrap(), Dialect::Sqlite);
     }

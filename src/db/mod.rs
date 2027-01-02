@@ -1026,7 +1026,7 @@ async fn converge_in(hooks: AnyApp, ctx: &AppContext, config: &config::Database)
         // Before the migrations, which store this environment.
         check_environment_of_boot(&ctx.db, &ctx.environment).await?;
         if let Some(warning) = emptied_at_start(config, &ctx.environment) {
-            tracing::warn!("{warning}");
+            config::warn_at_start(&warning);
         }
     }
     if config.dangerously_recreate {

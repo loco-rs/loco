@@ -396,7 +396,8 @@ and that command also drops the invalid index a failed `.concurrently()` left.
 `db/schema.rs` is Rails' `schema.rb`: return it from `Hooks::schema` and `db prepare`
 builds a new database from it, then runs the migrations it does not hold. Objects made with
 `s.execute` (functions, triggers, sequences, types) are in it as SQL; `db schema` prints
-the name of any it cannot write.
+the name of any it cannot write. It holds no data: rows a migration inserts are not in a
+database built from it, as in Rails. Put rows every database needs in the `seed` hook.
 
 `db migrate`, `rollback`, `redo` and `reset` print one line per migration and no SQL;
 add `--verbose` (`cargo loco db migrate --verbose`) to also log every statement.

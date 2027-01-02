@@ -190,6 +190,16 @@ pub fn problems(config: &Config) -> Vec<String> {
     problems
 }
 
+/// Log `warning`, or write it to the standard error when the log leaves warnings
+/// out: a start with a protection off is never silent.
+pub fn warn_at_start(warning: &str) {
+    if tracing::enabled!(tracing::Level::WARN) {
+        tracing::warn!("{warning}");
+    } else {
+        eprintln!("warning: {warning}");
+    }
+}
+
 /// Settings that turn a protection off on purpose, one sentence each: the app
 /// starts with them, and says so.
 pub fn warnings(config: &Config) -> Vec<String> {

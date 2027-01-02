@@ -194,6 +194,11 @@ written at all, such as privileges.
 runs the migrations the dump does not hold. A database that has tables but no recorded migration is
 `Error::UnrecordedDatabase`, and is left as it was.
 
+The dump holds the schema and no data, as Rails' `schema.rb` does. A database built from it has none
+of the rows a migration inserted, its sequences start where they were created (not where a later
+`ALTER SEQUENCE .. RESTART` put them), SQLite's `user_version` and `application_id` are 0, and a
+materialized view made `WITH NO DATA` is filled. Put rows every database needs in the seeds.
+
 `DatabaseTasks` is Rails' `db:*` without the environment: what a task would read from `ENV` is an
 argument, and what it would print is returned.
 

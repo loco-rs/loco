@@ -4,7 +4,7 @@ use std::cell::RefCell;
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::reflect::Reflect;
-use loco_orm::migrate::TableNames;
+use loco_orm::migrate::{Event, TableNames};
 use loco_orm::Db;
 
 use super::common::{dbs, pg, sqlite, F};
@@ -35,6 +35,19 @@ fn library(s: &mut Schema) {
             .foreign_key(true);
         t.index(["title", "author_id"]);
     });
+}
+
+/// A change that runs outside a transaction.
+struct Alone(fn(&mut Schema));
+
+impl Change for Alone {
+    fn change(&self, s: &mut Schema) {
+        (self.0)(s);
+    }
+
+    fn transactional(&self) -> bool {
+        false
+    }
 }
 
 /// What is on `books`: its columns, its indexes, its foreign keys.
@@ -149,6 +162,123 @@ async fn a_step_that_was_not_skipped_is_undone() {
         assert_eq!(keys, 1);
         Migrator::new(&db, both()).down(1).await.unwrap();
         assert_eq!(books(&db).await, before, "{:?}", db.dialect());
+    }
+}
+
+/// A body that asks `column_exists` and the like is undone by what it found when it ran: what it
+/// made goes, what was there stays.
+#[tokio::test]
+async fn a_body_that_asks_is_undone_by_what_it_found() {
+    fn bare(s: &mut Schema) {
+        s.create_table("authors", |t| {
+            t.id();
+        });
+        s.create_table("books", |t| {
+            t.id();
+        });
+    }
+    fn with_title(s: &mut Schema) {
+        bare(s);
+        s.add_column("books", "title", |c| _ = c.string().null());
+    }
+    fn asks(s: &mut Schema) {
+        s.change_table("books", |t| {
+            if !t.column_exists("title") {
+                t.string("title").null();
+            }
+            if !t.index_exists("title") {
+                t.index("title");
+            }
+            if !t.column_exists("author_id") {
+                t.references("author_id", "authors").null();
+            }
+            if !t.foreign_key_exists("authors") {
+                t.foreign_key("authors");
+            }
+            if !t.check_constraint_exists("named") {
+                t.check_constraint("named", "title <> ''");
+            }
+        });
+        if !s.column_exists("authors", "name") {
+            s.add_column("authors", "name", |c| _ = c.string().null());
+        }
+        if s.column_exists("authors", "name") && !s.index_exists("authors", "name") {
+            s.add_index("authors", "name");
+        }
+    }
+    fn later(s: &mut Schema) {
+        s.add_column("books", "pages", |c| _ = c.integer().null());
+    }
+    async fn all(db: &Db) -> (Vec<String>, Vec<Vec<String>>, usize, usize, usize) {
+        let (columns, indexes, keys) = books(db).await;
+        let checks = db.schema().check_constraints("books").await.unwrap().len();
+        let authors = db.schema().columns("authors").await.unwrap().len();
+        (columns, indexes, keys, checks, authors)
+    }
+    for db in dbs("own_mg_asks").await {
+        for first in [bare, with_title] {
+            for transactional in [true, false] {
+                let list = || {
+                    let all = Migrations::new().add(1, "first", F(first));
+                    let all = if transactional {
+                        all.add(2, "asks", F(asks))
+                    } else {
+                        all.add(2, "asks", Alone(asks))
+                    };
+                    all.add(3, "later", F(later))
+                };
+                let case = format!("{:?} {transactional}", db.dialect());
+                let run = || Migrator::new(&db, list());
+                run().up_to(1).await.unwrap();
+                let before = all(&db).await;
+                run().up().await.unwrap();
+                let after = all(&db).await;
+                assert_eq!(after.0, ["author_id", "id", "pages", "title"], "{case}");
+                assert_eq!((after.2, after.3, after.4), (1, 1, 2), "{case}");
+                run().down(2).await.unwrap();
+                assert_eq!(all(&db).await, before, "{case}");
+                // And again, from the top.
+                run().up().await.unwrap();
+                assert_eq!(all(&db).await, after, "{case}");
+                run().down(3).await.unwrap();
+            }
+        }
+    }
+}
+
+/// Without a record of the answers the way back says that it went by the database.
+#[tokio::test]
+async fn a_body_that_asks_says_when_nothing_was_recorded() {
+    fn asks(s: &mut Schema) {
+        if !s.column_exists("books", "pages") {
+            s.add_column("books", "pages", |c| _ = c.integer().null());
+        }
+    }
+    for db in dbs("own_mg_asks_unrecorded").await {
+        let list = || {
+            Migrations::new()
+                .add(1, "library", F(library))
+                .add(2, "asks", F(asks))
+        };
+        Migrator::new(&db, list()).up().await.unwrap();
+        loco_orm::raw::execute("UPDATE schema_migrations SET conditional_operations = NULL")
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+        let said = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let heard = said.clone();
+        Migrator::new(&db, list())
+            .on_event(move |event| {
+                if let Event::ObjectLeft { object, .. } = event {
+                    heard.lock().unwrap().push(object.clone());
+                }
+            })
+            .down(1)
+            .await
+            .unwrap();
+        assert_eq!(*said.lock().unwrap(), ["whether books has column pages"]);
+        assert!(books(&db).await.0.contains(&"pages".to_owned()));
     }
 }
 

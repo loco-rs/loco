@@ -1305,7 +1305,7 @@ async fn run_app_in(
     crate::config::refuse_unsafe(&app_context.config, &app_context.environment)?;
     if app_context.environment == Environment::Production {
         for warning in crate::config::warnings(&app_context.config) {
-            tracing::warn!("{warning}");
+            crate::config::warn_at_start(&warning);
         }
     }
     // A context made with the builder has no route table yet.

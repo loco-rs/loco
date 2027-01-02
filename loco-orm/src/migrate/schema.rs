@@ -1869,7 +1869,9 @@ impl TableBuilder {
     /// once; so do `timestamps`, `references` and `morph` (and their removals).
     #[must_use]
     pub fn column_exists(&self, column: &str) -> bool {
-        self.now().columns.contains(column)
+        self.probe.ask(&self.name, &format!("column {column}"), || {
+            self.now().columns.contains(column)
+        })
     }
 
     /// The columns and indexes of the table with what this block did so far; an unknown table
@@ -1901,37 +1903,55 @@ impl TableBuilder {
         columns: impl Columns,
         with: impl Fn(&super::reflect::DbIndex) -> bool,
     ) -> bool {
-        self.now().index_on(&columns.__columns(), with)
+        let columns = columns.__columns();
+        let what = format!("an index on {}", columns.join(", "));
+        self.probe
+            .ask(&self.name, &what, || self.now().index_on(&columns, with))
     }
 
     /// `change_table` only: Rails `t.foreign_key_exists?(to_table)`; see
     /// [`TableBuilder::column_exists`]. Foreign keys added or removed above this call count.
     #[must_use]
     pub fn foreign_key_exists(&self, to_table: &str) -> bool {
-        self.foreign_keys_now()
-            .iter()
-            .any(|k| self.is_table(&k.ref_table, to_table))
+        let what = format!("a foreign key to {to_table}");
+        self.probe.ask(&self.name, &what, || {
+            self.foreign_keys_now()
+                .iter()
+                .any(|k| self.is_table(&k.ref_table, to_table))
+        })
     }
 
     /// `change_table` only: Rails `t.foreign_key_exists?(column: ..)`, a key on exactly
     /// this one column.
     #[must_use]
     pub fn foreign_key_exists_on(&self, column: &str) -> bool {
-        self.foreign_keys_now()
-            .iter()
-            .any(|k| k.columns.len() == 1 && k.columns[0] == column)
+        let what = format!("a foreign key on {column}");
+        self.probe.ask(&self.name, &what, || {
+            self.foreign_keys_now()
+                .iter()
+                .any(|k| k.columns.len() == 1 && k.columns[0] == column)
+        })
     }
 
     /// `change_table` only: Rails `t.foreign_key_exists?(name: ..)`.
     #[must_use]
     pub fn foreign_key_name_exists(&self, name: &str) -> bool {
-        self.foreign_keys_now().iter().any(|k| k.name == name)
+        let what = format!("foreign key {name}");
+        self.probe.ask(&self.name, &what, || {
+            self.foreign_keys_now().iter().any(|k| k.name == name)
+        })
     }
 
     /// `change_table` only: Rails `t.check_constraint_exists?(name: ..)`; `name` is the
     /// one given to `t.check_constraint(..)`, verbatim (an unnamed check is `chk_rails_<hash>`).
     #[must_use]
     pub fn check_constraint_exists(&self, name: &str) -> bool {
+        self.probe.ask(&self.name, &format!("check {name}"), || {
+            self.has_check(name)
+        })
+    }
+
+    fn has_check(&self, name: &str) -> bool {
         let wanted = check_name(&self.name, name, None);
         let mut list = self.base().map(|b| b.checks).unwrap_or_default();
         for item in &self.items {
@@ -3989,8 +4009,10 @@ impl Schema {
     /// (`plan`, `recorded`) only a table the migration itself creates is known.
     #[must_use]
     pub fn column_exists(&self, table: &str, column: &str) -> bool {
-        self.table_state(table)
-            .is_some_and(|state| state.columns.contains(column))
+        self.probe.ask(table, &format!("column {column}"), || {
+            self.table_state(table)
+                .is_some_and(|state| state.columns.contains(column))
+        })
     }
 
     /// Rails `index_exists?(table, columns)`: an index on exactly these columns; see
@@ -4008,8 +4030,12 @@ impl Schema {
         columns: impl Columns,
         with: impl Fn(&super::reflect::DbIndex) -> bool,
     ) -> bool {
-        self.table_state(table)
-            .is_some_and(|state| state.index_on(&columns.__columns(), with))
+        let columns = columns.__columns();
+        let what = format!("an index on {}", columns.join(", "));
+        self.probe.ask(table, &what, || {
+            self.table_state(table)
+                .is_some_and(|state| state.index_on(&columns, with))
+        })
     }
 
     /// The table as the live schema has it, with what this migration recorded so far done to it:
@@ -5367,7 +5393,9 @@ impl Schema {
     /// becomes a step that fails with `Error::Irreversible` before any statement runs.
     pub fn revert(&mut self, f: impl FnOnce(&mut Self)) {
         let mut inner = self.inner();
+        self.probe.revert(true);
         f(&mut inner);
+        self.probe.revert(false);
         let (ops, errors) = inner.finish();
         self.errors.extend(errors);
         for op in ops.iter().rev() {

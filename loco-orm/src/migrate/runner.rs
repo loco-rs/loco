@@ -13,6 +13,7 @@ use loco_orm_macros::boxed;
 use super::catalog::Catalog;
 use super::data::{DataStep, Work};
 use super::live::Dependents;
+use super::probe::Probe;
 use super::schema::Op;
 use super::{plan_entry, Change, Direction, Entry, Migrations, Past, Planned, Schema};
 use crate::ast::ddl::{DdlOp, IndexDef};
@@ -258,7 +259,8 @@ pub enum Event {
         version: i64,
         /// The migration's name.
         name: String,
-        /// What was left as it is (`column notes.body`).
+        /// What was left as it is (`column notes.body`), or what the migration asked of the
+        /// database with `column_exists` and the like, when no answer was recorded.
         object: String,
         /// The warning that says so, in a line.
         line: String,
@@ -356,8 +358,12 @@ struct Plan {
     /// Going down, the catalog before the migration.
     before: Option<Catalog>,
     transactional: bool,
-    /// The ledger keeps what its conditional operations did.
+    /// The ledger keeps what its conditional operations did, and what its body was told.
     kept: bool,
+    /// What the body asked of the database and was told.
+    answers: Vec<(String, bool)>,
+    /// Going down, what the body asks and nothing recorded answers.
+    unknown: Vec<String>,
     /// SQLite, which has no lock for a whole run: what was recorded when this was planned.
     seen: Option<BTreeMap<i64, Recorded>>,
     /// Foreign keys are off meanwhile, and checked at the end.
@@ -590,6 +596,15 @@ fn left_line(version: i64, name: &str, object: &str) -> String {
         "warning: migration {version} {name}: {object} was left as it is. Nothing is recorded of \
          whether the migration changed it, so undoing that could lose data. Change it by hand if \
          the migration did."
+    )
+}
+
+/// What is said of a question of the body (`column_exists`) that the ledger has no answer for.
+fn unknown_line(version: i64, name: &str, question: &str) -> String {
+    format!(
+        "warning: migration {version} {name}: nothing is recorded of what it found when it ran \
+         ({question}), so rolling back went by what the database has now. Look at what it left, \
+         and change it by hand if the migration made it."
     )
 }
 
@@ -2212,11 +2227,13 @@ impl<'a> Migrator<'a> {
         entry: &Entry,
         direction: Direction,
         rows: &BTreeMap<i64, Recorded>,
-    ) -> Result<(Vec<Op>, Catalog, Option<Catalog>)> {
+    ) -> Result<(Vec<Op>, Probe, Catalog, Option<Catalog>)> {
         let dialect = s.dialect;
         let past = past(rows);
         // Irreversible, Unsupported and bad definitions fail here, before any statement.
-        let ops = entry.live_ops(&s.conn, direction, dialect).await?;
+        let (ops, probe) = entry
+            .live_ops(&s.conn, direction, dialect, past.record(entry.version))
+            .await?;
         if dialect == Dialect::Postgres {
             Self::refuse_virtual_columns(s, &ops).await?;
         }
@@ -2234,7 +2251,7 @@ impl<'a> Migrator<'a> {
                     .ok()
             })
             .flatten();
-        Ok((ops, catalog, before))
+        Ok((ops, probe, catalog, before))
     }
 
     /// Plan `ops`, which run next, for the database as it is.
@@ -2281,7 +2298,13 @@ impl<'a> Migrator<'a> {
             Some(rows) => Cow::Borrowed(rows),
             None => Cow::Owned(s.rows().await?),
         };
-        let (ops, mut catalog, before) = self.recorded_ops(s, entry, direction, &rows).await?;
+        let (ops, probe, mut catalog, before) =
+            self.recorded_ops(s, entry, direction, &rows).await?;
+        let answers = if direction == Direction::Up {
+            probe.answers()
+        } else {
+            Vec::new()
+        };
         let parts = conditional::parts(&ops, s.dialect);
         let mut rebuilds = parts.len() > 1
             && self
@@ -2303,9 +2326,12 @@ impl<'a> Migrator<'a> {
             transactional: entry.transactional(&ops, s.dialect),
             kept: direction == Direction::Up
                 && !self.loads
-                && ops
-                    .iter()
-                    .any(|op| super::catalog::asked(op).next().is_some()),
+                && (!answers.is_empty()
+                    || ops
+                        .iter()
+                        .any(|op| super::catalog::asked(op).next().is_some())),
+            answers,
+            unknown: probe.unknown(),
             fk_off: seen.is_some() && rebuilds,
             seen,
         })
@@ -2348,7 +2374,7 @@ impl<'a> Migrator<'a> {
         direction: Direction,
         rows: &BTreeMap<i64, Recorded>,
     ) -> Result<Vec<Planned>> {
-        let (ops, mut catalog, before) = self.recorded_ops(s, entry, direction, rows).await?;
+        let (ops, _, mut catalog, before) = self.recorded_ops(s, entry, direction, rows).await?;
         if direction == Direction::Up {
             let row = rows.get(&entry.version);
             catalog.read_record(row.and_then(|row| row.conditional.as_deref()));
@@ -2664,7 +2690,21 @@ impl<'a> Migrator<'a> {
         plan: &mut Plan,
         dirty: bool,
     ) -> Result<Progress> {
-        let mut progress = Progress::default();
+        for question in &plan.unknown {
+            self.emit(&Event::ObjectLeft {
+                version: entry.version,
+                name: entry.name.clone(),
+                object: question.clone(),
+                line: unknown_line(entry.version, &entry.name, question),
+            });
+        }
+        let mut progress = Progress {
+            outcomes: plan.answers.clone(),
+            ..Progress::default()
+        };
+        if dirty && plan.kept && !plan.answers.is_empty() {
+            s.set_outcomes(entry.version, &progress.outcomes).await?;
+        }
         self.run_ops(s, entry, plan, dirty, &mut progress).await?;
         for ops in std::mem::take(&mut plan.later) {
             let before = plan.before.as_ref();

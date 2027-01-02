@@ -265,7 +265,10 @@ partial index, `.expression("lower(email)")`, `.nulls_not_distinct()`, `.using("
 and `.concurrently()` ([section 6.3](#63-concurrent-indexes)). `.using` takes a method name; the condition and the expression
 are raw SQL, the index name is quoted. `columns` is anything that implements `Columns`: one
 name, an array, a slice or a vector of names. Rails reads `"lower(email)"` there as an
-expression; Loco takes it as a name and refuses it unless there is such a column.
+expression; Loco takes it as a name and refuses it unless there is such a column. On SQLite a misspelled plain
+name (`pubished_on`) is not refused: SQLite reads it as a string and indexes that. Set
+[`strict_strings`](connections-and-schema.md#216-strict_strings-sqlite-without-double-quoted-string-literals) to
+get an error.
 
 `.desc(column)` sorts that column descending (Rails `order: { column: :desc }`), on
 both databases; the other columns stay ascending. `.length(column, n)` is Rails'
@@ -425,6 +428,11 @@ once. Where there is no database (`Migrator::plan`, `recorded`, catalog replay) 
 see, and a table the migration did not make answers `false`. Operations restricted with `s.on(..)` are
 not counted outside that block. The body is recorded twice (once to learn which tables it
 asks about), so keep it free of side effects.
+
+What a migration was told is kept with its row in `schema_migrations`. Rolling back gives `change` the same
+answers, so it removes what the migration made and leaves what was there before. A `down` you write yourself is
+told what the database has now. When nothing was kept (the migration ran before Loco kept this, or came with a
+schema file), rolling back goes by what the database has now too, and a warning names each question.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -754,7 +762,8 @@ nothing to do. So does `create_enum` when the type is there, as in Rails.
   hand.
 - **What was done is written down** in the `conditional_operations` column of `schema_migrations`, in the
   transaction of the migration: a line such as `ran column notes.body` or `skipped index notes.by_body`.
-  A migration without a transaction writes it after each operation.
+  A migration without a transaction writes it after each operation. The answers to `column_exists` and the like
+  are kept there too ([section 3.7](#37-changing-tables)).
 - **Going down**, an operation that did nothing has nothing to undo. A table, column or index that was there
   before the migration stays, with its rows. One exception, as in Rails: undoing `drop_enum_if_exists` makes
   the type, also when there was none to drop.
@@ -1004,7 +1013,7 @@ In a Loco app that is `cargo loco db migrations repair`:
 
 | Command | When |
 |---|---|
-| `db migrations repair` | nothing the migration did is in the database; an invalid index it left is dropped first |
+| `db migrations repair` | it stopped before its first operation was done; an invalid index it left is dropped first |
 | `db migrations repair --reverted` | you undid what it did by hand |
 | `db migrations repair --applied` | you did the rest of it by hand |
 

@@ -38,6 +38,8 @@ database:
   # For mTLS, also: &sslcert=/path/client.crt&sslkey=/path/client.key
 ```
 
+A parameter about TLS that Loco does not know, such as `sslmod=require`, `sslMode=require` or `ssl=true`, stops the app with an error: it would otherwise connect without encryption.
+
 Provider quick reference (all support `sslmode=require`; use `verify-full` + their CA for the strongest setting):
 
 - **AWS RDS/Aurora** — download the [RDS CA bundle](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html) and pass it as `sslrootcert`.

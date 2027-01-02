@@ -211,21 +211,25 @@ impl Entry {
 
     /// The operations for `dialect` with `column_exists` / `index_exists` answered from the
     /// live schema: the body is recorded once to learn which tables it asks
-    /// about, those tables are read, and it is recorded again with the answers.
+    /// about, those tables are read, and it is recorded again with the answers. `record` is what
+    /// the ledger keeps of the migration: what it was told on the way up it is told on the way
+    /// back. Also returns the probe of the recording.
     async fn live_ops(
         &self,
         conn: &crate::exec::Connection,
         direction: Direction,
         dialect: Dialect,
-    ) -> Result<Vec<Op>> {
+        record: Option<&str>,
+    ) -> Result<(Vec<Op>, Probe)> {
         use crate::migrate::reflect::SchemaReader;
-        let discovery = Probe::discovering(&self.names);
+        let up = direction == Direction::Up;
+        let discovery = Probe::discovering(&self.names).with_record(record, up);
         // The discovery recording's answers are all `false`; only the tables it names count.
         let first = self.ops_with(direction, Some(dialect), discovery.clone());
         let wanted = discovery.wanted();
         if wanted.is_empty() {
-            // Nothing asked: the body ran once, exactly as without probes.
-            return first;
+            // Nothing to read: the body ran once, exactly as without probes.
+            return Ok((first?, discovery));
         }
         let reader = SchemaReader::internal(crate::exec::Erased::new(conn));
         let mut states = std::collections::BTreeMap::new();
@@ -250,11 +254,15 @@ impl Entry {
                 },
             );
         }
-        self.ops_with(
-            direction,
-            Some(dialect),
-            Probe::answering(&self.names, states),
-        )
+        let probe = Probe::answering(&self.names, states).with_record(record, up);
+        let ops = self.ops_with(direction, Some(dialect), probe.clone())?;
+        Ok((ops, probe))
+    }
+
+    /// The operations of its `up`, which ran and kept `record` in the ledger.
+    fn ran_ops(&self, dialect: Dialect, record: Option<&str>) -> Result<Vec<Op>> {
+        let probe = Probe::discovering(&self.names).with_record(record, true);
+        self.ops_with(Direction::Up, Some(dialect), probe)
     }
 
     /// `concurrently()` forces a non-transactional migration on PostgreSQL and is
@@ -477,8 +485,9 @@ impl Migrations {
         past: &Past,
     ) -> Result<()> {
         for entry in entries {
-            catalog.read_record(past.record(entry.version));
-            for op in entry.ops(Direction::Up, Some(dialect))? {
+            let record = past.record(entry.version);
+            catalog.read_record(record);
+            for op in entry.ran_ops(dialect, record)? {
                 for step in &op.steps {
                     catalog.replay(&op, step, dialect);
                 }
@@ -523,7 +532,7 @@ impl Migrations {
                     }
                 }
             } else {
-                for op in entry.ops(Direction::Up, Some(dialect))? {
+                for op in entry.ran_ops(dialect, past.record(entry.version))? {
                     for step in &op.steps {
                         catalog.replay(&op, step, dialect);
                     }

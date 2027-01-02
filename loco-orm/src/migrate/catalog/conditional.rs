@@ -25,7 +25,7 @@ pub(super) enum Outcome {
 }
 
 /// What a migration recorded, by object, in order: whether the operation ran.
-pub(super) type Recorded = BTreeMap<String, VecDeque<bool>>;
+pub(in crate::migrate) type Recorded = BTreeMap<String, VecDeque<bool>>;
 
 /// The object a conditional operation is about.
 pub(super) struct Conditional {
@@ -109,14 +109,31 @@ pub(in crate::migrate) fn is_asked(op: &Op, step: &DdlOp) -> bool {
             && matches!(op.recorded, RecordedOp::CreateTable(_)))
 }
 
-/// What the ledger keeps of `outcomes`: a line for each, `ran` or `skipped` and the object.
+/// What a question of the migration's body (`column_exists`) begins with, where an object would be.
+pub(in crate::migrate) const QUESTION: &str = "whether ";
+
+/// What the ledger keeps of `outcomes`: a line for each, `ran` or `skipped` and the object, or
+/// `yes` or `no` and the question.
 pub(in crate::migrate) fn lines(outcomes: &[(String, bool)]) -> String {
     let mut out = String::new();
     for (object, ran) in outcomes {
         let object = object.replace('\\', "\\\\").replace('\n', "\\n");
-        let _ = writeln!(out, "{} {object}", if *ran { "ran" } else { "skipped" });
+        let word = match (object.starts_with(QUESTION), *ran) {
+            (false, true) => "ran",
+            (false, false) => "skipped",
+            (true, true) => "yes",
+            (true, false) => "no",
+        };
+        let _ = writeln!(out, "{word} {object}");
     }
     out
+}
+
+/// The questions in [`lines`], with their answers.
+pub(in crate::migrate) fn told(lines: &str) -> Recorded {
+    let mut all = parsed(lines);
+    all.retain(|question, _| question.starts_with(QUESTION));
+    all
 }
 
 /// [`lines`], read back. A line of another form is left out.
@@ -124,8 +141,8 @@ pub(super) fn parsed(lines: &str) -> Recorded {
     let mut out = Recorded::new();
     for line in lines.lines() {
         let (ran, object) = match line.split_once(' ') {
-            Some(("ran", object)) => (true, object),
-            Some(("skipped", object)) => (false, object),
+            Some(("ran" | "yes", object)) => (true, object),
+            Some(("skipped" | "no", object)) => (false, object),
             _ => continue,
         };
         let mut name = String::with_capacity(object.len());

@@ -637,7 +637,7 @@ fn is_lost(err: &sqlx::Error) -> bool {
 
 async fn connect(cfg: &PostgresQueueConfig) -> Result<PgPool> {
     let failed = |err: sqlx::Error| QueueUnreachable::wrap(&cfg.uri, err);
-    loco_orm::__pooler::refuse_misplaced_login(&cfg.uri)
+    loco_orm::__pooler::refuse_wrong_url(&cfg.uri)
         .map_err(|err| failed(sqlx::Error::Configuration(Box::new(err))))?;
     let mut conn_opts: PgConnectOptions = cfg.uri.parse().map_err(failed)?;
     if !cfg.enable_logging {

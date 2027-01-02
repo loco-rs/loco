@@ -7,8 +7,12 @@
 //! connection, a second pass in which the probes answer from what was read. A migration
 //! body is already a pure function (`down` and `status` record it again), so the second
 //! recording asks the same questions.
+//!
+//! What a body was told on the way up is kept in the ledger. The way back, which records the
+//! inverse of the same body, is told the same: the database has by then what the body made, and a
+//! block under `if !t.column_exists(..)` would record nothing to undo.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use crate::ast::ddl::{ForeignKeyDef, IndexDef};
@@ -61,6 +65,16 @@ struct State {
     /// `None` is the discovery pass (and every recording made without a connection).
     live: Option<BTreeMap<String, TableState>>,
     wanted: BTreeSet<String>,
+    /// What the migration was told when it ran, by question, in order.
+    told: BTreeMap<String, VecDeque<bool>>,
+    /// How many `revert` blocks the recording is in.
+    reverting: usize,
+    /// Whether `told` answers outside a `revert` block too.
+    up: bool,
+    /// The questions answered from the database, with the answers, in order.
+    answers: Vec<(String, bool)>,
+    /// The questions of a `revert` block that `told` has no answer for.
+    unknown: Vec<String>,
 }
 
 /// The handle a `Schema` and its `TableBuilder`s share.
@@ -91,8 +105,71 @@ impl Probe {
         Self(Arc::new(Mutex::new(State {
             names: names.clone(),
             live: Some(live),
-            wanted: BTreeSet::new(),
+            ..State::default()
         })))
+    }
+
+    /// The same, with what the migration recorded of its questions when it ran (the lines the
+    /// ledger keeps). Going `up` they answer every question, else those of a `revert` block.
+    pub(super) fn with_record(self, record: Option<&str>, up: bool) -> Self {
+        {
+            let mut state = self.lock();
+            state.told = record.map(super::catalog::told).unwrap_or_default();
+            state.up = up;
+        }
+        self
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, State> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// A `revert` block begins, or ends.
+    pub(super) fn revert(&self, begins: bool) {
+        let mut state = self.lock();
+        state.reverting = if begins {
+            state.reverting + 1
+        } else {
+            state.reverting.saturating_sub(1)
+        };
+    }
+
+    /// The answer to whether `table` has `what` (`column title`): what the migration was told when
+    /// it ran, else `live`.
+    pub(super) fn ask(&self, table: &str, what: &str, live: impl FnOnce() -> bool) -> bool {
+        let question = {
+            let mut state = self.lock();
+            let question = format!(
+                "{}{} has {what}",
+                super::catalog::QUESTION,
+                state.names.table(table)
+            );
+            if state.up || state.reverting > 0 {
+                let told = state.told.get_mut(&question).and_then(VecDeque::pop_front);
+                if let Some(told) = told {
+                    return told;
+                }
+                if !state.up {
+                    state.unknown.push(question.clone());
+                }
+            }
+            question
+        };
+        let answer = live();
+        self.lock().answers.push((question, answer));
+        answer
+    }
+
+    /// The questions answered from the database, with the answers.
+    pub(super) fn answers(&self) -> Vec<(String, bool)> {
+        self.lock().answers.clone()
+    }
+
+    /// The questions of a `revert` block that nothing recorded answers.
+    pub(super) fn unknown(&self) -> Vec<String> {
+        self.lock().unknown.clone()
     }
 
     /// The real names of the tables the body asked about.
