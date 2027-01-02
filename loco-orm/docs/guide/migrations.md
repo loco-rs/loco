@@ -619,7 +619,9 @@ statement runs; `reason` says what would make it reversible (`remove_column is o
 type: use remove_column_with`). `Migrations::check_reversible()` finds them without a database, and
 `Migrations::operations(version, Direction::Down)` lists what a revert would do.
 
-Reverting `remove_column_with` adds the column and not the indexes that held it, as in Rails.
+Reverting `remove_column_with` adds the column and not the indexes that held it, as in Rails. On
+SQLite an index over several columns had stayed on the others when the column went; it stays so
+([Write SQL](writes.md#144-write-sql-touches-and-the-remaining-sti-rows)).
 
 Reverting `drop_table_with` or `remove_column_with` brings back the structure and not the rows: the table is
 empty, the column holds its default or `NULL`. The column comes back as the last one of the table.
@@ -830,7 +832,7 @@ but no longer in the code). `Status` prints as one `db:migrate:status` line and
 `println!("{}", migrator.status_table().await?)` is what `cargo loco db status` shows. A missing version does not block `up`; reverting one is
 `Error::Configuration`. `down` with nothing applied, or with more steps than there are,
 reverts what there is and is no error, as in Rails; the command says so. A version merged late, lower than ones already applied, runs
-on the next `up`.
+on the next `up`, on the tables as they are: what a later migration removed stays removed.
 
 When two branches pick the same version for different migrations, only one of them runs.
 The ledger has its name, so `up`, `down` and `check_pending` refuse a version that was

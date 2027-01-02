@@ -2679,6 +2679,7 @@ impl SchemaDump {
         let enum_names: Vec<String> = self.enums.iter().map(|e| e.name.clone()).collect();
         let nodes = self.ordered();
         let last_table = nodes.iter().rposition(|n| matches!(n, Node::Table(_)));
+        let mut raw = String::new();
         let mut functions = false;
         for (i, node) in nodes.iter().enumerate() {
             match *node {
@@ -2693,6 +2694,11 @@ impl SchemaDump {
                     if !matches!(nodes.get(i + 1), Some(Node::Object(_))) {
                         out.push('\n');
                     }
+                }
+                // SQLite adds a key by building its table again, which it refuses for one that an
+                // `execute()` above names: a table written as its statement comes after the keys.
+                Node::Table(t) if self.is_verbatim(&self.tables[t]) => {
+                    self.render_table(&self.tables[t], &enum_names, &mut raw);
                 }
                 Node::Table(t) => self.render_table(&self.tables[t], &enum_names, &mut out),
                 Node::View(v) => {
@@ -2742,6 +2748,10 @@ impl SchemaDump {
                         let _ = writeln!(out, "    {key}");
                     }
                 }
+                if !raw.is_empty() && !out.ends_with("\n\n") {
+                    out.push('\n');
+                }
+                out.push_str(&raw);
             }
         }
         // What is on a table or a view comes once all of them are there.

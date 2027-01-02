@@ -480,6 +480,7 @@ These work in 2.x and are removed in 3.0:
 - Four kinds of value are stored changed, without an error: a decimal is rounded to its column's scale, as in Rails; PostgreSQL cuts trailing blanks beyond the length of a `varchar(n)`; a time loses what is below a microsecond; and on SQLite a JSON document that is only `1.0` reads back as `1`. In JSON on PostgreSQL a float of `1e16` or more is stored as a whole number, as from Rails.
 - A `destroy` that is refused inside an open transaction (`dependent = restrict_with_error`, or a callback that aborts) puts every row back. Rails leaves the children deleted that an earlier `dependent` relation removed.
 - Rolling back `remove_column_with` brings the column back, and not the indexes that held it, as in Rails.
+- Removing a column on SQLite keeps an index over several columns on those that are left, and a unique one stays unique, as in Rails. PostgreSQL drops it.
 - `average` returns an `f64`, so the average of very large integers or exact decimals is rounded. `avg_decimal` is exact.
 - `db migrate` warns about an applied migration that is missing from the code, and goes on, as Rails does.
 - Some things can be written in two or more ways, as in Rails:

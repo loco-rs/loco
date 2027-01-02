@@ -3553,7 +3553,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **order_all**`(self: &mut Self, text: &str) -> &mut Self` — The same order text for every column (Rails `order: "NULLS FIRST"`); PostgreSQL
 - `fn` **unique**`(self: &mut Self) -> &mut Self` — A unique index (named like any other, `index_<table>_on_<cols>`)
 - `fn` **using**`(self: &mut Self, method: &str) -> &mut Self` — The index method (PostgreSQL), for example `gin`
-- `fn` **where_**`(self: &mut Self, sql: impl Trait) -> &mut Self` — A partial index
+- `fn` **where_**`(self: &mut Self, sql: impl Trait) -> &mut Self` — A partial index; `sql` is written as given
 
 ### `InternalMetadata`
 

@@ -47,6 +47,14 @@ impl KeySource for Credentials {
                 "the credentials have an unknown key `{key}`: did you mean `{BLOCK}`?"
             )));
         }
+        // `primary_key` alone may be the app's own. The other two are of no other block.
+        if let Some(key) = self.elsewhere(BLOCK, &NAMES[1..]) {
+            return Err(Error::Message(format!(
+                "the credentials hold keys for encrypted columns at `{key}`, where nothing reads \
+                 them: put {} under `{BLOCK}`",
+                NAMES.join(", ")
+            )));
+        }
         if self.node(BLOCK).is_some_and(|block| !block.is_mapping()) {
             return Err(Error::Message(format!(
                 "`{BLOCK}` in the credentials must hold the keys {}, not a single value or a list",
@@ -297,8 +305,20 @@ mod tests {
         let found = err("active_record_encrypton: {primary_key: hunter1}");
         assert!(found.contains("`active_record_encrypton`"), "{found}");
         assert!(found.contains("`active_record_encryption`"), "{found}");
+        for misplaced in [
+            "active_record_encrypt: {primary_key: hunter1, key_derivation_salt: hunter2}",
+            "encryption: {deterministic_key: hunter1}",
+            "deterministic_key: hunter1",
+        ] {
+            let found = err(misplaced);
+            let name = misplaced.split(':').next().unwrap();
+            assert!(found.contains(&format!("at `{name}`")), "{found}");
+            assert!(found.contains("`active_record_encryption`"), "{found}");
+            assert!(!found.contains("hunter"), "{found}");
+        }
         // Other names are the app's own.
-        let own = Credentials::from_yaml("active_record: {url: x}\nencryption: {a: b}").unwrap();
+        let own =
+            Credentials::from_yaml("active_record: {primary_key: x}\nencryption: {a: b}").unwrap();
         assert!(own.keys().unwrap().is_none());
     }
 

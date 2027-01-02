@@ -26,7 +26,7 @@ webhooks:
     tolerance_secs: 300
 ```
 
-An empty secret refuses every request: HMAC accepts an empty key, so verifying against one would let anyone sign a payload.
+An empty secret refuses every request: HMAC accepts an empty key, so verifying against one would let anyone sign a payload. Production does not start with a placeholder such as `changeme`.
 
 The `scheme` says how the signature is laid out:
 

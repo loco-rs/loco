@@ -225,9 +225,20 @@ fn wire(
     }
 }
 
-/// A letter, a digit, `_` and `.` only: what the server takes in the name of a setting.
-fn check_variable_names(config: &PoolConfig) -> Result<()> {
-    for (name, _) in &config.session_variables {
+/// A letter, a digit, `_` and `.` only: what the server takes in the name of a setting. Every
+/// quoted text relies on `standard_conforming_strings`: without it a backslash in a value ends
+/// the text early, and the rest of the value runs as SQL.
+fn check_variables(config: &PoolConfig) -> Result<()> {
+    for (name, value) in &config.session_variables {
+        if name.eq_ignore_ascii_case("standard_conforming_strings")
+            && !["'on'", "'true'"].contains(&value.to_lowercase().as_str())
+        {
+            return Err(Error::Configuration(
+                "the session variable `standard_conforming_strings` must stay on: values are \
+                 quoted for it"
+                    .to_owned(),
+            ));
+        }
         if name.is_empty()
             || !name
                 .chars()
@@ -300,7 +311,7 @@ pub(super) async fn connect(
     if let Some(d) = config.statement_timeout {
         startup.push(("statement_timeout".to_owned(), d.as_millis().to_string()));
     }
-    check_variable_names(config)?;
+    check_variables(config)?;
     let variables = config.session_variables.clone();
     let configure = config.configure_connection.clone();
     let options = PgConnectOptions::from_str(&config.url)

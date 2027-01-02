@@ -121,6 +121,17 @@ pub(crate) fn defaults<T: serde::de::DeserializeOwned>() -> T {
         .expect("every middleware config field has a serde default")
 }
 
+/// Axum panics on a path to mount at that does not start with `/`.
+fn check_static_uri(uri: &str) -> Result<()> {
+    if uri.starts_with('/') {
+        return Ok(());
+    }
+    Err(crate::Error::Message(format!(
+        "server.middlewares.static.folder.uri must start with `/`, such as `/static`: it is \
+         `{uri}`"
+    )))
+}
+
 /// The built-in middleware as a [`MiddlewareStack`], outermost first, each
 /// layer configured from `config/<env>.yaml`. The app edits it in
 /// [`Hooks::middleware`](crate::app::Hooks::middleware).

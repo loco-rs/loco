@@ -614,7 +614,8 @@ impl ConnectOptions {
     /// database option): `.session_variable("timezone", SessionValue::text("America/New_York"))`.
     /// It is `SET` on every new connection before the pool hands it out, so `SHOW` reads it
     /// back on every pooled connection. `SessionValue::Default` sends `SET .. TO DEFAULT`;
-    /// `SessionValue::Unset` sends nothing. A name outside `[A-Za-z0-9_.]` is `Error::Configuration` at connect.
+    /// `SessionValue::Unset` sends nothing. A name outside `[A-Za-z0-9_.]` is `Error::Configuration` at connect,
+    /// and so is turning `standard_conforming_strings` off, which the quoting of values relies on.
     /// `Error::Unsupported` on SQLite.
     #[must_use]
     pub fn session_variable(mut self, name: impl Into<String>, value: SessionValue) -> Self {

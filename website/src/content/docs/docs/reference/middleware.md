@@ -66,7 +66,7 @@ Listed from the innermost to the outermost.
 ### 1. `limit_payload`
 
 - **Config key:** `limit_payload` · **Struct:** `limit_payload::LimitPayload`
-- **Default:** effectively always enabled — `is_enabled()` is hard-coded `true`; there is no `enable` field. To turn it off, set `body_limit: disable`.
+- **Default:** effectively always enabled — `is_enabled()` is hard-coded `true`; there is no `enable` field. To turn it off, set `body_limit: disable`; production then logs a warning at start.
 - **Purpose:** caps the request body size via Axum's `DefaultBodyLimit`.
 - **Knobs:**
 
@@ -270,7 +270,7 @@ If neither `file` nor `not_found` is set, the bundled `fallback.html` is served.
 ### 14. `secure_headers`
 
 - **Config key:** `secure_headers` · **Struct:** `secure_headers::SecureHeader { enable, preset, overrides }`
-- **Default:** **enabled** in every environment, with the `rails` preset: the default headers of a Rails app. A block that does not name a `preset` uses `github`. Set `enable: false` to send none.
+- **Default:** **enabled** in every environment, with the `rails` preset: the default headers of a Rails app. A block that does not name a `preset` uses `github`. Set `enable: false` to send none; production then logs a warning at start.
 - **Purpose:** injects a preset bundle of security headers, individually overridable. A header the handler set itself is kept. `rails` sends `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `X-Permitted-Cross-Domain-Policies: none`, `Referrer-Policy: strict-origin-when-cross-origin` and `X-XSS-Protection: 0`; `github` adds a Content-Security-Policy, HSTS and `X-Download-Options`. The `config/production.yaml` of a new app adds HSTS to `rails`; see [Deploy](/docs/how-to/deploy#security-headers).
 - **Place in the stack:** between `fallback` and `respond_to`, so the page for an unknown route and a refused form post have the headers too.
 - **Knobs:**

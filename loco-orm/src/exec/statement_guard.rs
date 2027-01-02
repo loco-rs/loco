@@ -1376,3 +1376,17 @@ async fn pg_state(tx: &mut driver::Tx) -> Result<(String, bool)> {
         row.get_string(1)?.as_deref() == Some("on"),
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{tokens, Dialect};
+
+    #[test]
+    fn backslashes_are_refused_when_strings_are_not_standard() {
+        let read = |sql, plain_strings| tokens(sql, Dialect::Postgres, plain_strings);
+        let why = read("SELECT '\\''; COMMIT; --'", false).unwrap_err();
+        assert!(why.contains("backslash"), "{why}");
+        read("SELECT 'plain'", false).unwrap();
+        read("SELECT 'a\\b'", true).unwrap();
+    }
+}

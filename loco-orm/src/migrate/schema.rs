@@ -594,7 +594,7 @@ impl ColumnBuilder {
         self
     }
 
-    /// A column `CHECK`.
+    /// A column `CHECK`; `sql` is written as given.
     pub fn check(&mut self, sql: impl Into<String>) -> &mut Self {
         self.def.check = Some(sql.into());
         self
@@ -739,7 +739,7 @@ impl IndexBuilder {
         self
     }
 
-    /// A partial index.
+    /// A partial index; `sql` is written as given.
     pub fn where_(&mut self, sql: impl Into<String>) -> &mut Self {
         self.def.where_ = Some(sql.into());
         self
@@ -2004,7 +2004,7 @@ impl TableBuilder {
     }
 
     /// `create_table(.., options: "PARTITION BY LIST (kind)")` / `"INHERITS (parent)"`: text written after the
-    /// closing parenthesis (PostgreSQL; the schema dump reads it back).
+    /// closing parenthesis, as SQL and as given (PostgreSQL; the schema dump reads it back).
     pub fn options(&mut self, options: &str) -> &mut Self {
         self.options = Some(options.to_owned());
         self
@@ -4771,7 +4771,7 @@ impl Schema {
     }
 
     /// `add_exclusion_constraint(table, expression, using: :gist, ..)` (PostgreSQL);
-    /// inverse `remove_exclusion_constraint`.
+    /// inverse `remove_exclusion_constraint`. The expression is SQL, written as given.
     pub fn add_exclusion_constraint(
         &mut self,
         table: &str,

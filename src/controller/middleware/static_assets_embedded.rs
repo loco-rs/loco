@@ -208,6 +208,7 @@ impl MiddlewareLayer for StaticAssets {
     /// This method wraps the provided [`AXRouter`] with a service to serve
     /// static files from embedded assets built into the binary.
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
+        super::check_static_uri(&self.folder.uri)?;
         Ok(self.mount(app, get_embedded_static_assets()))
     }
 }
@@ -319,6 +320,22 @@ mod tests {
             let got = get(uri, folder, path).await;
             let expected = (StatusCode::NOT_FOUND, "missing".to_string());
             assert_eq!(got, expected, "{folder} under {uri}: {path}");
+        }
+    }
+
+    #[test]
+    fn a_folder_uri_without_a_leading_slash_is_an_error() {
+        let mut assets = StaticAssets {
+            must_exist: false,
+            ..StaticAssets::default()
+        };
+        for (uri, fine) in [("static", false), ("", false), ("/static", true)] {
+            assets.folder.uri = uri.to_string();
+            let applied = assets.apply(AXRouter::new());
+            assert_eq!(applied.is_ok(), fine, "{uri}");
+            if let Err(error) = applied {
+                assert!(error.to_string().contains("static.folder.uri"), "{error}");
+            }
         }
     }
 }

@@ -127,6 +127,8 @@ impl MiddlewareLayer for StaticAssets {
             )));
         }
 
+        super::check_static_uri(&self.folder.uri)?;
+
         // The page for a missing file is a 404, except an app shell
         // (`index.html`) standing in for a client-side route.
         let shell = self.fallback.file_name().is_some_and(|f| f == "index.html");
@@ -198,6 +200,27 @@ impl MiddlewareLayer for StaticAssets {
             Ok(app.fallback_service(static_service))
         } else {
             Ok(app.nest_service(&self.folder.uri, static_service))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_uri_without_a_leading_slash_is_an_error() {
+        let mut assets = StaticAssets {
+            must_exist: false,
+            ..StaticAssets::default()
+        };
+        for (uri, fine) in [("static", false), ("", false), ("/static", true)] {
+            assets.folder.uri = uri.to_string();
+            let applied = assets.apply(AXRouter::new());
+            assert_eq!(applied.is_ok(), fine, "{uri}");
+            if let Err(error) = applied {
+                assert!(error.to_string().contains("static.folder.uri"), "{error}");
+            }
         }
     }
 }

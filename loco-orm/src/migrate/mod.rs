@@ -416,7 +416,7 @@ impl Migrations {
         dialect: Dialect,
     ) -> Result<std::collections::BTreeMap<(String, String), ColType>> {
         Ok(self
-            .catalog_before(i64::MAX, true, dialect, &Records::new())?
+            .catalog_before(i64::MAX, dialect, &Past::default())?
             .column_types())
     }
 
@@ -439,21 +439,45 @@ impl Migrations {
         Ok(sorted)
     }
 
-    /// The catalog after the `up` of every migration up to `version` (inclusive or
-    /// not), for SQLite rebuilds.
+    /// The migrations that ran before `version` and those that ran after it, each in the order they
+    /// ran, which is not always that of their versions: a branch merged late brings an older one.
+    /// Without a database, all of them by version.
+    fn around(&self, version: i64, past: &Past) -> Result<(Vec<&Entry>, Vec<&Entry>)> {
+        let mut ran = self.sorted()?;
+        let Some(applied) = &past.applied else {
+            ran.retain(|e| e.version < version);
+            return Ok((ran, Vec::new()));
+        };
+        let at = |version| applied.iter().position(|v| *v == version);
+        ran.retain(|e| e.version != version && at(e.version).is_some());
+        ran.sort_by_key(|e| at(e.version));
+        let own = at(version).unwrap_or(applied.len());
+        let after = ran.partition_point(|e| at(e.version) < Some(own));
+        let after = ran.split_off(after);
+        Ok((ran, after))
+    }
+
+    /// The catalog after the `up` of every migration that ran before `version`.
     fn catalog_before(
         &self,
         version: i64,
-        inclusive: bool,
         dialect: Dialect,
-        records: &Records,
+        past: &Past,
     ) -> Result<catalog::Catalog> {
         let mut catalog = catalog::Catalog::default();
-        for entry in self.sorted()? {
-            if entry.version > version || (!inclusive && entry.version == version) {
-                break;
-            }
-            catalog.read_record(records.get(&entry.version).map(String::as_str));
+        Self::replay(&mut catalog, self.around(version, past)?.0, dialect, past)?;
+        Ok(catalog)
+    }
+
+    /// Record the `up` of each of `entries` in `catalog`.
+    fn replay(
+        catalog: &mut catalog::Catalog,
+        entries: Vec<&Entry>,
+        dialect: Dialect,
+        past: &Past,
+    ) -> Result<()> {
+        for entry in entries {
+            catalog.read_record(past.record(entry.version));
             for op in entry.ops(Direction::Up, Some(dialect))? {
                 for step in &op.steps {
                     catalog.replay(&op, step, dialect);
@@ -461,17 +485,17 @@ impl Migrations {
             }
         }
         catalog.read_record(None);
-        Ok(catalog)
+        Ok(())
     }
 
     /// The catalog one run of `entry` resolves `ops` against: SQLite rebuilds, derived index names
     /// and `if_exists` / `if_not_exists` read it. It is built only when an operation has steps;
     /// otherwise it is empty and no other migration is recorded.
     ///
-    /// `Up` starts from the `up` of every earlier migration. `Down` does not record this
+    /// `Up` starts from the `up` of every migration that ran. `Down` does not record this
     /// migration's `up` (Rails runs only `down`): it starts from the catalog before this migration
     /// and applies the inverse of each `down` operation in reverse order, which rebuilds the state
-    /// `up` left. A `down` written by hand with an operation that has no inverse (raw `execute`,
+    /// `up` left, and then the `up` of those that ran later. A `down` written by hand with an operation that has no inverse (raw `execute`,
     /// `drop_table`) falls back to recording `up`.
     fn catalog_for(
         &self,
@@ -479,14 +503,16 @@ impl Migrations {
         direction: Direction,
         ops: &[Op],
         dialect: Dialect,
-        records: &Records,
+        past: &Past,
     ) -> Result<catalog::Catalog> {
         if ops.iter().all(|op| op.steps.is_empty()) {
             return Ok(catalog::Catalog::default());
         }
-        let mut catalog = self.catalog_before(entry.version, false, dialect, records)?;
+        let (before, after) = self.around(entry.version, past)?;
+        let mut catalog = catalog::Catalog::default();
+        Self::replay(&mut catalog, before, dialect, past)?;
         if direction == Direction::Down {
-            catalog.read_record(records.get(&entry.version).map(String::as_str));
+            catalog.read_record(past.record(entry.version));
             if ops
                 .iter()
                 .all(|op| op.inverse.is_some() || op.steps.is_empty())
@@ -505,6 +531,10 @@ impl Migrations {
             }
             catalog.read_record(None);
         }
+        Self::replay(&mut catalog, after, dialect, past)?;
+        if let Some(applied) = &past.applied {
+            catalog.incomplete = applied.iter().any(|version| !self.contains(*version));
+        }
         Ok(catalog)
     }
 
@@ -514,8 +544,20 @@ impl Migrations {
     }
 }
 
-/// What each migration recorded of its conditional operations (see [`catalog::lines`]), by version.
-type Records = std::collections::BTreeMap<i64, String>;
+/// What the database says of the migrations that ran in it. The default is no database.
+#[derive(Default)]
+struct Past {
+    /// Their versions, in the order they ran.
+    applied: Option<Vec<i64>>,
+    /// What each recorded of its conditional operations (see [`catalog::lines`]), by version.
+    records: std::collections::BTreeMap<i64, String>,
+}
+
+impl Past {
+    fn record(&self, version: i64) -> Option<&str> {
+        self.records.get(&version).map(String::as_str)
+    }
+}
 
 /// One operation as the dialect runs it: its description and its statements.
 #[derive(Debug, Default)]

@@ -1,5 +1,5 @@
 //! What a dump writes for the parts of an index or a constraint the DSL has no word for.
-use loco_orm::migrate::{DumpOptions, DumpSchemas};
+use loco_orm::migrate::{DumpOptions, DumpSchemas, Schema};
 use loco_orm::{raw, Db, Reflect};
 
 use super::common::{pg, pg_database, sqlite};
@@ -423,5 +423,58 @@ async fn a_key_that_takes_null_is_dumped_as_one() {
     for table in ["tags", "loaded"] {
         let insert = format!("INSERT INTO {table} (code) VALUES (NULL)");
         raw::execute(&insert).run().on(&made).await.unwrap();
+    }
+}
+
+/// What the dump of the next test says.
+fn with_a_table_as_its_statement(s: &mut Schema) {
+    s.create_table("pages", |t| {
+        t.id();
+        t.bigint("visit_id").null();
+    });
+    s.create_table("sessions", |t| {
+        t.id();
+        t.bigint("user_id").null();
+    });
+    s.create_table("users", |t| {
+        t.id();
+    });
+    s.add_foreign_key("pages", "visits").column("visit_id");
+    s.add_foreign_key("sessions", "users").column("user_id");
+    s.execute(
+        "CREATE TABLE visits (id integer PRIMARY KEY, session_id integer REFERENCES sessions (id)) STRICT",
+    );
+    s.execute("CREATE INDEX by_session ON visits (session_id)");
+}
+
+/// SQLite builds a table again to add a key, so a statement that names it comes after that.
+#[tokio::test]
+async fn a_table_kept_as_its_statement_comes_after_the_keys() {
+    let made = sqlite().await;
+    up(&made, 1, with_a_table_as_its_statement).await.unwrap();
+    let text = dump(&made).await;
+    let at = |part: &str| {
+        text.find(part)
+            .unwrap_or_else(|| panic!("no {part} in {text}"))
+    };
+    let statement = at("s.execute(\"CREATE TABLE visits");
+    assert!(
+        at(r#"s.add_foreign_key("sessions", "users")"#) < statement,
+        "{text}"
+    );
+    assert!(
+        at(r#"s.add_foreign_key("pages", "visits")"#) < statement,
+        "{text}"
+    );
+    assert!(statement < at("CREATE INDEX by_session"), "{text}");
+    for (sql, held) in [
+        ("INSERT INTO sessions (id, user_id) VALUES (1, 9)", false),
+        ("INSERT INTO visits (id, session_id) VALUES (1, 9)", false),
+        ("INSERT INTO pages (id, visit_id) VALUES (1, 9)", false),
+        ("INSERT INTO visits (id, session_id) VALUES (1, NULL)", true),
+        ("INSERT INTO pages (id, visit_id) VALUES (1, 1)", true),
+    ] {
+        let done = raw::execute(sql).run().on(&made).await;
+        assert_eq!(done.is_ok(), held, "{sql}");
     }
 }

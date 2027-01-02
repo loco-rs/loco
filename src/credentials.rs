@@ -121,6 +121,23 @@ impl Credentials {
             .find_map(|found| found.path.into_iter().next())
     }
 
+    /// Where the credentials hold one of `keys` without a block named `block`:
+    /// under another name, or at the top, outside any block.
+    #[cfg(loco_db)]
+    pub(crate) fn elsewhere(&self, block: &str, keys: &[&str]) -> Option<String> {
+        let top = self.tree.as_mapping()?;
+        if top.contains_key(block) {
+            return None;
+        }
+        top.iter().find_map(|(name, value)| {
+            let name = crate::config::key_text(name);
+            let inside = value.as_mapping();
+            let held = keys.contains(&name.as_str())
+                || inside.is_some_and(|inside| keys.iter().any(|key| inside.contains_key(*key)));
+            held.then_some(name)
+        })
+    }
+
     /// The scalars at a dotted name that holds one value or a list of them, as
     /// text. Empty when it is absent or blank.
     ///

@@ -6,13 +6,21 @@
 //! [`refuse_unsafe`] is the check at start; `cargo loco doctor` lists the same
 //! [`problems`], and the [`warnings`] that a start logs.
 
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
 
 #[cfg(feature = "auth")]
 use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine as _};
 
 use super::{template, AuthStrategy, Config};
-use crate::{controller::middleware::host_authorization, environment::Environment, Error, Result};
+use crate::{
+    controller::middleware::{host_authorization, limit_payload::DefaultBodyLimitKind},
+    environment::Environment,
+    Error, Result,
+};
 
 /// The shortest secret production takes, in characters.
 const MIN_SECRET: usize = 32;
@@ -140,6 +148,7 @@ pub fn problems(config: &Config) -> Vec<String> {
 
     #[cfg(loco_db)]
     problems.extend(encryption_key_problems(config));
+    problems.extend(shared_secret_problems(config));
 
     let any_host = "write `hosts: [\"*\"]` to accept any host on purpose";
     match &config.server.hosts {
@@ -212,7 +221,77 @@ pub fn warnings(config: &Config) -> Vec<String> {
                 .to_string(),
         );
     }
+    if let Some(session) = config.auth.as_ref().and_then(|auth| auth.session.as_ref())
+        && session.secure == Some(false)
+    {
+        warnings.push(
+            "a browser sends the session cookie over plain HTTP too, where others can read it: \
+             `auth.session.secure` is `false`. Remove that line."
+                .to_string(),
+        );
+    }
+    let headers = config.server.middlewares.secure_headers.as_ref();
+    let none = headers.and_then(|headers| {
+        let empty = headers.preset == "empty" && headers.overrides.iter().all(BTreeMap::is_empty);
+        match (headers.enable, empty) {
+            (false, _) => Some("enable: false"),
+            (true, true) => Some("preset: empty"),
+            (true, false) => None,
+        }
+    });
+    if let Some(line) = none {
+        warnings.push(format!(
+            "responses have no security headers: `server.middlewares.secure_headers` has \
+             `{line}`. Remove that line, unless a proxy in front of the app sets them."
+        ));
+    }
+    let limit = config.server.middlewares.limit_payload.as_ref();
+    if limit.is_some_and(|limit| matches!(limit.body_limit, DefaultBodyLimitKind::Disable)) {
+        warnings.push(
+            "a request body can be of any size: `server.middlewares.limit_payload.body_limit` is \
+             `disable`. Set the largest size the app takes, unless a proxy in front of it has a \
+             limit."
+                .to_string(),
+        );
+    }
     warnings
+}
+
+/// The secrets shared with another service that still hold the text of an
+/// example. The service chooses them, so their length is not checked, and an
+/// empty one turns off what uses it.
+fn shared_secret_problems(config: &Config) -> Vec<String> {
+    let webhooks = config
+        .webhooks
+        .iter()
+        .map(|(name, webhook)| (format!("webhooks.{name}.secret"), webhook.secret.as_str()));
+    let oauth = config.auth.as_ref().and_then(|auth| auth.oauth.as_ref());
+    let clients = oauth.iter().flat_map(|oauth| {
+        oauth.providers.iter().map(|(name, provider)| {
+            (
+                format!("auth.oauth.providers.{name}.client_secret"),
+                provider.client_secret.as_str(),
+            )
+        })
+    });
+    let webhook = config
+        .notifications
+        .as_ref()
+        .and_then(|notifications| notifications.webhook.as_ref());
+    let webhook = webhook.and_then(|webhook| {
+        let secret = webhook.secret.as_deref()?;
+        Some(("notifications.webhook.secret".to_string(), secret))
+    });
+    webhooks
+        .chain(clients)
+        .chain(webhook)
+        .filter_map(|(key, secret)| {
+            let problem = written_by_hand(secret.trim(), &config.development_secrets)?;
+            Some(format!(
+                "{key} {problem}. Set it to the secret that the other service has."
+            ))
+        })
+        .collect()
 }
 
 /// What is wrong with `auth.session.secret`, for production.
@@ -730,6 +809,10 @@ mod tests {
         Some(vec![AuthStrategy::Jwt]),
         &[]
     )]
+    #[case::no_headers("{secure_headers: {enable: false}}", None, None, &["secure_headers"])]
+    #[case::no_preset("{secure_headers: {preset: empty}}", None, None, &["preset: empty"])]
+    #[case::no_limit("{limit_payload: {body_limit: disable}}", None, None, &["limit_payload"])]
+    #[case::a_limit("{limit_payload: {body_limit: 5mb}}", None, None, &[])]
     fn a_protection_that_is_turned_off_is_a_warning(
         #[case] middlewares: &str,
         #[case] host: Option<&str>,
@@ -746,6 +829,54 @@ mod tests {
             assert!(warning.contains(name), "{warning}");
         }
         assert_eq!(problems(&config), [""; 0]);
+    }
+
+    #[test]
+    fn a_session_cookie_over_plain_http_is_a_warning() {
+        let mut config = config(Some(RANDOM), None);
+        for (secure, expected) in [(None, 0), (Some(true), 0), (Some(false), 1)] {
+            let auth = config.auth.as_mut().unwrap();
+            auth.session.as_mut().unwrap().secure = secure;
+            let found = warnings(&config);
+            assert_eq!(found.len(), expected, "{found:?}");
+            assert!(found
+                .iter()
+                .all(|text| text.contains("auth.session.secure")));
+        }
+    }
+
+    #[rstest]
+    #[case::random("kX3vQ9zR7mB2nL8wT5cY", false)]
+    #[case::empty("", false)]
+    #[case::placeholder("changeme", true)]
+    #[case::todo("todo", true)]
+    #[case::unfilled("${WEBHOOK_SECRET}", true)]
+    fn a_shared_secret_left_as_an_example_is_refused(#[case] secret: &str, #[case] refused: bool) {
+        let mut config = config(Some(RANDOM), None);
+        config.webhooks = serde_yaml::from_str(&format!("github: {{secret: '{secret}'}}")).unwrap();
+        config.notifications = serde_yaml::from_str(&format!(
+            "webhook: {{url: 'https://example.com', secret: '{secret}'}}"
+        ))
+        .unwrap();
+        config.auth.as_mut().unwrap().oauth = serde_yaml::from_str(&format!(
+            "providers: {{google: {{client_id: a, client_secret: '{secret}'}}}}"
+        ))
+        .unwrap();
+        let found = problems(&config);
+        if !refused {
+            assert_eq!(found, [""; 0]);
+            return;
+        }
+        let keys = [
+            "webhooks.github.secret",
+            "auth.oauth.providers.google.client_secret",
+            "notifications.webhook.secret",
+        ];
+        assert_eq!(found.len(), keys.len(), "{found:?}");
+        for (problem, key) in found.iter().zip(keys) {
+            assert!(problem.starts_with(key), "{problem}");
+            assert!(!problem.contains(secret), "{problem}");
+        }
     }
 
     #[rstest]

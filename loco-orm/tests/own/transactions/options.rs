@@ -637,3 +637,30 @@ fn no_debug_and_no_error_shows_a_password() {
     assert_eq!(DbConfig::primary("postgres://me:s3cret@db").database(), "");
     assert_eq!(DbConfig::primary(url).database(), "app");
 }
+
+/// Without `standard_conforming_strings` a backslash in a value would end its text early.
+#[tokio::test]
+async fn the_setting_that_quoting_relies_on_stays_on() {
+    let Some(options) = targets("own_opt_quoting").await.pop() else {
+        return;
+    };
+    if options.database_exists().is_ok() {
+        return;
+    }
+    let connect = |name: &str, value| {
+        Db::connect_with(options.clone().session_variable(name.to_owned(), value))
+    };
+    for (name, value) in [
+        ("standard_conforming_strings", SessionValue::Off),
+        ("Standard_Conforming_Strings", SessionValue::text("0")),
+        // The default of the user or the database may be off.
+        ("standard_conforming_strings", SessionValue::Default),
+    ] {
+        let error = connect(name, value).await.unwrap_err();
+        assert!(error.to_string().contains("must stay on"), "{error}");
+    }
+    let db = connect("standard_conforming_strings", SessionValue::On)
+        .await
+        .unwrap();
+    assert_eq!(show(&db, "standard_conforming_strings").await, "on");
+}

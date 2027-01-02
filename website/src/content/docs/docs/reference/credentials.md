@@ -56,9 +56,11 @@ In code, by dotted name: `ctx.credential("smtp.password")` or
 `ctx.config.credential(..)`, an `Option<String>` (scalars are stringified).
 
 The keys under `active_record_encryption` encrypt database columns. Any other
-name there, or a misspelling of the block's own name, stops the app. Production
+name there stops the app, and so does a `deterministic_key` or a
+`key_derivation_salt` under another block when no block has this name. Production
 does not start with a `primary_key` or `deterministic_key` that is short (under
-32 characters) or a common placeholder, nor with such a `LOCO_MASTER_KEY`. To replace a
+32 characters) or a common placeholder, nor with such a `LOCO_MASTER_KEY`. The
+salt is not a secret, so its text is not checked. To replace a
 key, see [Rotate encryption keys](/docs/how-to/rotate-encryption-keys).
 
 ## Seeing the config without the secrets

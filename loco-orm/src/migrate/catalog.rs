@@ -541,6 +541,8 @@ pub struct Catalog {
     offline: bool,
     /// The operation being resolved is `Migration[7.0]` or older: a derived index name is not shortened.
     legacy_names: bool,
+    /// A migration that ran is no longer in the code: what it changed is not known here.
+    pub(super) incomplete: bool,
 }
 
 const fn is_word_byte(b: u8) -> bool {
@@ -1642,6 +1644,12 @@ impl Catalog {
     fn apply_rebuilt(&mut self, op: &DdlOp, table: &str) -> Result<Vec<DdlOp>> {
         let before = self.known(table)?.def.clone();
         let indexes_before = self.known(table)?.indexes.clone();
+        if let DdlOp::ChangeColumn { column, .. } = op {
+            self.refuse_missing(&before, &column.name)?;
+        }
+        if let DdlOp::ChangeNull { column, .. } | DdlOp::ChangeDefault { column, .. } = op {
+            self.refuse_missing(&before, column)?;
+        }
         // A column the replayed schema does not know is still a rebuild, as in Rails
         // (sqlite3_adapter `remove_column` -> `alter_table`): the copy leaves it out
         // and nothing raises (migration_test L283).
@@ -1650,6 +1658,18 @@ impl Catalog {
             self.keep_narrowed_indexes(table, name, indexes_before);
         }
         self.rebuild(table, &before)
+    }
+
+    /// PostgreSQL refuses to change a column that is not there; a rebuild would change nothing.
+    fn refuse_missing(&self, table: &TableDef, column: &str) -> Result<()> {
+        // Without a database, one made by hand is not known.
+        if self.offline || table.column(column).is_some() {
+            return Ok(());
+        }
+        Err(Error::Configuration(format!(
+            "Table '{}' has no column '{column}'",
+            table.name
+        )))
     }
 
     /// `resolve_checked` for `add_enum_value` on SQLite: every table with a column of the enum rebuilt.
@@ -1692,7 +1712,8 @@ impl Catalog {
                 *out.entry(renamed.before(table)).or_default() |= rebuilt;
             }
         }
-        out.retain(|table, _| self.replayed(table).is_none());
+        let unsure = self.incomplete && dialect == Dialect::Sqlite;
+        out.retain(|table, _| unsure || self.replayed(table).is_none());
         out
     }
 
@@ -1715,6 +1736,31 @@ impl Catalog {
         }
         out.retain(|table| self.replayed(table).is_some());
         out.into_iter().collect()
+    }
+
+    /// Whether the table the database has is another than the migrations describe: a rebuild from
+    /// their description would bring back a column that is gone (SQLite reads the name of a missing
+    /// column as a text, and copies that), or lose a default. What the database has more is for
+    /// [`supplement`](Self::supplement).
+    pub(super) fn differs(&self, live: &super::live::Live) -> bool {
+        let Some(table) = self.tables.get(&live.def.name) else {
+            return false;
+        };
+        let default = |column: &ColumnDef| {
+            let text = crate::render::ddl::default_text(column, Dialect::Sqlite);
+            text.map(|text| bare(&text))
+        };
+        let column = |name: &str| {
+            let mut columns = live.def.columns.iter();
+            columns.find(|c| c.name.eq_ignore_ascii_case(name))
+        };
+        table.def.columns.iter().any(|known| {
+            let Some(held) = column(&known.name) else {
+                return true;
+            };
+            let key = known.primary_key || table.def.primary_key.contains(&known.name);
+            !key && (known.null != held.null || default(known) != default(held))
+        })
     }
 
     /// Add what the database has on a table and the migrations do not name (a column, index or

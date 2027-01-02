@@ -14,7 +14,7 @@ use super::catalog::Catalog;
 use super::data::{DataStep, Work};
 use super::live::Dependents;
 use super::schema::Op;
-use super::{plan_entry, Change, Direction, Entry, Migrations, Planned, Records, Schema};
+use super::{plan_entry, Change, Direction, Entry, Migrations, Past, Planned, Schema};
 use crate::ast::ddl::{DdlOp, IndexDef};
 use crate::ast::Statement;
 use crate::driver::Row;
@@ -375,11 +375,17 @@ struct Recorded {
     conditional: Option<String>,
 }
 
-/// What the migrations in `rows` recorded of their conditional operations.
-fn records(rows: &BTreeMap<i64, Recorded>) -> Records {
-    rows.iter()
-        .filter_map(|(version, row)| Some((*version, row.conditional.clone()?)))
-        .collect()
+/// What `rows` say of the migrations that ran.
+fn past(rows: &BTreeMap<i64, Recorded>) -> Past {
+    let mut applied: Vec<_> = rows.iter().collect();
+    applied.sort_by_key(|(version, row)| (row.applied_at, **version));
+    Past {
+        applied: Some(applied.into_iter().map(|(version, _)| *version).collect()),
+        records: rows
+            .iter()
+            .filter_map(|(version, row)| Some((*version, row.conditional.clone()?)))
+            .collect(),
+    }
 }
 
 /// What a run of one migration has done so far.
@@ -1979,17 +1985,18 @@ impl<'a> Migrator<'a> {
         let recorded = (entries.iter())
             .map(|entry| entry.ops(direction, Some(dialect)))
             .collect::<Result<Vec<_>>>()?;
-        let all = |records| (self.migrations).catalog_before(i64::MAX, true, dialect, records);
+        let past = Past::default();
+        let all = || self.migrations.catalog_before(i64::MAX, dialect, &past);
         let mut catalog = Catalog::default();
         if direction == Direction::Down {
             if dialect == Dialect::Sqlite {
-                catalog = all(&Records::new())?;
+                catalog = all()?;
             } else if recorded
                 .iter()
                 .flatten()
                 .flat_map(|op| &op.steps)
                 .any(super::catalog::undoes)
-                && let Ok(all) = all(&Records::new())
+                && let Ok(all) = all()
             {
                 catalog.outcomes_of(all);
             }
@@ -2004,7 +2011,7 @@ impl<'a> Migrator<'a> {
             out.push(header);
             let before = if direction == Direction::Down {
                 self.migrations
-                    .catalog_before(entry.version, false, dialect, &Records::new())
+                    .catalog_before(entry.version, dialect, &past)
                     .ok()
             } else {
                 None
@@ -2207,7 +2214,7 @@ impl<'a> Migrator<'a> {
         rows: &BTreeMap<i64, Recorded>,
     ) -> Result<(Vec<Op>, Catalog, Option<Catalog>)> {
         let dialect = s.dialect;
-        let records = records(rows);
+        let past = past(rows);
         // Irreversible, Unsupported and bad definitions fail here, before any statement.
         let ops = entry.live_ops(&s.conn, direction, dialect).await?;
         if dialect == Dialect::Postgres {
@@ -2215,7 +2222,7 @@ impl<'a> Migrator<'a> {
         }
         let mut catalog = self
             .migrations
-            .catalog_for(entry, direction, &ops, dialect, &records)?;
+            .catalog_for(entry, direction, &ops, dialect, &past)?;
         if dialect == Dialect::Sqlite {
             catalog.read_dependents_live();
         }
@@ -2223,7 +2230,7 @@ impl<'a> Migrator<'a> {
         let before = (direction == Direction::Down)
             .then(|| {
                 self.migrations
-                    .catalog_before(entry.version, false, dialect, &records)
+                    .catalog_before(entry.version, dialect, &past)
                     .ok()
             })
             .flatten();
@@ -2475,9 +2482,15 @@ impl<'a> Migrator<'a> {
             let steps = ops.iter().flat_map(|op| op.steps.iter());
             for table in catalog.known_rebuilds(steps) {
                 let known = catalog.index_names(&table);
-                let live = super::live::read(Erased::new(&s.conn), &table, true, &known).await?;
-                if let Some(live) = live {
+                let read = |known| super::live::read(Erased::new(&s.conn), &table, true, known);
+                let Some(live) = read(&known).await? else {
+                    continue;
+                };
+                if !catalog.differs(&live) {
                     catalog.supplement(live)?;
+                } else if let Some(live) = read(&[]).await? {
+                    // The table the database has is the one to keep.
+                    catalog.adopt(live);
                 }
             }
         }

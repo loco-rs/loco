@@ -83,8 +83,6 @@ pub fn schema(s: &mut Schema) {
         t.index(["tag_id", "book_id"]).name("index_books_tags_on_tag_id_and_book_id").unique();
     });
 
-    s.execute("CREATE TABLE copied(id INT,name TEXT)");
-
     s.create_table("countries", |t| {
         t.string("iso").limit(2).primary_key();
         t.string("name").unique();
@@ -121,9 +119,6 @@ pub fn schema(s: &mut Schema) {
         t.string("name");
         t.index("name").name("index_publishers_on_name");
     });
-
-    s.execute("CREATE TABLE raw_strict (a INT NOT NULL, b ANY) STRICT");
-    s.execute("CREATE INDEX raw_strict_a ON raw_strict (a)");
 
     s.create_table("raw_things", |t| {
         t.integer("id").primary_key();
@@ -180,6 +175,12 @@ pub fn schema(s: &mut Schema) {
     s.add_foreign_key("reviews", "publishers").column("publisher_id");
     s.add_foreign_key("scratch", "books").column("book_id");
     s.add_foreign_key("scratch", "reviews").column("review_id");
+
+    s.execute("CREATE TABLE copied(id INT,name TEXT)");
+
+    s.execute("CREATE TABLE raw_strict (a INT NOT NULL, b ANY) STRICT");
+    s.execute("CREATE INDEX raw_strict_a ON raw_strict (a)");
+
     s.create_view("z_base", "SELECT id AS book, title AS \"as\", author_id FROM books WHERE status = 'published'");
     s.create_view("b_on_z", "SELECT book AS b, 'x as y' AS label FROM z_base");
     s.execute("CREATE TRIGGER raw_touch AFTER UPDATE ON raw_things BEGIN SELECT 1; END");

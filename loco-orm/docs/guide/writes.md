@@ -1123,7 +1123,7 @@ and `insert_all` as well. A virtual `attribute :x, :decimal` with precision and 
 
 ## 144. Write SQL, touches and the remaining STI rows
 
-**`remove_column` and indexes.** `remove_column` drops every index that contains the column, on SQLite as on PostgreSQL. Rails' SQLite adapter keeps the index on the remaining columns under its old name; here a migration means one schema on both. Rolling back `remove_column_with` brings the column back, and not the indexes that held it: add them again in the migration's `down`.
+**`remove_column` and indexes.** On PostgreSQL `remove_column` drops every index that contains the column. On SQLite, as in Rails, an index over several columns stays on those that are left, under its old name, and a unique one stays unique: the migration fails when two rows differ only in the removed column. Remove the index first to have one schema on both. Rolling back `remove_column_with` brings the column back, and not the indexes that held it: add them again in the migration's `down`.
 
 **Long `IN` lists.** A statement that would bind more variables than the driver accepts (SQLite 32766, PostgreSQL 65535; this is the driver's limit, not Rails' `bind_params_length`) is written again with the values of its `IN` lists as typed literals, and with every value as one if that is still too many. The count is the whole statement's: two lists, or a list plus other binds, switch it together. `Num::filter(Num::id.in_list(ids))` and `not_in_list` work for any length and every value type; `find_many` of composite keys sends several statements. A list of more than 2000 rows or composite keys is `(a, b) IN (VALUES ..)`, which the database plans quickly.
 

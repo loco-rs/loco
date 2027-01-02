@@ -131,7 +131,7 @@ auth:
 | `auth.session.cookie_name` | `Option<String>` | optional, default `loco_session` | |
 | `auth.session.max_age` | `Option<u64>` | optional, default 30 days | Cookie store only: the cookie `Max-Age` and the server-enforced expiry inside the signed value. Server-side stores use `ttl`, and their session cookie has no `Max-Age` |
 | `auth.session.ttl` | `Option<u64>` | optional, default 1 day | Server-side stores only: how long an idle session lives, in seconds, at least 1. A request starts it anew when less than half of it is left |
-| `auth.session.secure` | `Option<bool>` | optional | Default: on in production, and wherever `server.host` starts with `https://`. `false` turns it off, for a production app served over plain HTTP |
+| `auth.session.secure` | `Option<bool>` | optional | Default: on in production, and wherever `server.host` starts with `https://`. `false` turns it off, for a production app served over plain HTTP, and production logs a warning at start |
 | `auth.session.sign_in_path` | `Option<String>` | optional | Where `CurrentUser` redirects signed-out navigational requests (`?return_to=` appended); without it they get `401` |
 | `auth.session.return_to_param` | `Option<String>` | optional, default `return_to` | The query parameter that redirect adds. Also the default of `auth.oauth.origin_param` |
 | `auth.session.navigational_formats` | `Option<Vec<String>>` | optional, default `[html]` | `Accept` types that get the redirect rather than `401`: `html`, `turbo_stream`, `json`, `xml`, `"*/*"` (also matches a missing `Accept`), `any` (every request) or a media type. Devise's setting of the same name |

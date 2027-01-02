@@ -2318,7 +2318,8 @@ chain already in hand, so it skips the stages up to it.
 ## Pools, sessions, guards, constraints
 
 - `ConnectOptions::session_variable(name, SessionValue::text(..))` sets a PostgreSQL session
-  variable on every new connection (Rails' `variables:` option).
+  variable on every new connection (Rails' `variables:` option). `standard_conforming_strings`
+  cannot be turned off: the quoting of values relies on it.
 - `Db::prepopulate()` opens connections up to the pool's `min_connections`; `Db::flush_idle(keep)`
   closes idle ones down to `keep`; `Connection::retire()` closes a connection on drop instead of
   returning it to the pool.

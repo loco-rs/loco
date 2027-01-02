@@ -580,6 +580,11 @@ fn column_default(column: &ColumnDef, default: &DefaultDef, dialect: Dialect) ->
     Ok(format!("DEFAULT {text}"))
 }
 
+/// The default of `column` as the dialect writes it.
+pub fn default_text(column: &ColumnDef, dialect: Dialect) -> Option<String> {
+    column_default(column, column.default.as_ref()?, dialect).ok()
+}
+
 /// PostgreSQL's names for an integer column filled from a sequence.
 fn serial_type(ty: &ColType) -> bool {
     matches!(ty, ColType::Raw(name) if ["serial", "bigserial", "smallserial"].contains(&name.as_str()))

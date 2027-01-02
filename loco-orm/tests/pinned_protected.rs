@@ -30,26 +30,25 @@ impl Drop for Dir {
     }
 }
 
-/// The PostgreSQL tests share one database, each in a schema of its own.
+/// A database and a schema of the test's own: a view or a function that another test made would
+/// count for a statement that names it.
 async fn postgres(test: &str) -> Option<Db> {
-    let url = common::pg_server_url().ok()?;
-    let admin = Db::connect(&url).await.unwrap();
-    run(
-        &admin,
-        &format!("DROP SCHEMA IF EXISTS guard_{test} CASCADE"),
-    )
-    .await
-    .unwrap();
+    Some(postgres_at(test).await?.0)
+}
+
+/// [`postgres`] and the address of its database.
+async fn postgres_at(test: &str) -> Option<(Db, String)> {
+    let (admin, url) = common::pg_database(&format!("guard_{test}")).await?;
     run(&admin, &format!("CREATE SCHEMA guard_{test}"))
         .await
         .unwrap();
     let db = Db::connect_with(
-        ConnectOptions::new(url)
+        ConnectOptions::new(url.clone())
             .session_variable("search_path", SessionValue::Text(format!("guard_{test}"))),
     )
     .await
     .unwrap();
-    Some(db)
+    Some((db, url))
 }
 
 async fn run(db: &Db, sql: &str) -> loco_orm::Result<u64> {
@@ -668,7 +667,7 @@ async fn what_an_app_adds_to_postgres_is_allowed_when_it_only_computes() {
 /// A policy runs its functions for each row, unless the role is free of policies.
 #[tokio::test]
 async fn a_policy_that_calls_a_function_with_effects_is_refused() {
-    let Some(db) = self::postgres("policies").await else {
+    let Some((db, url)) = postgres_at("policies").await else {
         return;
     };
     seed(&db).await;
@@ -695,7 +694,7 @@ async fn a_policy_that_calls_a_function_with_effects_is_refused() {
         run(&db, &sql).await.unwrap();
     }
     let limited = Db::connect_with(
-        ConnectOptions::new(common::pg_server_url().unwrap())
+        ConnectOptions::new(url)
             .session_variable("search_path", SessionValue::Text("guard_policies".into()))
             .session_variable("role", SessionValue::Text(role.clone())),
     )
@@ -755,7 +754,7 @@ async fn a_policy_behind_a_view_of_another_role_is_refused() {
 /// What the server tells about itself changes nothing, volatile or not.
 #[tokio::test]
 async fn functions_that_read_are_allowed() {
-    let Some(db) = self::postgres("reads").await else {
+    let Some(db) = self::postgres("reading").await else {
         return;
     };
     for sql in [
@@ -1104,23 +1103,6 @@ async fn a_lost_connection_stops_a_postgres_session() {
     let error = run(&pinned, "SELECT 1").await.unwrap_err();
     assert!(matches!(error, Error::Refused(_)), "{error:?}");
     let _ = pinned.unpin().await;
-}
-
-#[tokio::test]
-async fn backslashes_are_refused_when_strings_are_not_standard() {
-    let Ok(url) = common::pg_server_url() else {
-        return;
-    };
-    let db = Db::connect_with(
-        ConnectOptions::new(url).session_variable("standard_conforming_strings", SessionValue::Off),
-    )
-    .await
-    .unwrap();
-    let pinned = db.pinned_protected(Protection::ReadOnly).await.unwrap();
-    let error = run(&pinned, "SELECT '\\''; COMMIT; --'").await.unwrap_err();
-    assert!(matches!(error, Error::Refused(_)), "{error:?}");
-    run(&pinned, "SELECT 'plain'").await.unwrap();
-    pinned.unpin().await.unwrap();
 }
 
 async fn insert(tx: &impl loco_orm::Transact) -> loco_orm::Result<u64> {
