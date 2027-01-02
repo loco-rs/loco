@@ -1566,7 +1566,8 @@ impl From<&String> for LikePattern {
 /// `ends_with` are case-sensitive on both dialects. `like` and `not_like` are the database's
 /// own `LIKE`, as in Rails (`arel_table[:c].matches(..)` is a plain `LIKE` on SQLite): case-sensitive
 /// on PostgreSQL, ASCII-case-insensitive on SQLite. `ilike` and `not_ilike` are
-/// case-insensitive on both.
+/// case-insensitive on both. A pattern of these four that holds a NUL character is
+/// [`Error::InvalidText`](crate::Error::InvalidText); `contains`, `starts_with` and `ends_with` find one on `SQLite`.
 pub trait Text: IntoExpr<Type = String> {
     /// `self LIKE pattern`; `%` and `_` are wildcards.
     fn like(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope> {

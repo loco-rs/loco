@@ -62,7 +62,7 @@ With `--json`: `dropped` (boolean)
 
 ## `cargo loco db migrate`
 
-Apply the pending migrations, or go to the version you give
+Apply the pending migrations, or go to the version you give with `--to`
 
 - `--to <VERSION>`: Migrate up or down to this version; `0` rolls everything back
 - `--up <VERSION>`: Apply this one migration

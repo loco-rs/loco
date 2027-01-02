@@ -288,6 +288,8 @@ fn an_unknown_key_names_its_path_and_the_nearest_one(#[case] path: &str, #[case]
     "X-Frame-Options"
 )]
 #[case("auth.oauth.providers.github.authorize_params.promt", "prompt")]
+#[case("auth.oauth.providers.github.authorize_params.Prompt", "prompt")]
+#[case("auth.oauth.providers.github.authorize_params.MAX_AGE", "max_age")]
 #[case(
     "auth.oauth.providers.github.authorize_params.alow_signup",
     "allow_signup"

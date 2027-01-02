@@ -75,17 +75,17 @@ from a variable but for plain settings such as `host`, `level` or `bucket` (a co
 under `scheduler:` with a variable in it is masked whole), values that came
 from credentials (anywhere, including inside a longer string), values under
 keys named like a secret (`password`, `token`, `api_key`, `access_key`,
-`authorization`, `bearer`, `webhook_url`, `webhook.url`, anything under `headers`, ...), words that look generated
+`authorization`, `bearer`, `passcode`, `pepper`, `otp`, `webhook_url`, `webhook.url`, anything under `headers`, ...), words that look generated
 (`sk_live_4eC39HqLyjWDarjt`) under any key, also inside a sentence, a command or the path of a URL, all after the host in the
 webhook URL of Slack, Discord, Teams, Telegram or Zapier, any URL under a key named `..webhook..`, and the
 password of a URI (`postgres://user:[secret]@host/db`, whatever characters it
 holds; of one that is malformed, all before the last `@`), of a connection string (`host=db password=[secret]`,
-`Server=db;Pwd=[secret]`) and in SQL (`ALTER ROLE app PASSWORD [secret]`). In a URL, parameters named like a secret
+`Server=db;Pwd=[secret]`) and in SQL (`ALTER ROLE app PASSWORD [secret]`, `ATTACH 'a.db' AS a KEY [secret]`). In a URL, parameters named like a secret
 are masked too (`?token=[secret]`, `?sig=[secret]`, `signature`), and in a command the options named like one
 (`--password [secret]`, `--api-token=[secret]`). `doctor --config` and
 `{:?}` of a `Config` mask the same way. What prints
 as is: a value written in the YAML file under a key that is not named like a
-secret, that does not look generated and has none of the forms above (`run: "backup -p hunter2"`), and a framework setting from an environment variable whose name and key
+secret, that does not look generated and has none of the forms above (`run: "backup -p hunter2"`, or `door: sunflower-river` under `settings:`), and a framework setting from an environment variable whose name and key
 are not secret, such as the port. Keep secrets in credentials or the
 environment, never in the file.
 

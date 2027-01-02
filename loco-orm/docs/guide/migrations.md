@@ -576,13 +576,13 @@ What such a statement creates is in the schema dump too: for sequences, function
 composite types, domains and range types the dump writes the
 database's own SQL as `s.execute(..)`. So it does for what the DSL has no word for on a table: a
 deferrable primary key, the settings of a column, rules, statistics and comments on them. What it
-cannot write (a base type, an aggregate, an object in another PostgreSQL schema, privileges, an
+cannot write (a base type, an operator, a publication, a text search configuration, an object in another PostgreSQL schema, privileges, an
 inherited column that differs from its parent's) is in `SchemaDump::not_dumped`, and `cargo loco db schema` prints each by name.
 
 A SQLite table made by raw SQL is written in the DSL where the DSL can say it, so a database loaded
 from the dump spells some things its own way, with the same effect: type names are in lower case, an
 `INTEGER PRIMARY KEY` says `NOT NULL` (SQLite still fills it when it is left out), a foreign key or a
-check without a name gets one, foreign keys may stand in another order, `DEFAULT 1.50` is `1.5`, a view
+check without a name gets one, `REFERENCES p` names the column (`p (id)`), foreign keys may stand in another order, `DEFAULT 1.50` is `1.5`, a view
 with a column list names its columns in a `WITH`, and comments in the SQL are gone. A table the DSL cannot say (`STRICT`, a named key) keeps its own SQL.
 
 ### 3.11 Messages
@@ -624,7 +624,16 @@ SQLite an index over several columns had stayed on the others when the column we
 ([Write SQL](writes.md#144-write-sql-touches-and-the-remaining-sti-rows)).
 
 Reverting `drop_table_with` or `remove_column_with` brings back the structure and not the rows: the table is
-empty, the column holds its default or `NULL`. The column comes back as the last one of the table.
+empty, the column holds its default or `NULL`. The column comes back as the last one of the table. The same holds for
+`drop_join_table`, `remove_reference` and `remove_morph`, and for the same calls in a `change_table`.
+
+Reverting `change_column_null(table, column, false)` with a `.backfill(value)` lets the column hold `NULL` again.
+The rows that were filled keep `value`: nothing records which ones they were.
+
+Reverting a removal makes what the removal describes, as in Rails. `s.remove_index("items", "big")`
+also removes an index that was made with `.unique()` or `.include(["sku"])`, and its revert makes a plain
+one on `big`. The revert of the migration that made the first index then does not find it, and fails. Give the
+removal the options the index has, so that it comes back the same.
 
 A `NOT NULL` column without a default cannot be added to a table that has rows, so reverting
 `remove_column_with` for one fails there. So does reverting `remove_timestamps`, as in Rails: both columns are

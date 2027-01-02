@@ -1058,7 +1058,7 @@ pub enum Error {
         message: String,
     },
     /// A text value holds a character the database cannot read (PostgreSQL refuses a NUL in a
-    /// text or JSON value; `SQLite` stores it) and the statement names no column for it, such as a
+    /// text or JSON value; `SQLite` stores it, and refuses it in a `LIKE` pattern) and the statement names no column for it, such as a
     /// lookup. A write that names one is [`Error::UnstorableValue`].
     InvalidText {
         /// The database's own message (`invalid byte sequence for encoding "UTF8": 0x00`).

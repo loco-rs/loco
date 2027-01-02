@@ -1683,7 +1683,8 @@ impl RawSelect {
         self
     }
 
-    /// Replace the projections (Arel `projections=`).
+    /// Replace the projections (Arel `projections=`). Each is SQL text, written as given: never
+    /// build one from a request.
     #[must_use]
     pub fn set_projections<'a>(mut self, texts: impl IntoIterator<Item = &'a str>) -> Self {
         self.projections = texts.into_iter().map(str::to_owned).collect();

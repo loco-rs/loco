@@ -406,7 +406,7 @@ are case-sensitive on both.) `ilike` and `not_ilike`
 ignore case: `ILIKE` on PostgreSQL, `lower(x) LIKE lower(pattern)` on SQLite, which
 folds ASCII letters only (`É` and `é` stay different there). To match a wildcard
 character literally inside a pattern you write yourself, name an escape character
-with `LikePattern`; it renders `ESCAPE`.
+with `LikePattern`; it renders `ESCAPE`. A pattern with a NUL character is `Error::InvalidText`.
 
 The examples from here to the end of this section, and those of [section 25](#25-case-and-concatenation)–[models-and-types, section 27](models-and-types.md#27-keys-as-integers), use the
 models `Shop` and `Item`.

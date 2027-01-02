@@ -748,7 +748,7 @@ enum DbCommands {
     Prepare,
     /// Drop the database, and the queue's when it has one of its own
     Drop,
-    /// Apply the pending migrations, or go to the version you give
+    /// Apply the pending migrations, or go to the version you give with `--to`
     Migrate {
         /// Migrate up or down to this version; `0` rolls everything back
         #[arg(long, value_name = "VERSION", value_parser = migration_version, conflicts_with_all = ["up", "down"])]

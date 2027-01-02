@@ -292,8 +292,8 @@ pub struct LegacyCustomer {
 }
 ```
 
-- `table_name = "…"` and `name = "…"` are used exactly as written and always quoted, so
-  spaces, upper case and reserved words work.
+- `table_name = "…"` and `name = "…"` are used as written and always quoted, so
+  spaces, upper case and reserved words work. A dot in `table_name` stands between the schema and the table: `app.books` is `"app"."books"`.
 - `#[primary_key]` marks a primary key that is not called `id`; `#[model(primary_key = (a, b))]`
   declares a composite key; `#[model(primary_key = none)]` a table without one.
 - A field cannot be called `filter`, `find`, `key`, `count`, `first`, `delete`, `update`

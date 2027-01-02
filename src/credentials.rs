@@ -492,7 +492,18 @@ pub fn secret_key(key: &str) -> bool {
         || last.ends_with("keys")
         || matches!(
             last,
-            "salt" | "pwd" | "pw" | "pass" | "pin" | "sk" | "bearer"
+            "salt"
+                | "pwd"
+                | "pw"
+                | "pass"
+                | "pin"
+                | "sk"
+                | "bearer"
+                | "pepper"
+                | "hmac"
+                | "sas"
+                | "otp"
+                | "totp"
         ))
         && !key.contains("public")
         && !key.contains("publishable")
@@ -504,6 +515,7 @@ pub fn secret_key(key: &str) -> bool {
         "password",
         "passwd",
         "passphrase",
+        "passcode",
         "token",
         "api_key",
         "apikey",
@@ -716,12 +728,12 @@ fn mask_query(query: &str) -> Option<String> {
 }
 
 /// `password=pw` as in a libpq connection string, `Pwd=pw;` as in others, and
-/// `PASSWORD 'pw'` as in `ALTER ROLE`.
+/// `PASSWORD 'pw'` as in `ALTER ROLE`. Also the key of an encrypted SQLite database.
 fn mask_keyword(s: &str) -> String {
     static KEYWORD: OnceLock<regex::Regex> = OnceLock::new();
     let keyword = KEYWORD.get_or_init(|| {
         regex::Regex::new(
-            r"(?i)(?:^|[^a-z0-9_?&])(?:[a-z0-9_]*(?:password|passwd|pwd)\s*(=)\s*|password\s+)",
+            r"(?i)(?:^|[^a-z0-9_?&])(?:[a-z0-9_]*(?:password|passwd|pwd)\s*(=)\s*|password\s+|attach\s[^;]*\skey\s+|pragma\s+(?:re)?key\s*=\s*)",
         )
         .expect("a valid pattern")
     });
@@ -1127,6 +1139,24 @@ mod tests {
     const KEY: [u8; 32] = [7; 32];
 
     #[test]
+    fn a_passcode_or_a_pepper_is_named_like_a_secret() {
+        for key in [
+            "passcode",
+            "door_passcode",
+            "otp",
+            "totp",
+            "pepper",
+            "hmac",
+            "sas",
+        ] {
+            assert!(secret_key(key), "{key}");
+        }
+        for key in ["hmac_algorithm", "otp_length", "saskia", "salt_rounds"] {
+            assert!(!secret_key(key), "{key}");
+        }
+    }
+
+    #[test]
     fn a_generated_word_is_masked_wherever_it_stands() {
         for (text, shown) in [
             (
@@ -1400,6 +1430,11 @@ mod tests {
                 "create user app with password E'9v\\'Xsecret' login",
                 "create user app with password [secret] login",
             ),
+            (
+                "ATTACH 'a.db' AS a KEY 'sunflower river'; PRAGMA cache_size = 1",
+                "ATTACH 'a.db' AS a KEY [secret]; PRAGMA cache_size = 1",
+            ),
+            ("PRAGMA key = 'sunflower river'", "PRAGMA key = [secret]"),
             (
                 "ALTER ROLE app PASSWORD $x$9vXsecret$x$",
                 "ALTER ROLE app PASSWORD [secret]",

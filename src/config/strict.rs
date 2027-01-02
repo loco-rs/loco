@@ -378,7 +378,7 @@ pub fn misspelled<'a>(
     let normal = |s: &str| s.to_lowercase().replace('_', "-");
     let mut found = Vec::new();
     for key in keys {
-        if known.iter().any(|name| name.eq_ignore_ascii_case(key)) {
+        if known.iter().any(|name| name == key) {
             continue;
         }
         let near = known.iter().find(|name| {
