@@ -175,6 +175,11 @@ impl SessionStoreKind {
 ///       google:
 ///         client_id: ...
 ///         client_secret: ...
+///       anyoauth:
+///         client_id: ...
+///         client_secret: ...
+///         authorize_params:
+///           provider: github   # optional upstream provider
 ///       gitlab:
 ///         strategy: generic
 ///         client_id: ...
@@ -224,6 +229,10 @@ pub enum OAuthStrategy {
     Github,
     /// Google (`OpenID` Connect).
     Google,
+    /// AnyOAuth (https://anyoauth.com). Pass an upstream provider with
+    /// `authorize_params.provider` if wanted.
+    #[serde(alias = "AnyOAuth")]
+    AnyOAuth,
     /// Any `OAuth2` / OIDC provider; `authorize_url`, `token_url` and
     /// `userinfo_url` are required.
     #[serde(alias = "oidc", alias = "oauth2")]
@@ -245,15 +254,15 @@ pub enum OAuthTokenAuth {
 /// self-hosted providers and tests against a fake server.
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct OAuthProviderConfig {
-    /// The preset. Defaults from the provider's name (`github`, `google`);
-    /// any other name needs `strategy: generic`.
+    /// The preset. Defaults from the provider's name (`github`, `google`,
+    /// `anyoauth`); any other name needs `strategy: generic`.
     pub strategy: Option<OAuthStrategy>,
     /// OAuth client id.
     pub client_id: String,
     /// OAuth client secret.
     pub client_secret: String,
     /// Scopes to request. Defaults: GitHub `[read:user, user:email]`,
-    /// Google and generic `[openid, email, profile]`.
+    /// AnyOAuth `[profile]`, Google and generic `[openid, email, profile]`.
     pub scopes: Option<Vec<String>>,
     /// GitHub only: web base URL, e.g. `https://github.example.com` for GitHub
     /// Enterprise. Default `https://github.com`.
@@ -274,7 +283,8 @@ pub struct OAuthProviderConfig {
     /// `{auth.oauth.base_url}{mount}/{provider}/callback`.
     pub redirect_uri: Option<String>,
     /// Extra query parameters for the authorization request, e.g.
-    /// `prompt: select_account` or `allow_signup: "false"`.
+    /// `prompt: select_account`, `allow_signup: "false"` or, for AnyOAuth,
+    /// `provider: github` to pick an upstream provider.
     #[serde(default)]
     pub authorize_params: std::collections::BTreeMap<String, String>,
     /// Send a PKCE (S256) challenge. Default `true`; providers that do not

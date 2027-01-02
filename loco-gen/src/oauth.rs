@@ -99,8 +99,8 @@ fn validate_name(provider: &str) -> Result<()> {
     }
 }
 
-/// The provider's settings. GitHub and Google are presets; anything else is a
-/// generic OAuth2/OIDC provider whose endpoints the user fills in.
+/// The provider's settings. GitHub, Google and AnyOAuth are presets; anything
+/// else is a generic OAuth2/OIDC provider whose endpoints the user fills in.
 fn provider_stanza(provider: &str, env: &str) -> Vec<String> {
     let var = provider.to_uppercase();
     let value = |name: &str| match env {
@@ -113,7 +113,7 @@ fn provider_stanza(provider: &str, env: &str) -> Vec<String> {
         format!("  client_id: {}", value("CLIENT_ID")),
         format!("  client_secret: {}", value("CLIENT_SECRET")),
     ];
-    if !matches!(provider, "github" | "google") {
+    if !matches!(provider, "github" | "google" | "anyoauth") {
         lines.extend([
             "  strategy: generic".to_string(),
             "  authorize_url: https://id.example.com/oauth2/authorize".to_string(),
@@ -381,5 +381,14 @@ mod tests {
         assert!(add_provider(&twice, "github", "development")
             .unwrap_err()
             .contains("already exists"));
+    }
+
+    #[test]
+    fn anyoauth_is_a_preset_without_generic_endpoints() {
+        let out = add_provider("server:\n  port: 5150\n", "anyoauth", "development").unwrap();
+        let anyoauth = &out[out.find("      anyoauth:").unwrap()..];
+        assert!(anyoauth.contains("client_id:"));
+        assert!(!anyoauth.contains("strategy: generic"));
+        assert!(!anyoauth.contains("authorize_url:"));
     }
 }

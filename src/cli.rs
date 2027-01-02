@@ -369,9 +369,9 @@ After running the migration, follow these steps to complete the process:
         /// Name of the thing to generate
         name: String,
     },
-    /// Generate OAuth sign-in for a provider (github, google, or a generic
-    /// OAuth2/OIDC provider): a controller, its config and the `auth_oauth`
-    /// feature.
+    /// Generate OAuth sign-in for a provider (github, google, anyoauth, or a
+    /// generic OAuth2/OIDC provider): a controller, its config and the
+    /// `auth_oauth` feature.
     Oauth {
         /// Provider name, e.g. `github`, `google` or `okta`
         provider: String,

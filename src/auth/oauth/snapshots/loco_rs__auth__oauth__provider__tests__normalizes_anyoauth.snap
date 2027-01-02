@@ -1,0 +1,43 @@
+---
+source: src/auth/oauth/provider.rs
+expression: "normalize(&p, profile, None, tokens(), now()).unwrap()"
+---
+Identity {
+    provider: "anyoauth",
+    uid: "usr_123",
+    login: Some(
+        "octocat",
+    ),
+    name: Some(
+        "The Octocat",
+    ),
+    email: Some(
+        "octocat@example.com",
+    ),
+    email_verified: Some(
+        true,
+    ),
+    avatar_url: Some(
+        "https://avatars.githubusercontent.com/u/583231",
+    ),
+    access_token: "[redacted]",
+    refresh_token: Some(
+        "[redacted]",
+    ),
+    expires_at: Some(
+        2026-01-01T01:00:00Z,
+    ),
+    scope: Some(
+        "read:user,user:email",
+    ),
+    raw: Object {
+        "avatarUrl": String("https://avatars.githubusercontent.com/u/583231"),
+        "email": String("octocat@example.com"),
+        "emailVerified": Bool(true),
+        "name": String("The Octocat"),
+        "provider": String("github"),
+        "providerSubject": String("583231"),
+        "subject": String("usr_123"),
+        "username": String("octocat"),
+    },
+}
