@@ -2540,9 +2540,6 @@ impl<'a> Migrator<'a> {
                         s.execute(sql).await?;
                     }
                 }
-                for (_, index) in op.added_indexes.iter().filter(|(i, _)| *i == at) {
-                    s.check_index_columns(index).await?;
-                }
                 if let Some(sql) = Self::with_live_names(s, op, at, sql).await? {
                     s.execute(sql.as_ref()).await?;
                 }

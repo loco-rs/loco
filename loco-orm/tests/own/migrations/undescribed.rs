@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::reflect::Reflect;
 use loco_orm::migrate::{Event, Mark};
-use loco_orm::{raw, Db, Dialect};
+use loco_orm::{raw, ConnectOptions, Db, Dialect};
 
 use super::common::{dbs, pg_database, sqlite, NoTx, UpDown, F};
 use super::support::Log;
@@ -634,9 +634,10 @@ async fn prefixed_tables_are_decided_too() {
     }
 }
 
-/// SQLite reads the quoted name of a column that is not there as a text. PostgreSQL says so.
+/// SQLite reads the quoted name of a column that is not there as a text, as in Rails.
+/// `strict_strings` refuses it, as PostgreSQL does.
 #[tokio::test]
-async fn an_index_on_a_missing_column_is_refused() {
+async fn strict_strings_refuses_an_index_on_a_missing_column() {
     let calls: [Call; 4] = [
         |s| {
             s.add_index("notes", "nope");
@@ -655,7 +656,8 @@ async fn an_index_on_a_missing_column_is_refused() {
             });
         },
     ];
-    let db = sqlite().await;
+    let options = ConnectOptions::new("sqlite::memory:").strict_strings(true);
+    let db = Db::connect_with(options).await.unwrap();
     for made in [false, true] {
         let earlier = || {
             let all = Migrations::new();

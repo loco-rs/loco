@@ -6,8 +6,8 @@ use crate::ast::ddl::{DdlOp, ForeignKeyDef, IndexDef};
 use crate::error::{Dialect, Error, Result};
 use crate::exec::Erased;
 use crate::migrate::catalog::{acts_on, asked, undoes, Catalog};
+use crate::migrate::live;
 use crate::migrate::schema::Op;
-use crate::migrate::{live, missing_index_column};
 use crate::render::ddl::{quote_table, split_table_name};
 
 /// The ledger's column for them: a line for each, in order (`ran column notes.body`), as
@@ -200,29 +200,6 @@ impl Session {
             ),
         })
         .await
-    }
-
-    /// SQLite reads the quoted name of a column that is not there as a text, and makes the
-    /// index: refuse it, as PostgreSQL does.
-    pub(super) async fn check_index_columns(&self, index: &IndexDef) -> Result<()> {
-        let rows = self
-            .fetch(
-                format!(
-                    "SELECT name FROM pragma_table_xinfo({})",
-                    text(&index.table)
-                ),
-                Vec::new(),
-            )
-            .await?;
-        let mut columns = Vec::new();
-        for row in &rows {
-            columns.extend(row.get_string(0)?);
-        }
-        if columns.is_empty() {
-            return Ok(()); // no such table: SQLite says so
-        }
-        let columns: Vec<_> = columns.iter().map(String::as_str).collect();
-        missing_index_column(index, &columns)
     }
 
     /// Whether the ledger has [`COLUMN`]. One made before there was such a column gets it with

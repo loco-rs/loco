@@ -533,8 +533,6 @@ struct Planned {
     named_keys: Vec<(usize, ForeignKeyDef)>,
     /// The indexes it drops, the same way, on both databases.
     dropped_indexes: Vec<(usize, IndexDef)>,
-    /// The indexes it adds to a table that is there, the same way (SQLite).
-    added_indexes: Vec<(usize, IndexDef)>,
     /// Its conditional steps: the object of each, and whether the step has something to do.
     outcomes: Vec<(String, bool)>,
     /// What it leaves in place, because nobody knows whether the migration made it.
@@ -609,32 +607,6 @@ fn prepared_step(
     }
 }
 
-/// SQLite reads the quoted name of a column that is not there as a text, and makes the index.
-fn index_columns_are_there(step: &DdlOp) -> Result<()> {
-    if let DdlOp::CreateTable { def, indexes, .. } = step {
-        let columns: Vec<_> = def.columns.iter().map(|c| c.name.as_str()).collect();
-        for index in indexes {
-            missing_index_column(index, &columns)?;
-        }
-    }
-    Ok(())
-}
-
-/// The error for an index on a column that is not among `columns`.
-fn missing_index_column(index: &IndexDef, columns: &[&str]) -> Result<()> {
-    if index.expression.is_some() {
-        return Ok(());
-    }
-    let there = |name: &str| columns.iter().any(|c| c.eq_ignore_ascii_case(name));
-    match index.columns.iter().find(|c| !there(c)) {
-        Some(column) => Err(Error::Configuration(format!(
-            "index `{}`: table `{}` has no column `{column}`",
-            index.name, index.table
-        ))),
-        None => Ok(()),
-    }
-}
-
 impl Planned {
     /// Add the statements of one resolved step.
     fn push(&mut self, step: &DdlOp, dialect: Dialect) -> Result<()> {
@@ -654,9 +626,6 @@ impl Planned {
         }
         match step {
             DdlOp::AddIndex(index) | DdlOp::RemoveIndex(index) => {
-                if dialect == Dialect::Sqlite && matches!(step, DdlOp::AddIndex(_)) {
-                    self.added_indexes.push((first, index.clone()));
-                }
                 if index.concurrently {
                     self.concurrent_indexes.push(index.name.clone());
                 }
@@ -755,9 +724,6 @@ fn plan_entry(
             let resolved = catalog
                 .resolve_names(&prepared, dialect, op.long_names)
                 .map_err(in_migration)?;
-            if dialect == Dialect::Sqlite {
-                index_columns_are_there(&prepared).map_err(in_migration)?;
-            }
             let mut flat = Vec::with_capacity(resolved.len());
             flat_steps(resolved, dialect, &mut flat);
             for step in &flat {

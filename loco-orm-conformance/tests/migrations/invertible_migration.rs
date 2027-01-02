@@ -212,6 +212,11 @@ async fn invertible_migration__test_migrate_enable_and_disable_extension() {
     let mut m = Mig::new().await;
     let available = crate::catx::extension_available(&mut m, "hstore").await;
     check("L425", &available);
+    // Rails' own run starts without the extension. It belongs to the whole database, where an
+    // earlier test may have left it, and a migration does not take back what was there before.
+    m.execute("DROP EXTENSION IF EXISTS hstore CASCADE")
+        .await
+        .unwrap_or_else(|e| panic!("drop hstore: {e}"));
     // migration1 (`InvertibleMigration`), migration2 (`DisableExtension1`).
     m.apply(horses)
         .await
