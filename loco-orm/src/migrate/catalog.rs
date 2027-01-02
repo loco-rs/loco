@@ -527,6 +527,7 @@ struct Table {
 }
 
 #[derive(Clone, Debug, Default)]
+#[allow(clippy::struct_excessive_bools, reason = "independent facts")]
 pub struct Catalog {
     tables: BTreeMap<String, Table>,
     enums: BTreeMap<String, Vec<String>>,

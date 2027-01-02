@@ -1255,7 +1255,7 @@ fn pg_only(op: &'static str, dialect: Dialect) -> Result<()> {
 
 /// The name PostgreSQL gives the check written with a column (`makeObjectName`): the longer of
 /// the two names is cut until the whole fits in 63 bytes.
-pub(crate) fn column_check_name(table: &str, column: &str) -> String {
+pub fn column_check_name(table: &str, column: &str) -> String {
     const END: &str = "_check";
     let (_, table) = split_table_name(table);
     let (mut table, mut column) = (table.as_str(), column);
