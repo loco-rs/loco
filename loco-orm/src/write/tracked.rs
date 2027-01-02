@@ -140,7 +140,6 @@ impl<M: Model + Clone> Tracked<M> {
     }
 
     /// `record`, changed from what `original` was.
-    #[cfg(feature = "msgpack")]
     pub(crate) fn changed_from(original: M, record: M) -> Self {
         let mut tracked = Self::new(original);
         tracked.assigned = values(&record);

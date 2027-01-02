@@ -879,7 +879,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const STRICT_BY_DEFAULT: Option<bool> = None;
 
-    /// What a record of a fixture is (feature `fixtures`): the model, or for a model that is
+    /// What a record of a fixture is: the model, or for a model that is
     /// strict by default the loaded form with strict loading off (Rails `FixtureSet#find`).
     type OfFixture: FixtureRecord<Model = Self>;
 

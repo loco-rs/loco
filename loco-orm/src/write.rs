@@ -6439,7 +6439,6 @@ where
 
 /// Rails `encrypt` / `decrypt` on a record: every encrypted column rewritten by key as ciphertext
 /// (`plain` false) or plaintext (`plain` true), with no callbacks, validation or timestamps.
-#[cfg(feature = "encryption")]
 pub(crate) async fn rewrite_encrypted<M, E>(record: &M, plain: bool, db: &E) -> Result<M>
 where
     M: Keyed + Writable,
@@ -7256,16 +7255,13 @@ mod tests {
     }
 
     /// A scheme no test here encrypts with: the rules below read only which columns are encrypted.
-    #[cfg(feature = "encryption")]
     pub struct NoKeys;
-    #[cfg(feature = "encryption")]
     impl crate::encryption::Scheme for NoKeys {
         fn encryptor() -> &'static crate::encryption::Encryptor {
             panic!("nothing here encrypts")
         }
     }
 
-    #[cfg(feature = "encryption")]
     #[model(table_name = "write_vaults")]
     pub struct Vault {
         pub id: Id<Vault>,
@@ -7280,7 +7276,6 @@ mod tests {
         pub code: Option<String>,
     }
 
-    #[cfg(feature = "encryption")]
     fn protected_errors(column: &'static str, protected: bool) -> crate::error::ValidationErrors {
         let vault = Vault {
             id: Id::new(1),
@@ -7299,7 +7294,6 @@ mod tests {
         errors
     }
 
-    #[cfg(feature = "encryption")]
     #[test]
     fn protected_mode_refuses_only_an_encrypted_column() {
         assert!(!protected_errors("secret", true).is_empty());
@@ -7307,7 +7301,6 @@ mod tests {
         assert!(protected_errors("secret", false).is_empty());
     }
 
-    #[cfg(feature = "encryption")]
     #[test]
     fn a_plain_write_has_no_validation_to_run() {
         let mut note = vec![("note", Bind::Text("n".into()))];
@@ -7328,7 +7321,6 @@ mod tests {
         assert!(validate_new::<Badge>(&code).is_ok());
     }
 
-    #[cfg(feature = "encryption")]
     #[tokio::test]
     async fn bulk_inserts_share_a_transaction_only_when_several() -> Result<()> {
         let db = Db::connect("sqlite::memory:").await?;

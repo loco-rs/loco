@@ -73,39 +73,10 @@ jobs:
         env:
           RUSTDOCFLAGS: -D rustdoc::broken_intra_doc_links -D rustdoc::private_intra_doc_links -D rustdoc::invalid_html_tags -D rustdoc::bare_urls
 
-  # Nothing below depends on `style`. A lint or formatting complaint must never
-  # hide test results from a contributor: when `style` gated these jobs, a
-  # clippy error in a file the PR never touched reported `build`, `test`,
-  # `test-examples` and `msrv` as SKIPPED, so the author saw a red X and no
-  # signal at all about whether their own code worked. `check` is still a gate
-  # for the heavy jobs — it is the cheapest way to find out the code does not
-  # compile under some feature combination — but style is a peer now, not a
-  # gatekeeper.
-  check:
-    runs-on: ubuntu-latest
-
-    permissions:
-      contents: read
-
-    steps:
-      - name: Checkout the code
-        uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }}
-          components: clippy
-      - name: Setup Rust cache
-        uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-hack
-      # Every feature compiles on its own, the compatibility names included:
-      # the database layer follows the `sqlite`/`postgres` driver features
-      # (the `loco_db` cfg from build.rs), and `console` needs one of them.
-      - run: cargo hack check -p loco-rs --each-feature --exclude-features console
+  # No job waits for another: a lint must never hide test results.
 
   # The combinations an app can ask for, without a warning: the list is in the
-  # script. Not a gate for the jobs below, because it takes a while.
+  # script.
   features:
     runs-on: ubuntu-latest
 
@@ -130,7 +101,6 @@ jobs:
   # loco-rs on loco-orm (features `sqlite`/`postgres`): the seam compiles on its own, and
   # the seam tests boot an app, migrate and serve requests on SQLite and PostgreSQL.
   orm-seam:
-    needs: [check]
     runs-on: ubuntu-latest
 
     permissions:
@@ -186,7 +156,6 @@ jobs:
         run: cargo test -p loco-core -p loco-rs --no-default-features --features "$ORM_FEATURES" --doc orm_prelude_guard
 
   build:
-    needs: [check]
     runs-on: ubuntu-latest
 
     permissions:
@@ -207,7 +176,6 @@ jobs:
       - name: Check every feature in release mode
         run: cargo check --release --all-features
   test:
-    needs: [check]
     runs-on: ubuntu-latest
 
     permissions:
@@ -231,11 +199,10 @@ jobs:
   # `--all-features` turns `embedded-assets` ON, which `#[cfg]`s out
   # `controller/views/engine.rs` in favour of `engine_embedded.rs`. That file's
   # test module — the on-disk Tera engine, hot reloading, autoescaping,
-  # template inheritance — was therefore compiled by no job at all: `cargo hack
-  # check --each-feature` above passes no `--tests`, and the job above enables
+  # template inheritance — was therefore compiled by no job at all: `cargo hack`
+  # in `features` passes no `--tests`, and the job above enables
   # the feature that hides it. This runs everything except that one feature.
   test-without-embedded-assets:
-    needs: [check]
     runs-on: ubuntu-latest
 
     permissions:
@@ -290,7 +257,6 @@ jobs:
   # app whose `static` middleware is `must_exist: true` over `frontend/dist`, so
   # it must be built before the app will boot.
   test-examples:
-    needs: [check]
     runs-on: ubuntu-latest
 
     permissions:
@@ -372,7 +338,6 @@ jobs:
   # `loco-new` is its own workspace, so it needs its own invocation — the root
   # `--workspace` does not reach it.
   msrv:
-    needs: [check]
     runs-on: ubuntu-latest
 
     permissions:

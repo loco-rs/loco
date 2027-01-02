@@ -109,7 +109,6 @@ impl<M: Model> Unsaved<M> {
     }
 
     /// A new record of the column values `binds`, changed from `base`.
-    #[cfg(feature = "msgpack")]
     pub(crate) fn of_columns(binds: Vec<Bind>, base: Vec<Bind>) -> Self {
         let extra = (M::ATTRIBUTES.iter())
             .filter(|a| crate::model::column_index(M::COLUMNS, a).is_none())
@@ -128,7 +127,6 @@ impl<M: Model> Unsaved<M> {
     }
 
     /// The column values, and what they were changed from.
-    #[cfg(feature = "msgpack")]
     pub(crate) fn columns(&self) -> (&[Bind], &[Bind]) {
         (&self.binds, &self.base)
     }

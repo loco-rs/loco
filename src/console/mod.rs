@@ -202,5 +202,6 @@ pub const fn console_mode(default: Mode, sandbox: bool, read_only: bool, write: 
     }
 }
 
-#[cfg(test)]
+// Its apps have sessions and a mailer.
+#[cfg(all(test, feature = "auth", feature = "mailer"))]
 mod tests;

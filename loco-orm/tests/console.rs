@@ -1,5 +1,5 @@
 //! What `#[model]` registers for the console: scripts over real models, on SQLite and Postgres.
-#![cfg(all(feature = "console", feature = "encryption"))]
+#![cfg(feature = "console")]
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,

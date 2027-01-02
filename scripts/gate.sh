@@ -30,8 +30,8 @@
 #   ORM_PGBOUNCER_URL     PgBouncer in front of the same server, see need_pgbouncer.
 #                         Without it one is started, when `pgbouncer` is installed.
 #   GATE_WITHOUT_PGBOUNCER  1 = accept that its tests are skipped.
-#   GATE_SEMVER_BASELINE  crates.io version to compare loco-rs against (default:
-#                         the last published one).
+#   GATE_SEMVER_BASELINE  published 2.x version to compare loco-rs against; the
+#                         semver stage compares nothing without it.
 #   GATE_SEMVER_RELEASE   patch|minor|major, what may have changed since then
 #                         (default: what the version in Cargo.toml allows).
 #   GATE_SKIP             space-separated stages to skip, e.g. "starters semver".
@@ -277,9 +277,9 @@ stage_docs() {
 # is a choice of its own, so loco-orm is built with every set of its options on
 # each driver and on both; loco-rs with every pair of the features that change
 # its code, and the sets apps use. The former names only switch on a new one.
-FORMER_NAMES=db-sqlite,db-postgres,with-db,orm,multi-tenancy,worker,cache_inmem,compression,macros,generators,auth_session,auth_session_encrypted,auth_oauth,worker_redis,cache_redis,redis_tls,storage_opendal,storage_aws_s3,storage_azure,storage_gcp,all_storage,embedded_assets,testing-core
+FORMER_NAMES=db-sqlite,db-postgres,with-db,orm,multi-tenancy,worker,cache_inmem,compression,macros,generators,auth_session,auth_session_encrypted,auth_oauth,worker_redis,cache_redis,redis_tls,storage_aws_s3,storage_azure,storage_gcp,all_storage,embedded_assets,testing-core
 # These add code and take none away, so they have no pair of interest.
-ALONE=http2,compression-full,testing-html,storage-azure,storage-gcs
+ALONE=http2,compression-full,testing-html,storage-azure,storage-gcs,storage_opendal
 RS_COMBINATIONS=(
   console,sqlite
   console,postgres
@@ -296,7 +296,9 @@ stage_hack() {
   # One at a time: the names the pairs below leave out. `console` needs a driver
   # and says so.
   run cargo hack clippy -p loco-rs --lib --each-feature --keep-going \
-    --include-features "$ALONE,$FORMER_NAMES" -- -D warnings
+    --include-features "$ALONE" -- -D warnings
+  # A former name has no code of its own, so one build with all of them will do.
+  run cargo clippy -p loco-rs --lib --no-default-features --features "$FORMER_NAMES" -- -D warnings
   run cargo hack clippy -p loco-rs --lib --feature-powerset --depth 2 --keep-going \
     --exclude-features "default,console,$ALONE,$FORMER_NAMES" -- -D warnings
   for features in "${RS_COMBINATIONS[@]}"; do
@@ -313,8 +315,6 @@ stage_hack() {
   # alone does not show a test or a helper that needs both, or needs `cli`.
   for features in sqlite postgres; do
     run cargo clippy -p loco-orm --tests --no-default-features --features "$features" -- -D warnings
-    run cargo clippy -p loco-orm --tests --no-default-features \
-      --features "$features,yaml,msgpack,encryption,fixtures" -- -D warnings
     run cargo clippy -p loco-core -p loco-rs --tests --no-default-features \
       --features "loco-rs/$features,loco-rs/auth,loco-rs/mailer,loco-rs/cli,loco-rs/testing" -- -D warnings
     run cargo clippy -p loco-core -p loco-rs --tests --no-default-features \
@@ -425,11 +425,15 @@ stage_eval-refs() {
 }
 
 stage_semver() {
+  # A major version may change anything, so there is nothing to compare 2.x with
+  # until a 2.x is published.
+  if [ -z "${GATE_SEMVER_BASELINE:-}" ]; then
+    echo "not compared: set GATE_SEMVER_BASELINE to a published 2.x version"
+    return 0
+  fi
   run need_tool cargo-semver-checks cargo-semver-checks
-  # What the version in Cargo.toml allows is what may have changed since the
-  # last release; without a baseline version the tool takes that one.
-  local args=(check-release -p loco-rs --all-features)
-  [ -n "${GATE_SEMVER_BASELINE:-}" ] && args+=(--baseline-version "$GATE_SEMVER_BASELINE")
+  # What the version in Cargo.toml allows is what may have changed since then.
+  local args=(check-release -p loco-rs --all-features --baseline-version "$GATE_SEMVER_BASELINE")
   [ -n "${GATE_SEMVER_RELEASE:-}" ] && args+=(--release-type "$GATE_SEMVER_RELEASE")
   run cargo semver-checks "${args[@]}"
 }

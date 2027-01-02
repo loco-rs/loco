@@ -757,7 +757,6 @@ macro_rules! filtered_impls {
         }
     };
 }
-#[cfg(feature = "msgpack")]
 pub(crate) use filtered_impls;
 
 impl<S: Scheme> Clone for Encrypted<S> {

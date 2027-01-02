@@ -15,15 +15,7 @@ categories = ["database", "web-programming"]
 include = ["/src/**", "!/src/guide.rs", "!/src/guide/**", "!/src/render/testdata/**", "!/src/render/snap.rs", "!/src/**/tests.rs", "!/src/render/mut_tests.rs", "/build.rs", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.md"]
 
 [features]
-default = ["sqlite", "postgres", "yaml", "msgpack", "encryption", "fixtures"]
-# YAML: the `Yaml` column coder and Rails-written schema cache dumps; off drops `serde_yaml_ng` and its parser.
-yaml = ["dep:serde_yaml"]
-# Fixtures (`loco_orm::fixtures`, one YAML file per table, encrypted columns included).
-fixtures = ["yaml", "encryption"]
-# Rails `coder: ActiveRecord::Coders::MessagePack` text columns (`loco_orm::msgpack`); reads Rails' YAML header, so it needs `yaml`.
-msgpack = ["yaml", "encryption"]
-# Rails `encrypts` (`loco_orm::encryption`, `key_provider`, `crypto`, `Encrypted<S>`); off drops AES-GCM.
-encryption = ["dep:aes-gcm", "dep:sha1"]
+default = ["sqlite", "postgres"]
 sqlite = ["sqlx/sqlite", "dep:loco-orm-sqlite-ffi"]
 # The console's scripting boundary (`loco_orm::console`): the Rhai engine, the runtime its functions
 # block on, and the trait a model registers itself through.
@@ -58,17 +50,17 @@ serde = { version = "1", features = ["derive"] }
 # float_roundtrip: a float in a JSON column reads back as the same float.
 serde_json = { version = "1.0.154", features = ["preserve_order", "float_roundtrip"] }
 # Fixtures are YAML, one file per table (the maintained serde_yaml; in the lock through loco-rs).
-serde_yaml = { package = "serde_yaml_ng", version = "0.10", optional = true }
+serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 # Signed ids. Both are in the lock already through sqlx.
 hmac = "0.13.0"
-sha1 = { version = "0.11.0", optional = true }
+sha1 = "0.11.0"
 sha2 = "0.11.3"
 # The MD5 digest of a query in a collection cache key (Rails `ActiveSupport::Digest`); in the lock through sqlx.
 md-5 = "0.11.0"
 # has_secure_password digests: bcrypt, as Rails, and argon2id (in the lock through loco-rs).
 argon2 = { version = "0.5", features = ["std"] }
 bcrypt = { version = "0.19.3", default-features = false, features = ["std"] }
-aes-gcm = { version = "0.10.3", optional = true }
+aes-gcm = "0.10.3"
 base64 = "0.22.1"
 # `#[validate(format(with = "regex"))]`; in the lock through loco-rs and the macros.
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
@@ -88,55 +80,6 @@ futures-util = "0.3"
 # Counts the allocations of a thread, for tests/alloc_counts.rs and tests/allocations.rs (a
 # counting allocator needs `unsafe`, which is not written here).
 allocation-counter = "0.8.1"
-
-# These cover the optional features too: a build without them has its unit tests and the other targets.
-[[test]]
-name = "allocations"
-required-features = ["encryption", "fixtures", "msgpack"]
-
-[[test]]
-name = "own"
-required-features = ["encryption", "fixtures", "msgpack"]
-
-[[test]]
-name = "suite_b"
-required-features = ["encryption", "fixtures", "msgpack"]
-
-[[test]]
-name = "suite_c"
-required-features = ["encryption", "fixtures", "msgpack"]
-
-[[test]]
-name = "suite_d"
-required-features = ["encryption", "fixtures", "msgpack"]
-
-[[test]]
-name = "suite_e"
-required-features = ["encryption", "fixtures", "msgpack"]
-
-[[test]]
-name = "suite_f"
-required-features = ["encryption", "fixtures", "msgpack"]
-
-[[test]]
-name = "suite_h"
-required-features = ["encryption", "fixtures", "msgpack"]
-
-[[test]]
-name = "suite_i"
-required-features = ["encryption", "fixtures", "msgpack"]
-
-[[test]]
-name = "suite_j"
-required-features = ["encryption", "fixtures", "msgpack"]
-
-[[test]]
-name = "suite_k"
-required-features = ["encryption", "fixtures", "msgpack"]
-
-[[test]]
-name = "suite_l"
-required-features = ["encryption", "fixtures", "msgpack"]
 
 [[bench]]
 name = "against_sqlx"

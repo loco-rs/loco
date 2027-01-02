@@ -290,7 +290,11 @@ fn test_combination(
             // `user:delete` task did, and every case failed with
             // `no such table: main.groups`.
             tester.run_generate_migration(&vec!["CreateJoinTableUsersAndMovies", "count:int"]);
+        }
 
+        tester.check_generated();
+
+        if db.enable() {
             // Everything above proves generated code compiles and its tests
             // pass. It does not prove the app *serves* any of it: the boot
             // above ran before the generators, so no generated route existed
@@ -846,6 +850,7 @@ impl Tester {
         std::fs::write(self.dir.join("tests/embedded.rs"), EMBEDDED_TEST).unwrap();
         self.run_generate(&vec!["mailer", "post_mailer", "published"]);
         self.run_generate(&vec!["scaffold", "post", "title:string", "--no-auth"]);
+        self.check_generated();
 
         let image = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
         for file in [
@@ -911,12 +916,12 @@ impl Tester {
             .dir(&self.dir)
             .run()
             .unwrap_or_else(|_| panic!("generate `{}`", command.join(" ")));
+    }
 
-        self.run_clippy()
-            .unwrap_or_else(|_| panic!("Run clippy after generate `{}`", command.join(" ")));
-
-        self.run_test()
-            .unwrap_or_else(|_| panic!("Run Test after generate `{}`", command.join(" ")));
+    /// Lints and tests the app once, with everything generated so far in it.
+    fn check_generated(&self) {
+        self.run_clippy().expect("Run clippy after the generators");
+        self.run_test().expect("Run test after the generators");
     }
 
     fn run_generate_migration(&self, command: &Vec<&str>) {
@@ -939,17 +944,6 @@ impl Tester {
                 "Run migrate after creating the migration `{}`",
                 command.join(" ")
             )
-        });
-
-        self.run_clippy().unwrap_or_else(|_| {
-            panic!(
-                "Run clippy after generate migration `{}`",
-                command.join(" ")
-            )
-        });
-
-        self.run_test().unwrap_or_else(|_| {
-            panic!("Run Test after generate migration `{}`", command.join(" "))
         });
     }
 }

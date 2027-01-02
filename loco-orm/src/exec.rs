@@ -1997,7 +1997,6 @@ where
 /// `f` as one block of `db` (Rails `transaction(requires_new: true)`): in a transaction of its own,
 /// or in a savepoint of the open one. A held connection has no savepoint to give: `f` runs in the
 /// transaction open on it, and is refused without one.
-#[cfg(feature = "fixtures")]
 pub(crate) async fn atomically<F, T>(db: Erased<'_>, f: F) -> Result<T>
 where
     F: AsyncFnOnce(&Current) -> Result<T>,

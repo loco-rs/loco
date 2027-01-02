@@ -43,13 +43,11 @@ impl<M: Model> Partial<M> {
     }
 
     /// The cells, in select order.
-    #[cfg(feature = "msgpack")]
     pub(crate) fn cells(&self) -> &[(&'static str, Option<Bind>)] {
         &self.cells
     }
 
     /// A row of these cells.
-    #[cfg(feature = "msgpack")]
     pub(crate) const fn of_cells(cells: Vec<(&'static str, Option<Bind>)>) -> Self {
         Self {
             cells,

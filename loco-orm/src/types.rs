@@ -246,7 +246,6 @@ pub struct Held {
 trait HeldValue: Send + Sync {
     fn as_any(&self) -> &dyn std::any::Any;
     /// The value as its `Serialize` writes it, when it is known to have one.
-    #[cfg(feature = "fixtures")]
     fn json(&self) -> Option<serde_json::Value> {
         None
     }
@@ -264,7 +263,6 @@ impl<T: serde::Serialize + Send + Sync + 'static> HeldValue for WithJson<T> {
     fn as_any(&self) -> &dyn std::any::Any {
         &self.0
     }
-    #[cfg(feature = "fixtures")]
     fn json(&self) -> Option<serde_json::Value> {
         serde_json::to_value(&self.0).ok()
     }
@@ -300,7 +298,6 @@ impl Held {
     }
 
     /// The value as its `Serialize` writes it, when it is known to have one.
-    #[cfg(feature = "fixtures")]
     pub(crate) fn json(&self) -> Option<serde_json::Value> {
         self.value.json()
     }

@@ -134,7 +134,8 @@ mod tests {
             errors: Some(Arc::new(errors)),
             routes: Some(ctx.routes.clone()),
             context: Some(ctx.clone()),
-            ..Scope::default()
+            #[cfg(loco_db)]
+            attachments: None,
         });
         outer
             .run(async {

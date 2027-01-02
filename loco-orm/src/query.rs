@@ -412,7 +412,6 @@ enum StreamSource<M> {
 impl<M: Model> Query<M> {
     /// Every row the model reads in the order of its key, if it has one: soft-deleted rows too, and without
     /// the default scope.
-    #[cfg(feature = "fixtures")]
     pub(crate) fn whole_table() -> Self {
         let mut query = Self::raw().lifted();
         let keys = M::COLUMNS.iter().filter(|column| column.primary_key);

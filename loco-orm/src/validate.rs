@@ -34,7 +34,6 @@ impl Blank for String {
     }
 }
 /// The rules of an `#[encrypts]` field read its clear text, as in Rails.
-#[cfg(feature = "encryption")]
 impl<S: crate::encryption::Scheme> Blank for crate::encryption::Encrypted<S> {
     fn is_blank(&self) -> bool {
         self.0.is_blank()
@@ -87,7 +86,6 @@ impl Measure for String {
         self.chars().count()
     }
 }
-#[cfg(feature = "encryption")]
 impl<S: crate::encryption::Scheme> Measure for crate::encryption::Encrypted<S> {
     fn measure(&self) -> usize {
         self.0.measure()
