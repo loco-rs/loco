@@ -889,7 +889,7 @@ async fn associations__has_many_through_associations__test_has_many_association_
     check("L986", &direct);
 }
 
-// ---- recorded gaps (research/orm-eval/state/GAPS-PP.md) ---------------------------------------------------
+// ---- recorded gaps (`known_gap` in `manifest/`) ---------------------------------------------------
 
 /// the only recorded assertion is `assert_no_queries` around loaded accessors (D178).
 #[tokio::test]

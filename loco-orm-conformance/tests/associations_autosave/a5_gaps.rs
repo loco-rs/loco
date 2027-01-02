@@ -1,5 +1,5 @@
 //! Rows of unit A5 (D164) that need something loco-orm does not build: the port stops on both
-//! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
+//! dialects and the report records the gap (`known_gap` in `manifest/`).
 #![allow(non_snake_case)]
 #![allow(
     clippy::derive_partial_eq_without_eq,

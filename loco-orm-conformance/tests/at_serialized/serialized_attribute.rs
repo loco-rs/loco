@@ -1048,7 +1048,7 @@ async fn serialized_attribute__test_changed_in_place_compare_serialized_represen
     check("L726", &change.will_save_change_to(OrderedTopic::content));
 }
 
-// ---- rows loco-orm cannot pass yet (research/orm-eval/state/GAPS-PP.md) -----------------------------
+// ---- rows loco-orm cannot pass yet (`known_gap` in `manifest/`) -----------------------------
 
 #[tokio::test]
 async fn serialized_attribute__test_serialize_with_coder() {

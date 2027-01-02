@@ -1691,7 +1691,7 @@ async fn associations__has_and_belongs_to_many_associations__test_assign_ids_ign
     check("L772", &ids);
 }
 
-// ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
+// ---- rows W2 leaves as gaps (D122): each slug names what is missing -----------------
 
 /// The computed column of `select_testing_posts`, named as Rails names it.
 #[model(table_name = "posts", primary_key = none)]
@@ -1699,7 +1699,7 @@ pub struct Marked {
     pub correctness_marker: i64,
 }
 
-/// `select_testing_posts` has a `select` scope adding `correctness_marker` (GAPS-PP `partial-select`).
+/// `select_testing_posts` has a `select` scope adding `correctness_marker` (known gap `partial-select`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_habtm_respects_select() {
     let cx = Cx::new(FIXTURES).await;
@@ -1816,7 +1816,7 @@ async fn associations__has_and_belongs_to_many_associations__test_alternate_data
     }
 }
 
-/// `assert_includes developer.sym_special_projects, sp` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
+/// `assert_includes developer.sym_special_projects, sp` records the relation SQL text (known gap `relation-unloaded-sql`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_symbol_join_table() {
     // Rails L651: `developer.sym_special_projects.create("name" => "omg")`, reload, then
@@ -1851,7 +1851,7 @@ async fn associations__has_and_belongs_to_many_associations__test_symbol_join_ta
     );
 }
 
-/// `assert_includes magazine.articles, article` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
+/// `assert_includes magazine.articles, article` records the relation SQL text (known gap `relation-unloaded-sql`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model(
 ) {
@@ -1874,7 +1874,7 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
     );
 }
 
-/// `assert_includes article.tags, tag` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
+/// `assert_includes article.tags, tag` records the relation SQL text (known gap `relation-unloaded-sql`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model(
 ) {

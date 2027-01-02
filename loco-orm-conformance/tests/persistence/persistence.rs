@@ -1253,7 +1253,7 @@ async fn persistence__test_update_attribute_for_aborted_callback() {
     check("L1154", &reloaded.map(|t| t.title));
 }
 
-// Rows loco-orm cannot express (see `GAPS-PP.md`): the port stops on both dialects.
+// Rows loco-orm cannot express (known gaps): the port stops on both dialects.
 
 /// `cpk_books(:cpk_great_author_first_book)` and `(:cpk_great_author_second_book)`: their `(author_id, id)`.
 const FIRST_BOOK: (i32, i32) = (550_090_038, 342_015_473);

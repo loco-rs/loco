@@ -434,7 +434,7 @@ async fn scoping__relation_scoping__test_none_scoping_2() {
     check("L627", &what);
 }
 
-// ---- rows that wait for a capability (GAPS-PP) ------------------------------------------
+// ---- rows that wait for a capability ------------------------------------------
 
 /// `Developer.annotate("scoped").scoping { assert_queries_match(/\* scoped \*/) { .. first } }`.
 #[tokio::test]

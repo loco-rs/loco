@@ -1,2 +1,0 @@
-  22410 MONO_ITEM fn
-     91 MONO_ITEM static

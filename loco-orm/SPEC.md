@@ -72,7 +72,7 @@ Rust 1.95 or later (CI runs 1.100). The public types of other crates are `chrono
 | `raw` | `exec`, `ast`, `types`, `error` | the named escape hatch |
 | `query` | everything above | `Query`, `Select`, `Page`; builds on `model`, `load` and `write` |
 
-(checked by `scripts/orm/layers.py`, which `scripts/orm/verify.sh` runs; it also ranks the modules not listed here.)
+(checked by `scripts/orm/layers.py`; it also ranks the modules not listed here.)
 
 1. Dependencies point one way: `query → model/load/write → exec → driver → render → ast → types → error`
    (peers among `model`, `load`, `write`, `expr`, `scope` and `raw` may call each
@@ -3314,8 +3314,7 @@ not undone).
 
 ## 11. The verb table
 
-Every public method of the types an application writes against; `scripts/orm/verb_table.py` compares
-the table with the crate. A read or write below is awaited: it runs on the
+Every public method of the types an application writes against. A read or write below is awaited: it runs on the
 executor in scope, or on the one `.on(&e)` names (§7.1). "AR" = ActiveRecord, "Lv" = Laravel
 Eloquent (and the Rust framework modelled on it).
 
@@ -3470,7 +3469,7 @@ Eloquent (and the Rust framework modelled on it).
 
 ### 11.5 What else the types offer
 
-The methods of the types above that no row of §§11.1–11.3 spells out, grouped by the type that has them (`scripts/orm/verb_table.py` requires every public method of these types to appear in §11).
+The methods of the types above that no row of §§11.1–11.3 spells out, grouped by the type that has them.
 
 | AR / Lv | Loco | Status | Note |
 |---|---|---|---|

@@ -4,11 +4,11 @@
 //! Every model here is its own struct over a fixture table, with the associations of the Rails
 //! model restricted to what a port reads. Rulings (D100):
 //! - A relation's scope lambda (`-> { order(..) }`, `where(..)`, `includes`) is not declared
-//!   (GAPS-PP `association-scope`); a port that needs it writes the `filter` / `order`.
+//!   (known gap `association-scope`); a port that needs it writes the `filter` / `order`.
 //! - STI subclasses are the base table (R05). `Firm`, `DependentFirm`,
 //!   `RestrictedWithExceptionFirm` and `ExclusivelyDependentFirm` are four structs over
 //!   `companies`, one per class whose `dependent:` options a port exercises.
-//! - `has_and_belongs_to_many` is not declared (GAPS-PP `relation-habtm`).
+//! - `has_and_belongs_to_many` is not declared (known gap `relation-habtm`).
 //! - `Tagging#taggable` closes over `Post`: the fixtures also hold `FakeModel` / `Item` / NULL
 //!   rows, so `PostTagging` is read only through a relation that filters `taggable_type`.
 #![allow(missing_docs)]
@@ -310,7 +310,7 @@ crate::ser_model!(Reader);
 // ---- the directed graph ---------------------------------------------------------------------
 
 /// `Vertex` (`vertex.rb`): `has_many :sink_edges`, `:sinks through sink_edges`. The
-/// `sources` habtm is not declared (GAPS-PP `relation-habtm`).
+/// `sources` habtm is not declared (known gap `relation-habtm`).
 #[model(table_name = "vertices")]
 #[has_many(sink_edges: Edge, foreign_key = source_id)]
 #[has_many(sinks: Vertex, through = sink_edges, source = sink)]

@@ -1,2 +1,0 @@
-test a::f__belongs_to_ok ... ok
-test a::f__other_ok ... ok

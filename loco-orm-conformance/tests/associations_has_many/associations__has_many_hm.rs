@@ -613,7 +613,7 @@ async fn associations__has_many_associations__test_build_with_polymorphic_has_ma
     check("L2659", &built["attributes"]["taggable_type"]);
 }
 
-// ---- known gaps: each stops on the GAPS-PP.md row its slug names -------------------
+// ---- known gaps: each slug names what is missing -------------------
 
 #[tokio::test]
 async fn associations__has_many_associations__test_build_from_association_should_respect_scope() {

@@ -1649,7 +1649,7 @@ mod sti {
     ];
 
     /// `assert_includes authors(:mary).categories, categories(:sti_test)`: Rails records the
-    /// unloaded relation's SQL text, which has no counterpart (GAPS-PP `relation-unloaded-sql`).
+    /// unloaded relation's SQL text, which has no counterpart (known gap `relation-unloaded-sql`).
     #[tokio::test]
     async fn associations__join_model__test_has_many_inherited() {
         let cx = Cx::new(FIXTURES).await;

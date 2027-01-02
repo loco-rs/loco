@@ -532,7 +532,7 @@ async fn associations__has_many_through_associations__test_associating_new() {
     check("L346", &relation("Person", &people));
 }
 
-// ---- rows that stop on a recorded gap (GAPS-PP) --------------------------------------------------
+// ---- rows that stop on a recorded gap --------------------------------------------------
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_preload_with_nested_association() {

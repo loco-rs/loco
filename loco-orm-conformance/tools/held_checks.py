@@ -3,7 +3,7 @@
 
     ORACLE_REPORT=sqlite.jsonl ORM_DIALECT=sqlite cargo test -p loco-orm-conformance
     ORACLE_REPORT=postgres.jsonl ORM_DIALECT=postgres cargo test -p loco-orm-conformance
-    tools/held_checks.py sqlite.jsonl postgres.jsonl > ../research/orm-eval/state/WEAK-CHECKS.md
+    tools/held_checks.py sqlite.jsonl postgres.jsonl > WEAK-CHECKS.md
 
 A test is under `recorded` when one of its checks has a recorded value `check` could compare, under
 `unrecorded` when a value is in Rails' assertion and not in the trace, and under `yes-no` when

@@ -927,7 +927,7 @@ async fn relations__test_pluck_with_subquery_in_from_uses_original_table_name() 
     check_sql("L228", &sql);
 }
 
-// ---- rows that stay known gaps (GAPS-PP.md, unit R5, D181) -------------------------------------
+// ---- rows that stay known gaps (unit R5, D181) -------------------------------------
 
 #[tokio::test]
 async fn relations__test_two_scopes_with_includes_should_not_drop_any_include() {

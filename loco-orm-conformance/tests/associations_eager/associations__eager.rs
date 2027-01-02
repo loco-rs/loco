@@ -493,7 +493,7 @@ async fn associations__eager__test_deep_preload() {
     );
 }
 
-// ---- known gaps: the port stops on the row of GAPS-PP.md named by the slug ----
+// ---- known gaps: the port stops, and the slug names what is missing ----
 
 #[tokio::test]
 async fn associations__eager__test_preloading_too_many_ids() {
@@ -2348,7 +2348,7 @@ async fn associations__eager__test_limited_eager_with_numeric_in_association() {
     let people = people.unwrap();
     // The two fixture finds are compared. The `limited_ids_for` statement under them names
     // `number1_fans_people.first_name`, a column of a join alias, which the comparator does not
-    // resolve (GAPS-PP `oracle-join-alias-qualifier`); the wide read after it is Rails' `t0_rN`
+    // resolve (known gap `oracle-join-alias-qualifier`); the wide read after it is Rails' `t0_rN`
     // column list, which the closed equivalence list has no reason for.
     loco_orm_conformance::oracle::check_sql_head(
         "L1020",

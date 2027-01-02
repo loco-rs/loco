@@ -1,5 +1,5 @@
 //! Unit BM (D255): `cache_key_test.rb`, `collection_cache_key_test.rb`, `integration_test.rb` and
-//! `secure_password_test.rb`. Design: `research/orm-eval/state/decisions/D255-features.md`.
+//! `secure_password_test.rb`.
 //!
 //! A cache key embeds the record's timestamp, which Rails records as volatile; where Rails
 //! compares two keys the port compares the timestamps inside them as instants (`check_instants`),

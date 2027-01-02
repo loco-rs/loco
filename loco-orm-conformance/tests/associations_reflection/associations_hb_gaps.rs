@@ -1,5 +1,5 @@
 //! Rows of unit HB (D218) that need something loco-orm does not build: the port stops on both
-//! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
+//! dialects and the report records the gap (`known_gap` in `manifest/`).
 #![allow(non_snake_case)]
 use loco_orm_conformance::oracle::{check_held, check_relation_sql, known_gap, Dialect};
 use loco_orm_conformance::prelude::*;

@@ -28,7 +28,7 @@ if k==1: print("\n".join(m+"::" for m in mine))
 else:
     print("\n".join("--skip\n"+m+"::" for j in range(n) if j!=k-1 for m in part[j]))
 ' "$k" "$n")
-# The caller may pass --test-threads itself (verify.sh's pg_conf_isolated does): libtest refuses the
+# The caller may pass --test-threads itself: libtest refuses the
 # option twice, which made every PG shard exit 101 before running a test (D1816 regression).
 threads=(--test-threads=1)
 for a in "$@"; do case "$a" in --test-threads|--test-threads=*) threads=() ;; esac; done

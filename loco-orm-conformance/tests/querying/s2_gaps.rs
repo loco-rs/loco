@@ -1,5 +1,5 @@
 //! Unit S2 (D120): reflection rows with no loco-orm counterpart, recorded as `known_gap`
-//! (rows in `research/orm-eval/state/GAPS-PP.md`).
+//! (rows with `known_gap` in `manifest/`).
 use loco_orm::raw::{self, Cast, CastType, ResultSet};
 use loco_orm_conformance::prelude::*;
 

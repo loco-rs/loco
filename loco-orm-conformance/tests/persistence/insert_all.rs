@@ -517,7 +517,7 @@ async fn insert_all__test_upsert_all_does_nothing_with_on_duplicate_skip() {
     );
 }
 
-// Rows loco-orm cannot express (see `GAPS-PP.md`): the port stops on both dialects.
+// Rows loco-orm cannot express (known gaps): the port stops on both dialects.
 
 #[tokio::test]
 async fn insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_provided(

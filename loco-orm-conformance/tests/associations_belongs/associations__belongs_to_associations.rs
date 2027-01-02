@@ -1572,7 +1572,7 @@ mod tracking {
     }
 }
 
-// ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
+// ---- rows W2 leaves as gaps (D122): each slug names what is missing -----------------
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record(

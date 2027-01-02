@@ -1,5 +1,4 @@
-# Closed n/a reason list, PLAN.md §5.2. Adding or changing a reason needs a
-# decision-log entry (state/DECISIONS.md); ratchet.py enforces it.
+# Closed n/a reason list.
 
 R01 = "lazy loading"
 R02 = "dynamic finder / method_missing"

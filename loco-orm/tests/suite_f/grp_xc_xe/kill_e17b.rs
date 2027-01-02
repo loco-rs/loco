@@ -1,4 +1,4 @@
-//! Tests that pin `write.rs` behaviour the mutation run (`scripts/orm/mutants.sh`, shard 1/20) found untested:
+//! Tests that pin `write.rs` behaviour the mutation run (shard 1/20) found untested:
 //! `has_many .. presence` on a plain create and on an update (`check_all`), and uniqueness on a deterministic
 //! encrypted attribute (`unique_taken`: one query per stored form, none when the check is case-insensitive).
 //! SQLite always; PostgreSQL when `ORM_PG_URL` is set.

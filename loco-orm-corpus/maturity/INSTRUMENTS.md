@@ -1,5 +1,8 @@
 # Maturity instruments: the contract round.sh reads
 
+The scripts that ran whole rounds (`round.sh`, `coverage.py`, `curve.py`, `ratchet.py`, `verify.sh`) are in the
+Git history only. An instrument can be run by hand, as section 1 shows.
+
 Applies to the instruments of round steps 2–4 (PLAN §5A.8): `qgen`, `fault` and `edge`. Step 1 (the
 corpus diff) and step 6 (the tagged-test traces) are wired directly in `scripts/orm/round.sh`.
 An instrument that keeps to this file needs no change to round.sh, and an instrument that is

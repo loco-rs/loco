@@ -1,5 +1,5 @@
 //! Unit DS (D217): the association rows of the default-scope, `create_with` and `extending`
-//! families that wait on a framework limit (GAPS-PP.md, slugs in each stub).
+//! families that wait on a framework limit (slugs in each stub).
 #![allow(non_snake_case)]
 
 use loco_orm_conformance::ar::assoc::sr::{SrDeveloper, SrShipDefault, SrShipDefaultFirst};

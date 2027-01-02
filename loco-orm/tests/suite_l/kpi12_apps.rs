@@ -67,7 +67,7 @@ fn diff(app: &str, pg: Option<&str>) -> Result<(), Failure> {
     if ar_side_missing(&text) {
         return Err(Failure::Environment(format!(
             "the ActiveRecord side produced no output for any step (ar: None). This is the Ruby \
-             environment, not the ORM: install the gems with scripts/orm/bootstrap.sh.\n{err}"
+             environment, not the ORM: install the gems of loco-orm-corpus/ruby/Gemfile.\n{err}"
         )));
     }
     if out.status.success() && text.contains(" 0 differences") {
@@ -116,7 +116,7 @@ fn jobs() -> usize {
     reason = "the arms stay separate so each case reads on its own"
 )]
 #[test]
-#[ignore = "builds and runs every corpus app, about 15 minutes; scripts/orm/verify.sh runs it"]
+#[ignore = "builds and runs every corpus app, about 15 minutes"]
 fn every_corpus_app() {
     let apps = corpus_apps();
     assert!(

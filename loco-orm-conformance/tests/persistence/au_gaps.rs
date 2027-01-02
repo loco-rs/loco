@@ -1,4 +1,4 @@
-//! Rows of unit AU (D209) triaged to a known gap (persistence); see GAPS-PP.
+//! Rows of unit AU (D209) triaged to a known gap (persistence).
 #![allow(non_snake_case)]
 use loco_orm_conformance::ar::au::{InvalidOwner, TouchPet};
 use loco_orm_conformance::prelude::*;

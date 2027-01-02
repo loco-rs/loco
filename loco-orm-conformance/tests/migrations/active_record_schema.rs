@@ -100,7 +100,7 @@ async fn active_record_schema__test_timestamps_with_and_without_zones() {
 
 /// The two `timestamps` columns, `precision: 6, null: false`, as the PostgreSQL
 /// catalog reports them. SQLite declares loco-orm's timestamps as `TEXT`, where
-/// Rails reports `datetime(6)` (GAPS-PP `sqlite-datetime-declared-type`).
+/// Rails reports `datetime(6)` (known gap `sqlite-datetime-declared-type`).
 async fn timestamps_are_precision_6(m: &mut Mig, keys: [&str; 2]) {
     check(
         keys[0],

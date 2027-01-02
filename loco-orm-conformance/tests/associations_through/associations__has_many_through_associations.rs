@@ -5,7 +5,7 @@
 //! row read with `.includes(..)`, which cannot send a statement.
 //!
 //! The rows through a relation scope (`-> { order .. }`, `where`, `includes`, `distinct`, a
-//! named scope on the association) need a condition on the relation itself: GAPS-PP
+//! named scope on the association) need a condition on the relation itself: known gap
 //! `association-scope`. Rails' `setup` creates a dummy `Person` and `Reader` to force column
 //! loads; loco-orm has no column cache, so a port creates them only where a recorded new id
 //! depends on them.

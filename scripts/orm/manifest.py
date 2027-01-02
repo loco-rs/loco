@@ -43,7 +43,7 @@ TESTS = os.path.join(O.L, "loco-orm-conformance/tests")
 TEST_FN = re.compile(r"^(?:async )?fn (\w+__test_\w+)", re.M)
 SOURCE_FIELDS = ("id", "src", "area", "ruby", "class", "kind")
 
-# Area rules, same prefixes as research/orm-eval/activerecord/testcount/classify.py
+# Area rules, by the prefix of the file name
 # (first match wins), with short names. arel/ is split out as its own area.
 RULES = [
     ("arel", r"^arel/"),
@@ -65,7 +65,7 @@ REPORT_ALPHA = {"associations": 2461, "querying": 2915, "persistence": 739, "cal
                 "transactions": 153, "migrations": 1077, "validations": 142, "adapters": 2099,
                 "attributes": 667, "encryption": 221, "fixtures": 201, "serialization": 107,
                 "misc": 545, "TOTAL": 11422}
-REPORT_ALPHA_AREL = 754  # research/orm-eval/DECISION.md:134
+REPORT_ALPHA_AREL = 754
 
 
 def area_of(rel):
@@ -242,7 +242,7 @@ def write_counts(out, pin, counts, d, t, a, am, am_grep):
     O.write_text(os.path.join(out, "counts.toml"), "\n".join(lines))
 
 
-REASONS = [  # PLAN.md §5.2, closed list; changing it needs a decision id (ratchet.py)
+REASONS = [  # closed list
     ("R01", "lazy loading"), ("R02", "dynamic finder / method_missing"),
     ("R03", "string or hash condition is the subject of the test"),
     ("R04", "runtime coercion with no single expression to make fail"), ("R05", "STI"),
@@ -259,8 +259,7 @@ REASONS = [  # PLAN.md §5.2, closed list; changing it needs a decision id (ratc
 
 
 def write_reasons(out):
-    body = ["# Closed n/a reason list, PLAN.md §5.2. Adding or changing a reason needs a",
-            "# decision-log entry (state/DECISIONS.md); ratchet.py enforces it.", ""]
+    body = ["# Closed n/a reason list.", ""]
     body += [f"{k} = {O.tval(v)}" for k, v in REASONS]
     O.write_text(os.path.join(out, "reasons.toml"), "\n".join(body) + "\n")
 
@@ -268,7 +267,7 @@ def write_reasons(out):
 def lint_files(rails, out):
     """Every `*_test.rb` of the covered suites has a shard or an entry with a reason in NO_TESTS (D3851)."""
     if not all(os.path.isdir(os.path.join(rails, cases)) for cases in SUITES):
-        return [f"{rails}: no Rails checkout to compare the file list with (scripts/orm/bootstrap.sh)"]
+        return [f"{rails}: no Rails checkout to compare the file list with"]
     path, errs = os.path.join(out, NO_TESTS), []
     entries = O.load_toml(path).get("file", []) if os.path.exists(path) else []
     listed = [e.get("path") for e in entries]

@@ -113,9 +113,8 @@ fix loco-orm, or make the port a `known_gap`.
   `if rails_skipped() { return; }` when Rails did not run the test on this
   dialect (its trace says `skip`, or only another dialect's trace has it).
   Use `if known_gap(Dialect::Sqlite, "<slug>") { return; }` when Rails ran
-  it and loco-orm cannot yet pass it. The slug must have a row in
-  `research/orm-eval/state/GAPS-PP.md` or in a file of `research/orm-eval/state/gaps/`, and the KPIs count the test as not
-  passing.
+  it and loco-orm cannot yet pass it. The slug is a short name for what
+  is missing, and the counts show the test as not passing.
   Put either call first in the test, before `Mig::new()` or any query: a
   test that returns without one oracle call panics.
 - **One scratch database per test:** a second `Mig::new()` in the same test
@@ -192,8 +191,7 @@ The key is the line of the compile. Matching uses the driver's statement, not
 
 Rows whose Rails SQL projects nothing (`SELECT FROM`) are na(R12), D66.
 Still not portable: `between`, which renders `>= ? AND <= ?`, and
-`SUM`/`AVG` over key columns (`Id` is not `Summable`). These are listed in
-`research/orm-eval/state/GAPS-PP.md`.
+`SUM`/`AVG` over key columns (`Id` is not `Summable`).
 
 ## Worked examples: persistence
 
@@ -224,7 +222,7 @@ Still not portable: `between`, which renders `>= ? AND <= ?`, and
   64-character column) or `minivans` (no key); `src/ar.rs` holds hand-written
   replacements. Only a field named `created_at` / `updated_at` is timestamp-managed.
 - **Gaps.** `known_gap(OracleDialect::Sqlite, "slug")` first in the test, one call per
-  dialect; a row of GAPS-PP.md carries the slug. A `known_gap` test passes under
+  dialect; the slug names what is missing. A `known_gap` test passes under
   `ORACLE_PERTURB`, a real port must fail.
 - **Missing for AR-fixture ports:** a list of which fixture tables lack a skeleton
   model, a way to name a manifest id containing `!` / `?` (`test_insert!` is
@@ -344,8 +342,6 @@ async fn am__validations__length_validation__test_validates_length_of_using_maxi
 |---|---|
 | Rails error class to loco-orm error | `oracle/mappings.d/<binary>.toml`, table `[exceptions]`. Two files may map a class only to the same error. Needs a decision, as `mappings.toml` does. |
 | accepted SQL difference | `manifest/sql-equivalences.d/<binary>.toml` |
-| gap named by `known_gap` | `research/orm-eval/state/gaps/<binary>.md`, same columns as `GAPS-PP.md` |
-| decision | row in `research/orm-eval/state/DECISIONS.d/<binary>.md`, text in `decisions/D<number>.md` |
 
 `SCOPE.md` counts the statuses of all rows and says what passed in the last full run. For a full run, set `ORACLE_REPORT`
 to a file in a directory of its own for each database, then `scripts/orm/scope.py --run <dirs>`; the totals are kept in
@@ -368,5 +364,5 @@ Without `ORM_DIALECT=postgres` the tests run on SQLite. `ORM_PG18_URL` is a Post
 few rows need it, and without it they skip themselves, which libtest prints as `ok`.
 
 `--test-threads=1` keeps the libtest thread name equal to the test name; the
-per-test lock serialises tests anyway. `scripts/orm/verify.sh` runs both
-dialects and the perturb pass with `ORACLE_REPORT` set.
+per-test lock serialises tests anyway. Numbers such as `D66` or `D122` in these files name
+decisions whose texts are in the Git history only, under `research/orm-eval/state/decisions`.

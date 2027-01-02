@@ -9,7 +9,7 @@ name, the probe is an offender, unless the reviewed list `ui_probe_absent.toml` 
   - `why`: the reason the absence itself is the refusal, e.g. that Rails raises `AssociationNotFoundError` for that name.
 An entry whose probe is gone, or fails for another reason by now, is an offender too.
 
-  ui_probe_lint.py [DIR ...]    (default: every tests/ui* dir in the repo, outside target/ and research/)
+  ui_probe_lint.py [DIR ...]    (default: every tests/ui* dir in the repo, outside target/)
   ui_probe_lint.py --names      print the absent names of the probes that need an entry, as TOML
   ui_probe_lint.py --self-test
 Prints one line per offender; exit 1 on any.

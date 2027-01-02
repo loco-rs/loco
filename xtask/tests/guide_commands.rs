@@ -22,7 +22,7 @@ fn root() -> PathBuf {
 /// Every tracked file that ends in one of `extensions`, without the ones that are a record of the
 /// past or somebody else's text.
 fn tracked(extensions: &[&str]) -> Vec<String> {
-    const LEFT_OUT: [&str; 4] = ["research/", "loco-orm-corpus/", "evals/", "CHANGELOG.md"];
+    const LEFT_OUT: [&str; 3] = ["loco-orm-corpus/", "evals/", "CHANGELOG.md"];
     let listed = Command::new("git")
         .args(["ls-files"])
         .current_dir(root())

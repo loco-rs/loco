@@ -290,7 +290,7 @@ async fn o07(db: &Db) -> Value {
         return n_a();
     }
     // `Infinitable<Decimal>` is a range bound but not a column type, so `contains_value` is out of
-    // reach: a point is asked as the closed range `[n,n]` (GAPS-PP: pg-range-infinitable-value).
+    // reach: a point is asked as the closed range `[n,n]` (known gap: pg-range-infinitable-value).
     let at = |n: i64| {
         let p = Infinitable::Finite(Decimal::new(n, 0));
         PgRange::new(Included(p), Included(p))

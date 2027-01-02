@@ -277,10 +277,7 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
 }
 
 fn reference() -> Outcome<Doc> {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../research/orm-eval/activerecord/out.json"
-    );
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/suite_i/brief.json");
     let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
     Ok(serde_json::from_str(&text)?)
 }

@@ -1,4 +1,4 @@
-//! Rows of unit AU (D209) triaged to a known gap (transactions); see GAPS-PP.
+//! Rows of unit AU (D209) triaged to a known gap (transactions).
 #![allow(non_snake_case)]
 use loco_orm::Graph;
 use loco_orm_conformance::ar::assoc::nq::{NqFullAuthor, NqOwnedBook};

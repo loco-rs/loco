@@ -11,8 +11,7 @@
 use loco_orm::prelude::*;
 
 // Module declarations (`pub mod x;`) live in the layer crates, not here: see
-// `loco-orm-conformance/crates/ar*/src/lib.rs` and `research/orm-eval/coord/unit-common.md`
-// ("Conformance crate layout"). Register a new `src/ar/<x>.rs` or `src/ar/assoc/<x>.rs` there.
+// `loco-orm-conformance/crates/ar*/src/lib.rs`. Register a new `src/ar/<x>.rs` or `src/ar/assoc/<x>.rs` there.
 /// `accounts`, without the 63-character `aaaa…` column.
 ///
 /// The SQLite schema spells it with 64, so the skeleton's `SELECT` fails there. Rails' `Account` has no
@@ -614,7 +613,7 @@ pub mod assoc {
     ///
     /// `firm_with_other_name` and `firm_with_condition` (`where "1 = ?", 1`) are `firm`: the
     /// same key, and a condition that is always true. `firm_with_primary_key` needs the
-    /// `primary_key` option (GAPS-PP `relation-through`).
+    /// `primary_key` option (known gap `relation-through`).
     #[model(table_name = "companies")]
     #[belongs_to(firm: Company, foreign_key = client_of)]
     #[belongs_to(firm_with_basic_id: Company, foreign_key = firm_id)]
@@ -701,7 +700,7 @@ pub mod assoc {
 
     /// T1 through models. Associations are the Rails models' own
     /// (`models/{member,club,sponsor,member_detail,minivan,speedometer,...}.rb`), restricted to
-    /// what a port reads. A relation's own scope lambda is not declared (GAPS-PP
+    /// what a port reads. A relation's own scope lambda is not declared (known gap
     /// `association-scope`); STI subclasses are the base table (R05).
     #[allow(
         clippy::too_long_first_doc_paragraph,
@@ -835,7 +834,7 @@ pub mod assoc {
         crate::ser_model!(Dashboard);
 
         /// `has_many_through_associations_test.rb` models. A relation's own scope lambda is
-        /// not declared (GAPS-PP `association-scope`), and `Post#categories` is a
+        /// not declared (known gap `association-scope`), and `Post#categories` is a
         /// `has_and_belongs_to_many` (not built).
         pub mod hmt {
             use loco_orm::prelude::*;

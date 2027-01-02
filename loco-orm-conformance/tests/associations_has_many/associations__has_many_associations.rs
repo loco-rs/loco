@@ -6,7 +6,7 @@
 //! `companies` row and the `type IN (..)` predicate Rails adds is not compared. Rails'
 //! collection proxy (`loaded?`, `reset`, `load_target`, `size` on a loaded target, `<<`, `=`,
 //! `build`, `delete`, `destroy`) has no counterpart: a relation is a query, and a count or an
-//! existence check is always its own statement (R01, GAPS-PP `collection-proxy`). Association
+//! existence check is always its own statement (R01, known gap `collection-proxy`). Association
 //! scopes with a `where("...")` string are typed `.filter(..)` / `.order(..)` (D66).
 use crate::common::relation;
 use crate::company::{self, firm_first, Client as StiClient, CompanyType, Firm};
@@ -665,7 +665,7 @@ async fn associations__has_many_associations__test_has_many_preloading_with_dupl
     check("L3195", &ids);
 }
 
-// ---- known gaps: the port stops on the row of GAPS-PP.md named by the slug ----
+// ---- known gaps: the port stops, and the slug names what is missing ----
 
 /// `FunkyBulb` raises in its `before_destroy`; `Car#funky_bulbs` is `dependent: :destroy`, and `delete_all` still sends
 /// one `DELETE` and runs no callback.

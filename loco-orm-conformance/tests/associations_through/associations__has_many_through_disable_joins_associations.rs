@@ -753,7 +753,7 @@ async fn associations__has_many_through_disable_joins_associations__test_polymor
     if Dialect::current() == Dialect::Postgres {
         // The three members of one post tie on `ORDER BY comments.post_id DESC`; PostgreSQL's sort
         // is not stable, so the ids of the last statement's `IN` list come in the order the
-        // database returned the tied rows (GAPS-PP `disable-joins-tie-order`). The first two
+        // database returned the tied rows (known gap `disable-joins-tie-order`). The first two
         // statements are compared.
         check_sql_head(
             "L164#0",

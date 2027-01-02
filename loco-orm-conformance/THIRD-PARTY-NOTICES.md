@@ -8,7 +8,7 @@ derived from Ruby on Rails (<https://github.com/rails/rails>):
 | Path | What |
 |---|---|
 | `loco-orm-conformance/` | Active Record and Arel tests ported to Rust, and the results recorded from Rails |
-| `scripts/orm/`, `research/orm-eval/`, `loco-orm/docs/features.toml` | lists and excerpts of Active Record tests and API |
+| `scripts/orm/` | lists and excerpts of Active Record tests and API |
 
 Rails is under the MIT licence:
 

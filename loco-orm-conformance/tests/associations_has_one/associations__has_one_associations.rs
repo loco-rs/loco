@@ -574,7 +574,7 @@ async fn associations__has_one_associations__test_dependency_should_halt_parent_
     check("L972", &(count().await - before));
 }
 
-// ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
+// ---- rows W2 leaves as gaps (D122): each slug names what is missing -----------------
 
 #[tokio::test]
 async fn associations__has_one_associations__test_association_change_calls_delete() {

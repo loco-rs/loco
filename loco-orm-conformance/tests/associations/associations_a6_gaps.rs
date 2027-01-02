@@ -1,6 +1,6 @@
 //! Rows of unit A6 (D185) that need a composite primary key or `query_constraints`: the
 //! fixtures are `Cpk::Order` / `Cpk::Book` / `Sharded::BlogPost` (two-column keys), and a
-//! `#[model]` has exactly one key (`persistence-composite-key`, GAPS-PP). D206 ports the rows over
+//! `#[model]` has exactly one key (known gap `persistence-composite-key`). D206 ports the rows over
 //! composite foreign keys; two stay gapped (`query-constraints`, `composite-key-polymorphic`).
 use loco_orm_conformance::ar::assoc::ag::{AgShParent, AgShPost};
 use loco_orm_conformance::ar::cr::{

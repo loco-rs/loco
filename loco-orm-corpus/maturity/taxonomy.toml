@@ -1,4 +1,4 @@
-# Loco ORM maturity space, v1 (PLAN §5A.2, D12). One file; grows only (ratchet.py).
+# Loco ORM maturity space, v1 (PLAN §5A.2, D12). One file; grows only.
 # Written by M-F1. Status: DRAFT until the coordinator freezes it at Phase-0 exit.
 #
 # Reading rules (coverage.py must implement exactly these; README.md has the prose):

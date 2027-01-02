@@ -152,11 +152,7 @@ fn a_package_has_no_test_only_file_and_no_note_to_ourselves() {
 fn no_file_names_a_path_of_one_machine() {
     let listed = Command::new("git")
         .args(["grep", "-nIE", "/home/user|/Users/[a-z]+/", "--", "."])
-        .args([
-            ":!research",
-            ":!scripts/orm",
-            ":!loco-orm-conformance/oracle",
-        ])
+        .args([":!scripts/orm", ":!loco-orm-conformance/oracle"])
         .arg(":!xtask/tests/packages.rs")
         .current_dir(root())
         .output()

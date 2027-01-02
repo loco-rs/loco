@@ -8,7 +8,7 @@
 //!
 //! The rows that go through `current_membership` (`has_one :current_membership` is an STI
 //! subclass, `type = 1`) or carry a lambda on the association (`favorite_club`, `hairy_club`,
-//! `general_club`) need a condition on the relation itself: GAPS-PP `association-scope`.
+//! `general_club`) need a condition on the relation itself: known gap `association-scope`.
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::ar::assoc::t1::Member as TMember;
 use loco_orm_conformance::ar::assoc::t1::{
@@ -537,7 +537,7 @@ async fn associations__has_one_through_associations__test_reassigning_has_one_th
     check_member("L287", &members);
 }
 
-// ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
+// ---- rows W2 leaves as gaps (D122): each slug names what is missing -----------------
 
 #[tokio::test]
 async fn associations__has_one_through_associations__test_creating_association_creates_through_record(

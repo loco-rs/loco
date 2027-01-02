@@ -3,7 +3,7 @@
 //! A validation rule is declared on a column, so `validates_uniqueness_of :new_title` over
 //! `alias_attribute :new_title, :title` is the rule of the column the alias names
 //! (`ar::assoc::v1`, guide §68). A virtual attribute (`attr_accessor`, `attribute :x, :decimal`
-//! declared on a class at run time) has no counterpart: a model field is a column (GAPS-PP).
+//! declared on a class at run time) has no counterpart: a model field is a column.
 use loco_orm::validate::DecimalInput;
 use loco_orm_conformance::ar::assoc::v1::{RepliedTopic, UniqAliasedTopic, UniqReplyAliased};
 use loco_orm_conformance::ar::rr::{

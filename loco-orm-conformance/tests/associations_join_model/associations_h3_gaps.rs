@@ -1,6 +1,6 @@
 //! Unit H3 (D166): the deferred rows of `has_many_associations_test`, `has_many_through_associations_test`
 //! and `associations_test` that need a feature loco-orm does not have. Each stops on a `known_gap`
-//! whose slug has a row in GAPS-PP.md; the KPIs count it as not passing.
+//! whose slug names what is missing; the KPIs count it as not passing.
 use crate::common::relation;
 use loco_orm::{Member, Owner};
 use loco_orm_conformance::ar::assoc::bk::BkDeveloper;

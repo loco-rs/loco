@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 # Lists the in-scope activerecord test files with their area (PLAN §5, D6).
-# The path rules are the seven in-scope areas of
-# research/orm-eval/activerecord/testcount/classify.py (REPORT.md §10).
+# The path rules are the seven in-scope areas.
 # Arel files are recorded separately (record_arel.sh) and are excluded here.
 # Usage: ruby bin/inscope.rb <activerecord dir>  -> "area<TAB>test/cases/<file>"
 

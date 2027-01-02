@@ -39,7 +39,7 @@ def stats(stderr):
 def run_both(a, exe, app_dir, steps, loco_target, ar_target):
     env = {**os.environ, "CORPUS_STATS": "2" if os.environ.get("STMT_SQL") else "1"}
     p1 = subprocess.run([exe, "run", loco_target, *steps], capture_output=True, text=True, env=env)
-    aenv = {**env, "BUNDLE_GEMFILE": os.environ.get("CORPUS_AR_GEMFILE") or os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"),
+    aenv = {**env, "BUNDLE_GEMFILE": os.environ.get("CORPUS_AR_GEMFILE") or os.path.join(ROOT, "loco-orm-corpus/ruby/Gemfile"),
             "RUBYOPT": "-rbundler/setup"}
     p2 = subprocess.run(["ruby", os.path.join(app_dir, "ruby", "run.rb"), ar_target, *steps], capture_output=True, text=True, env=aenv)
     if os.environ.get("STMT_SQL"):

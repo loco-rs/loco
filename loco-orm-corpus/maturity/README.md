@@ -1,4 +1,6 @@
 # The maturity space
+The scripts that ran whole rounds and `coverage.py` are in the Git history only.
+
 "Mature" = every cell of a written-down space executed and passing, and rounds of new material
 no longer finding defects. **Draft, unfrozen**; F provisional until G1.
 

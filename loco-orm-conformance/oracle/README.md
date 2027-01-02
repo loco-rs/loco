@@ -63,7 +63,7 @@ RAILS_DIR=/path/to/rails-8.1.4.1 ./check_sample.sh      # 4 files per adapter; t
 It records a sample again and fails on every difference that the committed trace does not mark
 volatile. Such a difference means that the recorder, Rails or the environment changed: record
 the affected files again, find the cause of each `answer`, and write it down in
-`research/orm-eval/state/DECISIONS.md`. The script's header describes the sample and its options.
+the commit message. The script's header describes the sample and its options.
 
 ## Files
 

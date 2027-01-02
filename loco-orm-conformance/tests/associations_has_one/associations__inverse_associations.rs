@@ -556,7 +556,7 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
     not_shared(&["L737", "L739", "L745", "L747"]);
 }
 
-// ---- rows whose subject has no counterpart yet (GAPS-PP) ----
+// ---- rows whose subject has no counterpart yet ----
 
 #[tokio::test]
 async fn associations__inverse_associations__test_child_instance_should_be_shared_with_parent_on_find_2(

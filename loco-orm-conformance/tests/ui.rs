@@ -37,7 +37,7 @@ fn recorded_with_this_rustc() -> bool {
 
 #[test]
 fn ui() {
-    // D258: verify.sh compiles the probes once per crate, in the sqlite run; its other runs
+    // D258: a full check compiles the probes once per crate, in the sqlite run; its other runs
     // (sqlite-rev, perturb, postgres) set ORM_UI_SKIP=1 and take those results.
     if std::env::var_os("ORM_UI_SKIP").is_some_and(|v| v == "1") {
         return;
